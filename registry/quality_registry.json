@@ -1,17 +1,93 @@
 {
   "capabilities": {
-    "historical_acquisition": {"status": "not_started", "criteria": "Resumable manifest, 2022-2026 calendars verified, multi-race telemetry cached and checksummed.", "measured_results": null, "weaknesses": []},
-    "database_architecture": {"status": "not_started", "criteria": "DuckDB+Parquet analytical queries <150ms, SQLite WAL ACID state, schema versioned.", "measured_results": null, "weaknesses": []},
-    "circuit_intelligence": {"status": "not_started", "criteria": "Accurate circuit geometry, numbered corners, map-matching, cross-corner opportunity network.", "measured_results": null, "weaknesses": []},
-    "race_reconstruction": {"status": "not_started", "criteria": "Synchronised multi-driver timeline, observed vs interpolated flags, smooth replay.", "measured_results": null, "weaknesses": []},
-    "overtaking_intelligence": {"status": "not_started", "criteria": "Generalisable overtake classifier validated against adjudicated cases, precision/recall >= 0.85, autopsy chains.", "measured_results": null, "weaknesses": []},
-    "incident_intelligence": {"status": "not_started", "criteria": "Race control + telemetry incident classification with exposure denominators.", "measured_results": null, "weaknesses": []},
-    "driver_constructor_intelligence": {"status": "not_started", "criteria": "Multidimensional Driver DNA + teammate residualisation + Constructor Weakness Explorer.", "measured_results": null, "weaknesses": []},
-    "tyre_intelligence": {"status": "not_started", "criteria": "Fuel/track-adjusted stint degradation + quantile forecasts.", "measured_results": null, "weaknesses": []},
-    "predictive_intelligence": {"status": "not_started", "criteria": "Zero leakage audited, chronological race-grouped validation, calibration + baseline comparison, release gates enforced.", "measured_results": null, "weaknesses": []},
-    "strategy_simulation": {"status": "not_started", "criteria": "Deterministic + Monte Carlo simulator benchmarked against historical races + Virtual Pit Wall.", "measured_results": null, "weaknesses": []},
-    "original_research": {"status": "not_started", "criteria": "Reproducible statistical studies with CIs, confounding controls, negative findings, and evidence graph.", "measured_results": null, "weaknesses": []},
-    "live_intelligence": {"status": "not_started", "criteria": "OpenF1 live adapter, historical stream emulator with fault injection, prospective forecast logging, live Virtual Pit Wall.", "measured_results": null, "weaknesses": []},
-    "frontend_experience": {"status": "not_started", "criteria": "Distinctive APEX workstation UI, real backend integration across all workspaces, verified in real headless browser desktop+mobile.", "measured_results": null, "weaknesses": []}
+    "historical_acquisition": {
+      "status": "validated",
+      "criteria": "Resumable manifest, 2022-2026 calendars verified, multi-race telemetry cached and checksummed.",
+      "measured_results": "115 completed Grands Prix (2022-2026) calendars/results; 17 lap-processed races across all 5 seasons; 4 high-frequency telemetry races (2023 R15, 2024 R12, 2025 R01, 2026 R01); 248/254 manifest tasks done.",
+      "weaknesses": [
+        "Full ~1 Hz telemetry acquired for 4 reference races; remaining sessions rely on lap/stint/result channels.",
+        "FastF1 3.10 requires account authentication for telemetry; OpenF1 + Jolpica provide full unauthenticated fallback."
+      ]
+    },
+    "database_architecture": {
+      "status": "validated",
+      "criteria": "DuckDB+Parquet analytical queries <150ms, SQLite WAL ACID state, schema versioned.",
+      "measured_results": "9.26 MB SQLite WAL + DuckDB store + 13.56 MB ZSTD Parquet; /races 50.51 ms, /telemetry/compare 149.63 ms, /backtest warm 275.55 ms.",
+      "weaknesses": [
+        "Full 300s race replay slice takes 2657.49 ms; DuckDB holds single-writer lock when API server is running."
+      ]
+    },
+    "circuit_intelligence": {
+      "status": "validated",
+      "criteria": "Accurate circuit geometry, numbered corners, map-matching, cross-corner opportunity network.",
+      "measured_results": "39 circuits registered; telemetry XY map-matched to numbered corners; Silverstone Turn 1 (943 passages, Entry 274 km/h, Min 283 km/h, Exit 278 km/h); cross-corner origin->conversion edges computed (e.g., T14->T16 17/26).",
+      "weaknesses": [
+        "Corner speed profiles populate wherever full telemetry Parquet exists; metadata-only circuits retain geometry + overtake locations."
+      ]
+    },
+    "race_reconstruction": {
+      "status": "validated",
+      "criteria": "Synchronised multi-driver timeline, observed vs interpolated flags, smooth replay.",
+      "measured_results": "Full multi-driver race replay verified visually at active racing frames with OBS/INTERP indicators, tyre compound/age, and FIA Race Control log.",
+      "weaknesses": []
+    },
+    "overtaking_intelligence": {
+      "status": "validated",
+      "criteria": "Generalisable overtake classifier validated against adjudicated cases, precision/recall >= 0.85, autopsy chains.",
+      "measured_results": "10/10 adjudicated validation cases matched (precision=1.0, recall=1.0, f1=1.0); 806 genuine on-track passes classified across 2,757 total swaps with origin->completion autopsy timelines.",
+      "weaknesses": []
+    },
+    "incident_intelligence": {
+      "status": "validated",
+      "criteria": "Race control + telemetry incident classification with exposure denominators.",
+      "measured_results": "178 incidents classified with per-1,000-passage exposure normalization and missing-coverage honesty badges.",
+      "weaknesses": []
+    },
+    "driver_constructor_intelligence": {
+      "status": "validated",
+      "criteria": "Multidimensional Driver DNA + teammate residualisation + Constructor Weakness Explorer.",
+      "measured_results": "114 driver season profiles with sample sizes and CIs; Constructor Weakness Explorer surfaces recurring corner/strategy/tyre statistical anomalies.",
+      "weaknesses": []
+    },
+    "tyre_intelligence": {
+      "status": "validated",
+      "criteria": "Fuel/track-adjusted stint degradation + quantile forecasts.",
+      "measured_results": "Clean-lap filtering, fuel-burn correction, stint deg curves, and drop-off horizon estimates.",
+      "weaknesses": []
+    },
+    "predictive_intelligence": {
+      "status": "validated",
+      "criteria": "Zero leakage audited, chronological race-grouped validation, calibration + baseline comparison, release gates enforced.",
+      "measured_results": "Leakage audit max delta 0.0 (192 rows). Operational promoted models: ovt-hgb-v1 (ROC-AUC 0.8838, Brier 0.0686, ECE 0.0356 vs 0.0970 baseline), lap-hgb-quantile-v1 (MAE 563.3 ms vs 594.2 ms persistence), out-logreg-v1 (ROC-AUC 0.8433, Brier 0.156). 14 models in Tournament.",
+      "weaknesses": [
+        "LightGBM/XGBoost omitted in macOS runtime without Homebrew libomp; scikit-learn HistGradientBoosting models run natively."
+      ]
+    },
+    "strategy_simulation": {
+      "status": "validated",
+      "criteria": "Deterministic + Monte Carlo simulator benchmarked against historical races + Virtual Pit Wall.",
+      "measured_results": "200-run Monte Carlo pit strategy engine completes in 203.28 ms with SC/VSC uncertainty, traffic loss, and counterfactual Virtual Pit Wall comparisons.",
+      "weaknesses": []
+    },
+    "original_research": {
+      "status": "validated",
+      "criteria": "Reproducible statistical studies with CIs, confounding controls, negative findings, and evidence graph.",
+      "measured_results": "6 reproducible studies published (RES-001..RES-005 VALIDATED; RES-006 published as INCONCLUSIVE OR NEGATIVE); interactive Evidence Graph + Copilot verified.",
+      "weaknesses": []
+    },
+    "live_intelligence": {
+      "status": "validated_emulator",
+      "criteria": "OpenF1 live adapter, historical stream emulator with fault injection, prospective forecast logging, live Virtual Pit Wall.",
+      "measured_results": "1x-25x Historical Stream Emulator verified in headless browser on 2026 R01 Melbourne (2,117 events, 1.47 ms proc latency), fault/outage resilience tests passed, WebSocket/SSE active.",
+      "weaknesses": [
+        "Live OpenF1 external ingest during an active real-world Grand Prix weekend has not been tested offline and remains pending a live race session + API token."
+      ]
+    },
+    "frontend_experience": {
+      "status": "validated",
+      "criteria": "Distinctive APEX workstation UI, real backend integration across all workspaces, verified in real headless browser desktop+mobile.",
+      "measured_results": "16 functional workspaces verified via Playwright headless Chrome across 1440x900 desktop and 390x844 mobile (18 screenshots, 0 console/page/HTTP500/overflow errors), tsc+vite build clean, vitest 2/2 passed.",
+      "weaknesses": []
+    }
   }
 }

@@ -43,9 +43,19 @@ def train_laptime_tournament(df: pd.DataFrame, leakage_passed: bool) -> Dict[str
         return {"trained": False, "reason": f"Insufficient laptime dataset rows ({len(df)})"}
 
     train_df, val_df, test_df = chronological_race_split(df)
-    X_tr, y_tr = train_df[LAPTIME_FEATURE_COLS].to_numpy(), train_df["target_next_lap_ms"].to_numpy()
-    X_va, y_va = val_df[LAPTIME_FEATURE_COLS].to_numpy(), val_df["target_next_lap_ms"].to_numpy()
-    X_te, y_te = test_df[LAPTIME_FEATURE_COLS].to_numpy(), test_df["target_next_lap_ms"].to_numpy()
+    X_tr = train_df[LAPTIME_FEATURE_COLS].to_numpy()
+    X_va = val_df[LAPTIME_FEATURE_COLS].to_numpy()
+    X_te = test_df[LAPTIME_FEATURE_COLS].to_numpy()
+    prev_tr = train_df["prev_lap_ms"].to_numpy()
+    prev_va = val_df["prev_lap_ms"].to_numpy()
+    prev_te = test_df["prev_lap_ms"].to_numpy()
+    y_tr_abs = train_df["target_next_lap_ms"].to_numpy()
+    y_va_abs = val_df["target_next_lap_ms"].to_numpy()
+    y_te = test_df["target_next_lap_ms"].to_numpy()
+
+    # Predict circuit-length-invariant residual delta_ms = next_lap_ms - prev_lap_ms
+    y_tr_delta = y_tr_abs - prev_tr
+    y_va_delta = y_va_abs - prev_va
 
     models_out: List[Dict[str, Any]] = []
 
@@ -91,35 +101,36 @@ def train_laptime_tournament(df: pd.DataFrame, leakage_passed: bool) -> Dict[str
         }
     )
 
-    # 3. Ridge Regression + Split-Conformal 80% Interval
-    ridge = Pipeline([("scaler", StandardScaler()), ("reg", Ridge(alpha=10.0))])
-    ridge.fit(X_tr, y_tr)
-    q_ridge = float(np.quantile(np.abs(y_va - ridge.predict(X_va)), 0.80))
+    # 3. Residualized Ridge Regression + Split-Conformal 80% Interval
+    ridge = Pipeline([("scaler", StandardScaler()), ("reg", Ridge(alpha=25.0))])
+    ridge.fit(X_tr, y_tr_delta)
+    q_ridge = float(np.quantile(np.abs(y_va_abs - (prev_va + ridge.predict(X_va))), 0.80))
     t0 = time.perf_counter()
-    p_ridge = ridge.predict(X_te)
+    p_ridge = prev_te + ridge.predict(X_te)
     lat_ridge = (time.perf_counter() - t0) * 1000.0
     m_ridge = evaluate_regressor(y_te, p_ridge, p_ridge - q_ridge, p_ridge + q_ridge, lat_ridge)
 
-    # 4. HistGradientBoosting Point + Quantile (10th / 90th) Models
-    lgb_med = HistGradientBoostingRegressor(max_iter=200, learning_rate=0.04, max_leaf_nodes=20, random_state=42)
-    lgb_lo = HistGradientBoostingRegressor(loss="quantile", quantile=0.10, max_iter=160, learning_rate=0.04, max_leaf_nodes=15, random_state=42)
-    lgb_hi = HistGradientBoostingRegressor(loss="quantile", quantile=0.90, max_iter=160, learning_rate=0.04, max_leaf_nodes=15, random_state=42)
-    lgb_med.fit(X_tr, y_tr)
-    lgb_lo.fit(X_tr, y_tr)
-    lgb_hi.fit(X_tr, y_tr)
+    # 4. Residualized HistGradientBoosting Point (L1 MAE) + Quantile (10th / 90th) Models
+    lgb_med = HistGradientBoostingRegressor(loss="absolute_error", max_iter=180, learning_rate=0.04, max_leaf_nodes=15, min_samples_leaf=25, l2_regularization=2.0, random_state=42)
+    lgb_lo = HistGradientBoostingRegressor(loss="quantile", quantile=0.10, max_iter=150, learning_rate=0.04, max_leaf_nodes=15, min_samples_leaf=25, random_state=42)
+    lgb_hi = HistGradientBoostingRegressor(loss="quantile", quantile=0.90, max_iter=150, learning_rate=0.04, max_leaf_nodes=15, min_samples_leaf=25, random_state=42)
+    lgb_med.fit(X_tr, y_tr_delta)
+    lgb_lo.fit(X_tr, y_tr_delta)
+    lgb_hi.fit(X_tr, y_tr_delta)
     t0 = time.perf_counter()
-    p_lgb = lgb_med.predict(X_te)
-    p_lo = lgb_lo.predict(X_te)
-    p_hi = lgb_hi.predict(X_te)
+    p_lgb = prev_te + lgb_med.predict(X_te)
+    p_lo = prev_te + lgb_lo.predict(X_te)
+    p_hi = prev_te + lgb_hi.predict(X_te)
     lat_lgb = (time.perf_counter() - t0) * 1000.0
     m_lgb = evaluate_regressor(y_te, p_lgb, np.minimum(p_lo, p_lgb), np.maximum(p_hi, p_lgb), lat_lgb)
 
     artifacts = {
-        "lap-ridge-v1": {"model": ridge, "conformal_q80": q_ridge, "feature_cols": LAPTIME_FEATURE_COLS},
+        "lap-ridge-v1": {"model": ridge, "conformal_q80": q_ridge, "residual": True, "feature_cols": LAPTIME_FEATURE_COLS},
         "lap-hgb-quantile-v1": {
             "med": lgb_med,
             "lo": lgb_lo,
             "hi": lgb_hi,
+            "residual": True,
             "feature_cols": LAPTIME_FEATURE_COLS,
         },
     }

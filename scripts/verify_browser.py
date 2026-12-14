@@ -47,7 +47,7 @@ def main() -> None:
         page.on("pageerror", lambda exc: page_errors.append(str(exc)))
         page.on(
             "response",
-            lambda res: http_failures.append(f"{res.status} {res.url}") if res.status >= 500 else None,
+            lambda res: http_failures.append(f"{res.status} {res.url}") if res.status >= 400 else None,
         )
 
         for name, route in ROUTES:
@@ -59,7 +59,8 @@ def main() -> None:
                 btn = page.locator("button:has-text('Start Stream Emulator')")
                 if btn.count() > 0:
                     btn.first.click()
-                    page.wait_for_timeout(1500)
+                    page.wait_for_selector("table tbody tr", timeout=12000)
+                    page.wait_for_timeout(1200)
             elif name == "14_research_copilot":
                 btn = page.locator("button:has-text('Ask Copilot')")
                 if btn.count() > 0:

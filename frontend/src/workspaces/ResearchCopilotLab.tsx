@@ -27,7 +27,7 @@ export const ResearchCopilotLab: React.FC = () => {
   useEffect(() => {
     apiGet("/research/findings")
       .then((res) => {
-        const list = res.findings || [];
+        const list = (res.findings || []).slice().sort((a: ResearchFinding, b: ResearchFinding) => a.finding_id.localeCompare(b.finding_id));
         setFindings(list);
         if (list.length > 0) setSelectedFinding(list[0]);
       })

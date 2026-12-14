@@ -66,8 +66,8 @@ class EvidenceGraphEngine:
                 edges.append({"source": parent, "target": dnid, "relation": "INVOLVES"})
 
         # Add provenance source node
-        src_nid = "SRC-FASTF1-JOLPICA"
-        _add_node(src_nid, "SOURCE_PROVENANCE", "FastF1 + Jolpica Official Timing")
+        src_nid = "SRC-OPENF1-JOLPICA-MV"
+        _add_node(src_nid, "SOURCE_PROVENANCE", "OpenF1 + Jolpica + MultiViewer")
         edges.append({"source": finding_id, "target": src_nid, "relation": "DERIVED_FROM"})
 
         return {"found": True, "finding_id": finding_id, "nodes": nodes, "edges": edges}

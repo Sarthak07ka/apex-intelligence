@@ -32,8 +32,7 @@ OVERTAKE_FEATURE_COLS = [
 ]
 
 LAPTIME_FEATURE_COLS = [
-    "prev_lap_ms",
-    "rolling3_median_ms",
+    "prev_minus_r3_ms",
     "lap_trend_ms",
     "tyre_life",
     "compound_code",
@@ -193,6 +192,7 @@ def build_laptime_dataset(laps_df: pd.DataFrame) -> pd.DataFrame:
         df.groupby(["season", "round_number", "driver_code"])["lap_time_ms"]
         .transform(lambda s: s.rolling(3, min_periods=1).median())
     )
+    df["prev_minus_r3_ms"] = df["prev_lap_ms"] - df["rolling3_median_ms"]
     df["lap_trend_ms"] = df["lap_time_ms"] - df.groupby(["season", "round_number", "driver_code"])["lap_time_ms"].shift(1).fillna(df["lap_time_ms"])
     df["compound_code"] = df["compound"].fillna("MEDIUM").str.upper().map(COMPOUND_RANK).fillna(2)
     df["in_traffic"] = (df["interval_s"].fillna(5.0) <= 1.5).astype(int)
@@ -288,7 +288,10 @@ def audit_zero_leakage(laps_df: pd.DataFrame, results_df: pd.DataFrame, cutoff_l
     """
     if laps_df.empty:
         return {"passed": False, "reason": "Empty laps dataframe"}
-    sample_race = laps_df[["season", "round_number"]].drop_duplicates().iloc[0]
+    # Select a race that has interval_s observations for meaningful battle-pair verification
+    with_int = laps_df[laps_df["interval_s"].notna() & (laps_df["interval_s"] > 0) & (laps_df["interval_s"] <= 3.5)]
+    src_df = with_int if not with_int.empty else laps_df
+    sample_race = src_df[["season", "round_number"]].drop_duplicates().iloc[0]
     sub = laps_df[
         (laps_df["season"] == sample_race["season"]) & (laps_df["round_number"] == sample_race["round_number"])
     ].copy()

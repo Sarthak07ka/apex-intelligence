@@ -23,7 +23,9 @@ export const PredictiveBacktestLab: React.FC<{ defaultView?: "backtest" | "tourn
       .then((r) => {
         const list: ModelRecord[] = r.models || [];
         setModels(list);
-        const op = list.find((m) => m.stage === "OPERATIONAL" && m.metrics?.calibration_curve);
+        const op =
+          list.find((m) => m.stage === "OPERATIONAL" && m.metrics?.calibration_curve && m.metrics?.feature_importances && Object.keys(m.metrics.feature_importances).length > 0) ||
+          list.find((m) => m.stage === "OPERATIONAL" && m.metrics?.calibration_curve);
         if (op) setSelectedModelId(op.model_id);
         else if (list.length > 0) setSelectedModelId(list[0].model_id);
       })

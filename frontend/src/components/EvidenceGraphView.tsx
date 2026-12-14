@@ -31,7 +31,8 @@ export const EvidenceGraphView: React.FC<{ nodes: GraphNode[]; edges: GraphEdge[
     (grouped[n.type] ||= []).push(n);
   }
   const activeLayers = layers.filter((l) => (grouped[l] || []).length > 0);
-  const W = 740;
+  const maxPerLayer = Math.max(1, ...activeLayers.map((l) => (grouped[l] || []).length));
+  const W = Math.max(760, maxPerLayer * 142 + 40);
   const H = Math.max(240, activeLayers.length * 64 + 20);
   const pos = new Map<string, { x: number; y: number }>();
 
@@ -39,14 +40,14 @@ export const EvidenceGraphView: React.FC<{ nodes: GraphNode[]; edges: GraphEdge[
     const arr = grouped[layer] || [];
     const y = 34 + li * 62;
     arr.forEach((node, ni) => {
-      const x = ((ni + 1) / (arr.length + 1)) * (W - 60) + 30;
+      const x = ((ni + 1) / (arr.length + 1)) * (W - 40) + 20;
       pos.set(node.id, { x, y });
     });
   });
 
   return (
     <div className="apex-well p-2 overflow-x-auto">
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto min-w-[560px]">
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto min-w-[620px]">
         {edges.map((e, i) => {
           const s = pos.get(e.source);
           const t = pos.get(e.target);
@@ -67,13 +68,13 @@ export const EvidenceGraphView: React.FC<{ nodes: GraphNode[]; edges: GraphEdge[
           const p = pos.get(n.id);
           if (!p) return null;
           const col = NODE_COLORS[n.type] || "#94A3B8";
-          const shortLbl = n.label.length > 26 ? `${n.label.slice(0, 24)}…` : n.label;
+          const shortLbl = n.label.length > 20 ? `${n.label.slice(0, 18)}…` : n.label;
           return (
             <g key={n.id}>
               <rect
-                x={p.x - 68}
+                x={p.x - 62}
                 y={p.y - 14}
-                width={136}
+                width={124}
                 height={28}
                 rx={4}
                 fill="#0E1217"

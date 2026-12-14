@@ -488,6 +488,13 @@ class OpenF1HistoricalPipeline:
                 if len(cdf) > 16000:
                     cdf = cdf.iloc[::2].copy()
 
+                cdf["speed_num"] = pd.to_numeric(cdf.get("speed"), errors="coerce")
+                cdf["throttle_num"] = pd.to_numeric(cdf.get("throttle"), errors="coerce")
+                cdf["brake_num"] = pd.to_numeric(cdf.get("brake"), errors="coerce").fillna(0.0)
+                cdf["gear_num"] = pd.to_numeric(cdf.get("n_gear"), errors="coerce").fillna(0).astype(np.int16)
+                cdf["rpm_num"] = pd.to_numeric(cdf.get("rpm"), errors="coerce")
+                cdf["drs_num"] = pd.to_numeric(cdf.get("drs"), errors="coerce").fillna(0).astype(np.int16)
+
                 if loc:
                     ldf = pd.DataFrame(loc)
                     ldf["ts"] = pd.to_datetime(ldf["date"], utc=True, errors="coerce")
@@ -495,9 +502,9 @@ class OpenF1HistoricalPipeline:
                     ldf["loc_t"] = (ldf["ts"] - t0).dt.total_seconds().astype(float)
                     cdf_t = cdf["session_time_s"].to_numpy()
                     loc_t = ldf["loc_t"].to_numpy()
-                    x_i = np.interp(cdf_t, loc_t, ldf["x"].to_numpy(dtype=float))
-                    y_i = np.interp(cdf_t, loc_t, ldf["y"].to_numpy(dtype=float))
-                    z_i = np.interp(cdf_t, loc_t, ldf["z"].to_numpy(dtype=float))
+                    x_i = np.interp(cdf_t, loc_t, pd.to_numeric(ldf["x"], errors="coerce").ffill().bfill().fillna(0.0).to_numpy(dtype=float))
+                    y_i = np.interp(cdf_t, loc_t, pd.to_numeric(ldf["y"], errors="coerce").ffill().bfill().fillna(0.0).to_numpy(dtype=float))
+                    z_i = np.interp(cdf_t, loc_t, pd.to_numeric(ldf["z"], errors="coerce").ffill().bfill().fillna(0.0).to_numpy(dtype=float))
                     prov = np.where(np.abs(cdf_t - loc_t[np.clip(np.searchsorted(loc_t, cdf_t), 0, len(loc_t) - 1)]) <= 0.4, "car_pos", "interpolation")
                 else:
                     x_i = np.full(len(cdf), np.nan)
@@ -508,7 +515,7 @@ class OpenF1HistoricalPipeline:
                 # Integrate speed_kmh / 3.6 * dt to compute cumulative distance_m
                 dt = np.diff(cdf["session_time_s"].to_numpy(), prepend=cdf["session_time_s"].iloc[0])
                 dt = np.clip(dt, 0.0, 2.0)
-                spd_ms = np.nan_to_num(cdf["speed"].to_numpy(dtype=float), nan=0.0) / 3.6
+                spd_ms = np.nan_to_num(cdf["speed_num"].to_numpy(dtype=float), nan=0.0) / 3.6
                 dist_m = np.cumsum(spd_ms * dt)
 
                 # Assign lap numbers from laps_by_dn
@@ -532,12 +539,12 @@ class OpenF1HistoricalPipeline:
                         "session_time_s": np.round(cdf["session_time_s"].to_numpy(), 3),
                         "distance_m": np.round(dist_m, 2),
                         "relative_distance": np.nan,
-                        "speed_kmh": np.round(cdf["speed"].to_numpy(dtype=np.float32), 1),
-                        "throttle_pct": np.round(cdf["throttle"].to_numpy(dtype=np.float32), 1),
-                        "brake": (cdf["brake"].to_numpy(dtype=float) > 0),
-                        "gear": cdf["n_gear"].to_numpy(dtype=np.int16),
-                        "rpm": cdf["rpm"].to_numpy(dtype=np.float32),
-                        "drs": cdf["drs"].to_numpy(dtype=np.int16),
+                        "speed_kmh": np.round(cdf["speed_num"].to_numpy(dtype=np.float32), 1),
+                        "throttle_pct": np.round(cdf["throttle_num"].to_numpy(dtype=np.float32), 1),
+                        "brake": (cdf["brake_num"].to_numpy(dtype=float) > 0),
+                        "gear": cdf["gear_num"].to_numpy(dtype=np.int16),
+                        "rpm": cdf["rpm_num"].to_numpy(dtype=np.float32),
+                        "drs": cdf["drs_num"].to_numpy(dtype=np.int16),
                         "x": np.round(x_i.astype(np.float32), 1),
                         "y": np.round(y_i.astype(np.float32), 1),
                         "z": np.round(z_i.astype(np.float32), 1),

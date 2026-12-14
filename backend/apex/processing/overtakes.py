@@ -118,7 +118,7 @@ class OvertakeIntelligenceEngine:
                             "track_distance_m": None,
                             "speed_delta_kmh": None,
                             "closing_rate_sps": None,
-                            "attacker_compound": str(l1["compound"] or "UNKNOWN"),
+                            "attacker_compound": str(l1["compound"]) if pd.notna(l1.get("compound")) else "UNKNOWN",
                             "defender_compound": "UNKNOWN",
                             "tyre_age_delta": 0,
                             "drs_or_assist": False,
@@ -272,6 +272,8 @@ class OvertakeIntelligenceEngine:
         confidence: float,
         reason: str,
     ) -> Dict[str, Any]:
+        att_age = int(curr_att["tyre_life"]) if pd.notna(curr_att.get("tyre_life")) else 0
+        def_age = int(curr_def["tyre_life"]) if pd.notna(curr_def.get("tyre_life")) else 0
         return {
             "overtake_id": oid,
             "encounter_id": None,
@@ -293,9 +295,9 @@ class OvertakeIntelligenceEngine:
             "track_distance_m": None,
             "speed_delta_kmh": None,
             "closing_rate_sps": None,
-            "attacker_compound": str(curr_att.get("compound") or "UNKNOWN"),
-            "defender_compound": str(curr_def.get("compound") or "UNKNOWN"),
-            "tyre_age_delta": int((curr_def.get("tyre_life") or 0) - (curr_att.get("tyre_life") or 0)),
+            "attacker_compound": str(curr_att["compound"]) if pd.notna(curr_att.get("compound")) else "UNKNOWN",
+            "defender_compound": str(curr_def["compound"]) if pd.notna(curr_def.get("compound")) else "UNKNOWN",
+            "tyre_age_delta": def_age - att_age,
             "drs_or_assist": False,
             "autopsy_json": json.dumps({"classification_reason": reason}),
         }
@@ -434,8 +436,8 @@ class OvertakeIntelligenceEngine:
             "track_distance_m": track_dist,
             "speed_delta_kmh": speed_delta,
             "closing_rate_sps": pace_adv_s,
-            "attacker_compound": str(curr_att.get("compound") or "UNKNOWN"),
-            "defender_compound": str(curr_def.get("compound") or "UNKNOWN"),
+            "attacker_compound": str(curr_att["compound"]) if pd.notna(curr_att.get("compound")) else "UNKNOWN",
+            "defender_compound": str(curr_def["compound"]) if pd.notna(curr_def.get("compound")) else "UNKNOWN",
             "tyre_age_delta": tyre_age_delta,
             "drs_or_assist": drs_assist,
             "autopsy_json": json.dumps(

@@ -39,6 +39,7 @@ class HistoricalBacktester:
     def __init__(self, sqlite: Optional[SQLiteStore] = None, duck: Optional[DuckStore] = None) -> None:
         self.sqlite = sqlite or SQLiteStore()
         self.duck = duck or DuckStore()
+        self._race_cache: Dict[tuple, tuple] = {}
 
     def _get_operational_model(self, target: str) -> Optional[Dict[str, Any]]:
         models = self.sqlite.list_models(target=target)
@@ -51,25 +52,29 @@ class HistoricalBacktester:
     def run_lap_backtest(
         self, season: int, round_number: int, lap_number: int, freeze_record: bool = False
     ) -> Dict[str, Any]:
-        laps = self.duck.query_df(
-            "SELECT * FROM laps WHERE season=? AND round_number=? AND session_code='R' ORDER BY lap_number, position",
-            [season, round_number],
-        )
-        results = self.duck.query_df(
-            "SELECT * FROM session_results WHERE season=? AND round_number=? AND session_code='R'",
-            [season, round_number],
-        )
-        if laps.empty:
-            return {"supported": False, "reason": "No lap data available for this race."}
+        cache_key = (season, round_number)
+        if cache_key in self._race_cache:
+            laps, ovt_ds, lap_ds, out_ds = self._race_cache[cache_key]
+        else:
+            laps = self.duck.query_df(
+                "SELECT * FROM laps WHERE season=? AND round_number=? AND session_code='R' ORDER BY lap_number, position",
+                [season, round_number],
+            )
+            results = self.duck.query_df(
+                "SELECT * FROM session_results WHERE season=? AND round_number=? AND session_code='R'",
+                [season, round_number],
+            )
+            if laps.empty:
+                return {"supported": False, "reason": "No lap data available for this race."}
+            ovt_ds = build_overtake_dataset(laps, results)
+            lap_ds = build_laptime_dataset(laps)
+            out_ds = build_outcome_dataset(laps, results)
+            if len(self._race_cache) >= 8:
+                self._race_cache.clear()
+            self._race_cache[cache_key] = (laps, ovt_ds, lap_ds, out_ds)
 
         max_lap = int(laps["lap_number"].max())
         lap_number = max(3, min(max_lap - 1, lap_number))
-
-        # Strictly slice laps <= lap_number for input reconstruction?
-        # Wait: build_*_dataset computes target from future laps for scoring, while features are strictly causal <= lap_number!
-        ovt_ds = build_overtake_dataset(laps, results)
-        lap_ds = build_laptime_dataset(laps)
-        out_ds = build_outcome_dataset(laps, results)
 
         ovt_at_t = ovt_ds[ovt_ds["lap_number"] == lap_number] if not ovt_ds.empty else pd.DataFrame()
         lap_at_t = lap_ds[lap_ds["lap_number"] == lap_number] if not lap_ds.empty else pd.DataFrame()
@@ -135,12 +140,13 @@ class HistoricalBacktester:
             with open(lap_meta["artifact_path"], "rb") as f:
                 art = pickle.load(f)
             X = lap_at_t[LAPTIME_FEATURE_COLS].to_numpy()
+            base_prev = lap_at_t["prev_lap_ms"].to_numpy() if art.get("residual") else 0.0
             if "med" in art:
-                preds = art["med"].predict(X)
-                lo = art["lo"].predict(X)
-                hi = art["hi"].predict(X)
+                preds = base_prev + art["med"].predict(X)
+                lo = base_prev + art["lo"].predict(X)
+                hi = base_prev + art["hi"].predict(X)
             else:
-                preds = art["model"].predict(X)
+                preds = base_prev + art["model"].predict(X)
                 lo = preds - art["conformal_q80"]
                 hi = preds + art["conformal_q80"]
             for (_, row), pr, l_v, h_v in zip(lap_at_t.iterrows(), preds, lo, hi):

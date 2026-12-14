@@ -42,6 +42,7 @@ def main() -> None:
     parser.add_argument("--skip-metadata", action="store_true")
     parser.add_argument("--openf1-laps-limit", type=int, default=32, help="Max 2023-2026 races for OpenF1 lap/stint/interval acquisition")
     parser.add_argument("--telemetry-races", nargs="*", help="Explicit season:round pairs for full car_data+location telemetry")
+    parser.add_argument("--force", action="store_true", help="Force re-download of explicitly specified telemetry races")
     args = parser.parse_args()
 
     pipe = HistoricalAcquisitionPipeline()
@@ -91,7 +92,7 @@ def main() -> None:
         logger.info("Acquiring %d OpenF1 races (%d with full car_data+location telemetry)...", len(selected_laps), sum(1 for _, t in selected_laps if t))
 
         for item, with_tel in selected_laps:
-            res = of_pipe.acquire_race(item, include_telemetry=with_tel)
+            res = of_pipe.acquire_race(item, include_telemetry=with_tel, force=bool(args.force and with_tel))
             logger.info("OpenF1 %d R%02d (tel=%s) -> %s", item["season"], item["round_number"], with_tel, json.dumps(res))
 
         # Optional FastF1 if credentials exist

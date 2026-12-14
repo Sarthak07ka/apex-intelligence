@@ -24,9 +24,11 @@ export const RaceReplayStudio: React.FC = () => {
     apiGet(`/races/${season}/${roundNumber}`, ctrl.signal)
       .then((res) => {
         setTimeline(res);
-        const minT = Math.max(0, res.min_time_s || 0);
-        setChunkStart(minT);
-        return apiGet(`/races/${season}/${roundNumber}/replay?start_s=${minT}&end_s=${minT + 420}&step_s=1.0`, ctrl.signal);
+        // Start directly at active green-flag racing (min_time + 220s or before first genuine pass)
+        const firstOv = (res.overtakes || []).find((o: any) => o.is_genuine_on_track && o.event_time_s > 120);
+        const startAt = firstOv ? Math.max(0, firstOv.event_time_s - 25) : Math.max(0, (res.min_time_s || 0) + 210);
+        setChunkStart(startAt);
+        return apiGet(`/races/${season}/${roundNumber}/replay?start_s=${startAt}&end_s=${startAt + 420}&step_s=1.0`, ctrl.signal);
       })
       .then((rep) => {
         setFrames(rep.frames || []);

@@ -51,13 +51,26 @@ class CircuitIntelligenceEngine:
             [season, round_number],
         )
 
-        # Track lap-relative distance within a lap: FastF1 Distance in get_telemetry() across multiple laps
-        # is cumulative across the whole session or per-lap depending on call; normalize modulo track length if needed
-        # Actually FastF1 pick_drivers().get_telemetry() resets Distance per lap? No, Distance is cumulative across dlaps!
-        # Wait: let's check using relative_distance * length_m or modulo!
-        if "relative_distance" in tel_df.columns and tel_df["relative_distance"].notna().any():
-            # relative_distance in multi-lap get_telemetry() increases across race; fractional part or per-lap reset
-            # Let's compute lap-local distance reliably by subtracting min(distance_m) per (driver_code, lap_number)!
+        # Project telemetry (X, Y) onto reference circuit geometry for zero-drift lap distance alignment
+        if circuit.get("geometry") and "x" in tel_df.columns and "y" in tel_df.columns:
+            geom_xy = np.array([[g["x"], g["y"]] for g in circuit["geometry"]], dtype=float)
+            geom_d = np.array([g["d"] for g in circuit["geometry"]], dtype=float)
+            tel = tel_df.copy()
+            valid_mask = tel["x"].notna() & tel["y"].notna()
+            mapped_d = np.full(len(tel), np.nan)
+            if valid_mask.any():
+                pts = tel.loc[valid_mask, ["x", "y"]].to_numpy(dtype=float)
+                # Chunked nearest-neighbor projection to keep RAM tiny
+                proj_vals = np.empty(len(pts), dtype=float)
+                chunk = 25000
+                for s_i in range(0, len(pts), chunk):
+                    sub_pts = pts[s_i : s_i + chunk]
+                    # Squared distances (N_chunk, N_geom)
+                    d2 = ((sub_pts[:, None, :] - geom_xy[None, :, :]) ** 2).sum(axis=2)
+                    proj_vals[s_i : s_i + chunk] = geom_d[np.argmin(d2, axis=1)]
+                mapped_d[valid_mask.to_numpy()] = proj_vals
+            tel["lap_dist_m"] = mapped_d
+        elif "relative_distance" in tel_df.columns and tel_df["relative_distance"].notna().any():
             d_local = tel_df["distance_m"] - tel_df.groupby(["driver_code", "lap_number"])["distance_m"].transform("min")
             tel = tel_df.assign(lap_dist_m=d_local)
         else:
