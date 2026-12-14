@@ -1,0 +1,197 @@
+{
+  "model_artifact_count": 12,
+  "artifacts": [
+    {
+      "file": "data/models/lap-green-hgb-v1.pkl",
+      "bytes": 871024,
+      "sha256": "efa967db126a3bc0f7d9dcb55277de55ac8a23bd1ad59701ae941ebc8fcbee88",
+      "provenance": {
+        "model_id": "lap-green-hgb-v1",
+        "target": "next_lap_conditional_green_ms",
+        "dataset_sha256": "3afa84111e343c4d4dea5e38ecd1ee2495fd5413c9afbc3b0467c90567ae0a57",
+        "train_races": 44,
+        "val_races": 14,
+        "test_races": 15,
+        "codex_audit_excluded": true,
+        "codex_audit_holdout_sha256": "de5e6a0dea097587ed68f232fdf7982b995129123d749435846c0b8f58774a8b",
+        "trained_at_utc": "2026-12-14T19:58:34.311988+00:00"
+      }
+    },
+    {
+      "file": "data/models/lap-green-ridge-v1.pkl",
+      "bytes": 2480,
+      "sha256": "40eb0d7e87d9c0066e29f5a7e781b7a680057aebf48e870121645df82541e0b9",
+      "provenance": {
+        "model_id": "lap-green-ridge-v1",
+        "target": "next_lap_conditional_green_ms",
+        "dataset_sha256": "3afa84111e343c4d4dea5e38ecd1ee2495fd5413c9afbc3b0467c90567ae0a57",
+        "train_races": 44,
+        "val_races": 14,
+        "test_races": 15,
+        "codex_audit_excluded": true,
+        "codex_audit_holdout_sha256": "de5e6a0dea097587ed68f232fdf7982b995129123d749435846c0b8f58774a8b",
+        "trained_at_utc": "2026-12-14T19:58:34.311624+00:00"
+      }
+    },
+    {
+      "file": "data/models/lap-uncond-hgb-v1.pkl",
+      "bytes": 817332,
+      "sha256": "fe1b35fc78a42fd47c75f875a0f61c886fde1580dd431dcfca6ed152605bb1a8",
+      "provenance": {
+        "model_id": "lap-uncond-hgb-v1",
+        "target": "next_lap_unconditional_ms",
+        "dataset_sha256": "1a2ae90c0231927a9669eea04dbfaee4398a06eb62b5eeba89516b04e189e52f",
+        "train_races": 44,
+        "val_races": 14,
+        "test_races": 15,
+        "codex_audit_excluded": true,
+        "codex_audit_holdout_sha256": "de5e6a0dea097587ed68f232fdf7982b995129123d749435846c0b8f58774a8b",
+        "trained_at_utc": "2026-12-14T19:58:33.038323+00:00"
+      }
+    },
+    {
+      "file": "data/models/lap-uncond-ridge-v1.pkl",
+      "bytes": 2477,
+      "sha256": "3c5c23cf430d891f30ae47ffd0e6ed42a98fa7f765a90ee4a7b3c4c520d34598",
+      "provenance": {
+        "model_id": "lap-uncond-ridge-v1",
+        "target": "next_lap_unconditional_ms",
+        "dataset_sha256": "1a2ae90c0231927a9669eea04dbfaee4398a06eb62b5eeba89516b04e189e52f",
+        "train_races": 44,
+        "val_races": 14,
+        "test_races": 15,
+        "codex_audit_excluded": true,
+        "codex_audit_holdout_sha256": "de5e6a0dea097587ed68f232fdf7982b995129123d749435846c0b8f58774a8b",
+        "trained_at_utc": "2026-12-14T19:58:33.037885+00:00"
+      }
+    },
+    {
+      "file": "data/models/out-hgb-v1.pkl",
+      "bytes": 294829,
+      "sha256": "8a86f27fd17d2ce0646a5f2fce9c815349745feae2af84a1d846b0377d2cac4e",
+      "provenance": {
+        "model_id": "out-hgb-v1",
+        "target": "top10_finish",
+        "dataset_sha256": "f44bec5951c0f75d3ea532a02d5fa25f88c6d5f7a80540303611271a488641bb",
+        "train_races": 44,
+        "val_races": 14,
+        "test_races": 15,
+        "codex_audit_excluded": true,
+        "codex_audit_holdout_sha256": "de5e6a0dea097587ed68f232fdf7982b995129123d749435846c0b8f58774a8b",
+        "trained_at_utc": "2026-12-14T19:58:34.871611+00:00"
+      }
+    },
+    {
+      "file": "data/models/out-logreg-v1.pkl",
+      "bytes": 2557,
+      "sha256": "010abd2efc23901af448baeaec4b5ac4d0c238267ea519189b30fe29c1798bdf",
+      "provenance": {
+        "model_id": "out-logreg-v1",
+        "target": "top10_finish",
+        "dataset_sha256": "f44bec5951c0f75d3ea532a02d5fa25f88c6d5f7a80540303611271a488641bb",
+        "train_races": 44,
+        "val_races": 14,
+        "test_races": 15,
+        "codex_audit_excluded": true,
+        "codex_audit_holdout_sha256": "de5e6a0dea097587ed68f232fdf7982b995129123d749435846c0b8f58774a8b",
+        "trained_at_utc": "2026-12-14T19:58:34.849880+00:00"
+      }
+    },
+    {
+      "file": "data/models/ovt-competing-risk-v1.pkl",
+      "bytes": 6000,
+      "sha256": "3cb6746edbda91fc75aea3a70da6fde5a3a0c74b3f28904ad6e45e7c9b1b7544",
+      "provenance": {
+        "model_id": "ovt-competing-risk-v1",
+        "target": "overtake_3laps",
+        "dataset_sha256": "7e806c661fe012506fcd401083e1751b84da81a9ff55f9ed85eed37e5ddb948d",
+        "train_races": 44,
+        "val_races": 14,
+        "test_races": 15,
+        "codex_audit_excluded": true,
+        "codex_audit_holdout_sha256": "de5e6a0dea097587ed68f232fdf7982b995129123d749435846c0b8f58774a8b",
+        "trained_at_utc": "2026-12-14T19:58:31.797206+00:00"
+      }
+    },
+    {
+      "file": "data/models/ovt-ensemble-v1.pkl",
+      "bytes": 2656381,
+      "sha256": "ac4bc6c10f4bb224afae26e89c4b181dec183253f97c44e194e1451a9f46796d",
+      "provenance": {
+        "model_id": "ovt-ensemble-v1",
+        "target": "overtake_3laps",
+        "dataset_sha256": "7e806c661fe012506fcd401083e1751b84da81a9ff55f9ed85eed37e5ddb948d",
+        "train_races": 44,
+        "val_races": 14,
+        "test_races": 15,
+        "codex_audit_excluded": true,
+        "codex_audit_holdout_sha256": "de5e6a0dea097587ed68f232fdf7982b995129123d749435846c0b8f58774a8b",
+        "trained_at_utc": "2026-12-14T19:58:31.797442+00:00"
+      }
+    },
+    {
+      "file": "data/models/ovt-extratrees-v1.pkl",
+      "bytes": 2306124,
+      "sha256": "dcce459a5e5974cf8f8aad487d831cc6dfeeb78296e998e57b43c04fe19b0659",
+      "provenance": {
+        "model_id": "ovt-extratrees-v1",
+        "target": "overtake_3laps",
+        "dataset_sha256": "7e806c661fe012506fcd401083e1751b84da81a9ff55f9ed85eed37e5ddb948d",
+        "train_races": 44,
+        "val_races": 14,
+        "test_races": 15,
+        "codex_audit_excluded": true,
+        "codex_audit_holdout_sha256": "de5e6a0dea097587ed68f232fdf7982b995129123d749435846c0b8f58774a8b",
+        "trained_at_utc": "2026-12-14T19:58:31.794726+00:00"
+      }
+    },
+    {
+      "file": "data/models/ovt-hgb-v1.pkl",
+      "bytes": 337471,
+      "sha256": "b65716c802d27b3bb733870ce118ab0551ae8ea218d6f63bc2130292ea37309e",
+      "provenance": {
+        "model_id": "ovt-hgb-v1",
+        "target": "overtake_3laps",
+        "dataset_sha256": "7e806c661fe012506fcd401083e1751b84da81a9ff55f9ed85eed37e5ddb948d",
+        "train_races": 44,
+        "val_races": 14,
+        "test_races": 15,
+        "codex_audit_excluded": true,
+        "codex_audit_holdout_sha256": "de5e6a0dea097587ed68f232fdf7982b995129123d749435846c0b8f58774a8b",
+        "trained_at_utc": "2026-12-14T19:58:31.793876+00:00"
+      }
+    },
+    {
+      "file": "data/models/ovt-logreg-v1.pkl",
+      "bytes": 2839,
+      "sha256": "821fa74907732e8ce6036debdd99cf745a9b17011d98a08f95f9c9725e16382e",
+      "provenance": {
+        "model_id": "ovt-logreg-v1",
+        "target": "overtake_3laps",
+        "dataset_sha256": "7e806c661fe012506fcd401083e1751b84da81a9ff55f9ed85eed37e5ddb948d",
+        "train_races": 44,
+        "val_races": 14,
+        "test_races": 15,
+        "codex_audit_excluded": true,
+        "codex_audit_holdout_sha256": "de5e6a0dea097587ed68f232fdf7982b995129123d749435846c0b8f58774a8b",
+        "trained_at_utc": "2026-12-14T19:58:31.790659+00:00"
+      }
+    },
+    {
+      "file": "data/models/ovt-rf-v1.pkl",
+      "bytes": 2140366,
+      "sha256": "c597eda52458dce68749b49c9e19b6652e055f48b702428727ce98a222bf8687",
+      "provenance": {
+        "model_id": "ovt-rf-v1",
+        "target": "overtake_3laps",
+        "dataset_sha256": "7e806c661fe012506fcd401083e1751b84da81a9ff55f9ed85eed37e5ddb948d",
+        "train_races": 44,
+        "val_races": 14,
+        "test_races": 15,
+        "codex_audit_excluded": true,
+        "codex_audit_holdout_sha256": "de5e6a0dea097587ed68f232fdf7982b995129123d749435846c0b8f58774a8b",
+        "trained_at_utc": "2026-12-14T19:58:31.791013+00:00"
+      }
+    }
+  ]
+}
