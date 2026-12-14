@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     apex_host: str = Field(default="127.0.0.1")
     apex_port: int = Field(default=8000)
     apex_data_dir: Path = Field(default=ROOT_DIR / "data")
+    apex_registry_dir: Path = Field(default=ROOT_DIR / "registry")
     apex_cors_origins: str = Field(
         default="http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173"
     )

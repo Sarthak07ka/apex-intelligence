@@ -10,6 +10,8 @@ import pandas as pd
 from apex.acquisition.codex_bridge import decode_codex_payload, snapshot_sqlite_readonly
 from apex.db.duck_store import DuckStore
 from apex.db.sqlite_store import SQLiteStore
+from apex.live.providers import OpenF1LiveProvider
+from apex.live.stream_processor import LiveStreamProcessor
 from apex.models.features import (
     audit_zero_leakage,
     build_laptime_dataset,
@@ -26,6 +28,7 @@ from apex.v2_interfaces import (
     HMMCircuitMapMatcher,
     HashChainedLedger,
     HierarchicalDriverCircuitPrior,
+    RegulationDriftMonitor,
     v2_registry,
 )
 
@@ -130,11 +133,74 @@ def test_codex_audit_quarantine_and_zero_leakage():
 
     audit = audit_zero_leakage(ldf, rdf, cutoff_lap=12)
     assert audit["passed"] is True
-    assert audit["details"]["laptime"]["row_match"] is True
-    assert audit["details"]["outcome"]["row_match"] is True
+    assert audit["details"]["laptime_unconditional_invariance"]["row_match"] is True
+    assert audit["details"]["outcome_horizon_invariance"]["row_match"] is True
 
     ovt = build_overtake_dataset(ldf, rdf)
     dev, ext = partition_codex_audit(ovt)
     assert not ext.empty
     assert (ext["season"] == 2026).all()
     assert not (dev["season"] == 2026).any()
+
+    # Check Nine-Check audit + unconditional vs conditional lap mode
+    assert audit.get("checks_passed") == 9
+    uncond = build_laptime_dataset(ldf, mode="unconditional")
+    assert not uncond.empty
+
+
+def test_drift_monitor_missing_telemetry_hmm_and_live_resilience(tmp_path):
+    # PSI Drift check
+    rng = np.random.default_rng(7)
+    d = RegulationDriftMonitor.audit_feature_drift(
+        {"interval_s": rng.normal(1.2, 0.4, 200)},
+        {"interval_s": rng.normal(2.2, 0.4, 200)},
+    )
+    assert d["max_psi"] > 0.25 and d["status"] == "SIGNIFICANT_ERA_SHIFT"
+
+    # Heading-aware HMM preserves NaN gaps honestly
+    angles = np.linspace(0, 2 * np.pi, 60, endpoint=False)
+    geom = [{"d": float(i * 80.0), "x": float(800 * np.cos(a)), "y": float(800 * np.sin(a))} for i, a in enumerate(angles)]
+    hmm = HMMCircuitMapMatcher({"length_m": 4800.0, "geometry": geom, "corners": [{"number": 1, "distance_m": 400.0}]})
+    res = hmm.match_trajectory([800.0, np.nan, 750.0], [0.0, np.nan, 250.0])
+    assert res[1]["phase"] == "MISSING_TELEMETRY" and res[1]["distance_m"] is None
+
+    # Live provider 8-channel health + auth expiry resilience + 16-col StreamProcessor radar
+    prov = OpenF1LiveProvider(session_key=9999)
+    h = prov.health()
+    assert h["is_live_provider_verified"] is False
+    assert len(h["supported_channels"]) == 8
+
+    sql = SQLiteStore(tmp_path / "live_ops.db")
+    sp = LiveStreamProcessor(prov, sql)
+    snap = sp.process_events([
+        {"channel": "lap", "event_ts": "2026-03-01T14:05:00Z", "payload": {"driver_code": "RUS", "driver_number": 63, "lap_number": 5, "position": 1, "lap_time_ms": 82100.0, "interval_s": 0.0}},
+        {"channel": "lap", "event_ts": "2026-03-01T14:05:01Z", "payload": {"driver_code": "LEC", "driver_number": 16, "lap_number": 5, "position": 2, "lap_time_ms": 81500.0, "interval_s": 0.65}},
+    ])
+    assert "intelligence_radar" in snap
+    assert snap["intelligence_radar"]["active_close_battles"] == 1
+
+
+def test_crn_pareto_adaptive_tree_and_pu_replacement(tmp_path):
+    duck = DuckStore(tmp_path / "an.duckdb", tmp_path / "pq")
+    duck.upsert_df("races", pd.DataFrame([{"season": 2024, "round_number": 1, "race_name": "Bahrain", "official_name": "Bahrain", "circuit_id": "bahrain", "circuit_name": "Bahrain", "country": "BH", "locality": "Sakhir", "race_date": "2024-03-02", "status": "COMPLETED", "total_laps": 40, "format": "conventional", "source": "t"}]))
+    laps = []
+    res = []
+    for pos, drv, con in [(1, "VER", "red_bull"), (2, "PER", "red_bull")]:
+        res.append({"season": 2024, "round_number": 1, "session_code": "R", "driver_code": drv, "driver_number": pos, "driver_name": drv, "constructor_id": con, "constructor_name": "Red Bull", "grid_position": pos, "position": pos, "status": "Finished", "points": 25.0, "laps_completed": 40, "time_text": None, "q1_ms": None, "q2_ms": None, "q3_ms": None, "fastest_lap_rank": 1, "source": "t"})
+        for ln in range(1, 41):
+            laps.append({"season": 2024, "round_number": 1, "session_code": "R", "driver_code": drv, "driver_number": pos, "constructor_id": con, "lap_number": ln, "position": pos, "lap_time_ms": 93000.0 + ln * 35.0, "sector1_ms": 30000.0, "sector2_ms": 32000.0, "sector3_ms": 31000.0, "compound": "MEDIUM" if ln < 20 else "HARD", "tyre_life": ln if ln < 20 else ln - 19, "stint": 1 if ln < 20 else 2, "is_pit_out_lap": ln == 20, "is_pit_in_lap": ln == 19, "pit_duration_ms": 22000.0 if ln == 19 else None, "track_status": "1", "is_accurate": True, "speed_i1": 300.0, "speed_i2": 300.0, "speed_fl": 290.0, "speed_st": 315.0, "lap_start_time_s": ln * 93.0, "gap_to_leader_s": 0.0 if pos == 1 else 2.5, "interval_s": 0.0 if pos == 1 else 2.5, "source": "t"})
+    duck.upsert_df("session_results", pd.DataFrame(res))
+    duck.upsert_df("laps", pd.DataFrame(laps))
+
+    sim = StrategySimulator(duck)
+    par = sim.optimize_pareto_strategies(2024, 1, "VER", from_lap=10, candidate_compounds=["HARD", "MEDIUM"], n_monte_carlo=30)
+    assert par["supported"] is True and par["method"] == "CRN_AR1_CVaR90_Regret"
+    assert "cvar90_s" in par["all_candidates"][0] and "expected_regret_s" in par["all_candidates"][0]
+
+    tree = sim.simulate_adaptive_decision_tree(2024, 1, "VER", nominal_pit_lap=20, from_lap=10)
+    assert tree["supported"] is True and tree["expected_saving_vs_rigid_s"] > 0
+
+    rel = ReliabilityIntelligenceEngine(duck)
+    pu = rel.optimize_component_replacement("red_bull", current_unit_races=7, remaining_races=6)
+    assert pu["recommendation"] in ("REPLACE_NOW", "HOLD_EXISTING_ALLOCATION")
+

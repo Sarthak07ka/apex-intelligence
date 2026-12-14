@@ -502,19 +502,38 @@ class OpenF1HistoricalPipeline:
                     ldf["loc_t"] = (ldf["ts"] - t0).dt.total_seconds().astype(float)
                     cdf_t = cdf["session_time_s"].to_numpy()
                     loc_t = ldf["loc_t"].to_numpy()
-                    x_i = np.interp(cdf_t, loc_t, pd.to_numeric(ldf["x"], errors="coerce").ffill().bfill().fillna(0.0).to_numpy(dtype=float))
-                    y_i = np.interp(cdf_t, loc_t, pd.to_numeric(ldf["y"], errors="coerce").ffill().bfill().fillna(0.0).to_numpy(dtype=float))
-                    z_i = np.interp(cdf_t, loc_t, pd.to_numeric(ldf["z"], errors="coerce").ffill().bfill().fillna(0.0).to_numpy(dtype=float))
-                    prov = np.where(np.abs(cdf_t - loc_t[np.clip(np.searchsorted(loc_t, cdf_t), 0, len(loc_t) - 1)]) <= 0.4, "car_pos", "interpolation")
+                    lx = pd.to_numeric(ldf["x"], errors="coerce").to_numpy(dtype=float)
+                    ly = pd.to_numeric(ldf["y"], errors="coerce").to_numpy(dtype=float)
+                    lz = pd.to_numeric(ldf["z"], errors="coerce").to_numpy(dtype=float)
+                    valid_l = np.isfinite(lx) & np.isfinite(ly) & np.isfinite(loc_t)
+                    loc_t, lx, ly, lz = loc_t[valid_l], lx[valid_l], ly[valid_l], lz[valid_l]
+                    if len(loc_t) > 0:
+                        pos_idx = np.searchsorted(loc_t, cdf_t)
+                        left_dt = np.where(pos_idx > 0, cdf_t - loc_t[np.clip(pos_idx - 1, 0, len(loc_t) - 1)], np.inf)
+                        right_dt = np.where(pos_idx < len(loc_t), loc_t[np.clip(pos_idx, 0, len(loc_t) - 1)] - cdf_t, np.inf)
+                        nearest_dt = np.minimum(left_dt, right_dt)
+                        span_dt = left_dt + right_dt
+                        x_i = np.interp(cdf_t, loc_t, lx, left=np.nan, right=np.nan)
+                        y_i = np.interp(cdf_t, loc_t, ly, left=np.nan, right=np.nan)
+                        z_i = np.interp(cdf_t, loc_t, lz, left=np.nan, right=np.nan)
+                        # Preserve missingness strictly across gaps > 2.5s (no phantom linear interpolation!)
+                        excessive_gap = (nearest_dt > 2.5) | ((left_dt > 0.4) & (right_dt > 0.4) & (span_dt > 5.0))
+                        x_i = np.where(excessive_gap, np.nan, x_i)
+                        y_i = np.where(excessive_gap, np.nan, y_i)
+                        z_i = np.where(excessive_gap, np.nan, z_i)
+                        prov = np.where(excessive_gap, "missing_loc_gap", np.where(nearest_dt <= 0.4, "car_pos", "interpolation"))
+                    else:
+                        x_i = y_i = z_i = np.full(len(cdf), np.nan)
+                        prov = np.full(len(cdf), "car_only")
                 else:
                     x_i = np.full(len(cdf), np.nan)
                     y_i = np.full(len(cdf), np.nan)
                     z_i = np.full(len(cdf), np.nan)
                     prov = np.full(len(cdf), "car_only")
 
-                # Integrate speed_kmh / 3.6 * dt to compute cumulative distance_m
+                # Integrate speed_kmh / 3.6 * dt ONLY across valid continuous sampling intervals <= 3.0s
                 dt = np.diff(cdf["session_time_s"].to_numpy(), prepend=cdf["session_time_s"].iloc[0])
-                dt = np.clip(dt, 0.0, 2.0)
+                dt = np.where((dt >= 0.0) & (dt <= 3.0), dt, 0.0)
                 spd_ms = np.nan_to_num(cdf["speed_num"].to_numpy(dtype=float), nan=0.0) / 3.6
                 dist_m = np.cumsum(spd_ms * dt)
 

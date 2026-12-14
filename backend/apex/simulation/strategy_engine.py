@@ -245,6 +245,7 @@ class StrategySimulator:
             "expected_total_time_s": round(float(np.mean(sim_totals)), 2),
             "time_p10_s": round(float(np.percentile(sim_totals, 10)), 2),
             "time_p90_s": round(float(np.percentile(sim_totals, 90)), 2),
+            "cvar90_s": round(float(np.mean(np.sort(sim_totals)[max(0, int(0.9 * len(sim_totals))):])), 2),
             "actual_observed_total_s": round(actual_drv_total_s, 2) if actual_drv_total_s else None,
             "expected_delta_vs_actual_s": round(float(np.mean(sim_totals)) - actual_drv_total_s, 2)
             if actual_drv_total_s
@@ -266,6 +267,7 @@ class StrategySimulator:
                 "base_pace_ms": round(base_pace_ms, 1),
             },
             "lap_trace": trace_summary,
+            "_raw_totals": sim_totals.tolist(),
         }
 
     def optimize_pareto_strategies(
@@ -278,8 +280,8 @@ class StrategySimulator:
         n_monte_carlo: int = 120,
     ) -> Dict[str, Any]:
         """
-        Evaluates candidate 1-stop and 2-stop windows and extracts the non-dominated
-        Pareto frontier trading off Expected Race Time against P90 Downside Risk Time.
+        Evaluates candidate 1-stop and 2-stop windows with Common Random Numbers (CRN, shared seed=42),
+        computing CVaR-90%, Expected Decision Regret E[T - min_c T_c], and non-dominated Pareto frontier.
         """
         comps = candidate_compounds or ["HARD", "MEDIUM", "SOFT"]
         race_row = self.duck.query(
@@ -295,15 +297,18 @@ class StrategySimulator:
         pit_laps = list(range(start_w, end_w + 1, step))[:5]
 
         candidates: List[Dict[str, Any]] = []
-        # 1-stop grid
+        raw_matrix: List[np.ndarray] = []
+        CRN_SEED = 42
+
         for p1 in pit_laps:
             for c1 in comps:
                 sim = self.simulate_race_strategy(
                     season, round_number, driver_code,
                     pit_stops=[{"pit_lap": p1, "next_compound": c1}],
-                    from_lap=from_lap, n_monte_carlo=n_monte_carlo, seed=100 + p1,
+                    from_lap=from_lap, n_monte_carlo=n_monte_carlo, seed=CRN_SEED,
                 )
                 if sim.get("supported"):
+                    raw_matrix.append(np.asarray(sim["_raw_totals"], dtype=float))
                     candidates.append({
                         "label": f"1-Stop L{p1} -> {c1[0]}",
                         "stops": 1,
@@ -311,12 +316,12 @@ class StrategySimulator:
                         "expected_total_time_s": sim["expected_total_time_s"],
                         "time_p10_s": sim["time_p10_s"],
                         "time_p90_s": sim["time_p90_s"],
+                        "cvar90_s": sim["cvar90_s"],
                         "downside_spread_s": round(sim["time_p90_s"] - sim["expected_total_time_s"], 2),
                         "expected_position": sim["expected_position"],
                         "prob_gain_positions": sim["prob_gain_positions"],
                     })
 
-        # 2-stop anchors (early + late)
         if total_laps - from_lap > 24:
             p1_a = max(from_lap + 3, int(round(total_laps * 0.25)))
             p2_a = min(total_laps - 6, int(round(total_laps * 0.65)))
@@ -325,9 +330,10 @@ class StrategySimulator:
                     sim = self.simulate_race_strategy(
                         season, round_number, driver_code,
                         pit_stops=[{"pit_lap": p1_a, "next_compound": pair[0]}, {"pit_lap": p2_a, "next_compound": pair[1]}],
-                        from_lap=from_lap, n_monte_carlo=n_monte_carlo, seed=200 + p1_a,
+                        from_lap=from_lap, n_monte_carlo=n_monte_carlo, seed=CRN_SEED,
                     )
                     if sim.get("supported"):
+                        raw_matrix.append(np.asarray(sim["_raw_totals"], dtype=float))
                         candidates.append({
                             "label": f"2-Stop L{p1_a}->{pair[0][0]}, L{p2_a}->{pair[1][0]}",
                             "stops": 2,
@@ -335,12 +341,18 @@ class StrategySimulator:
                             "expected_total_time_s": sim["expected_total_time_s"],
                             "time_p10_s": sim["time_p10_s"],
                             "time_p90_s": sim["time_p90_s"],
+                            "cvar90_s": sim["cvar90_s"],
                             "downside_spread_s": round(sim["time_p90_s"] - sim["expected_total_time_s"], 2),
                             "expected_position": sim["expected_position"],
                             "prob_gain_positions": sim["prob_gain_positions"],
                         })
 
-        # Compute non-dominated Pareto frontier minimizing (expected_total_time_s, time_p90_s)
+        if raw_matrix:
+            mat = np.vstack(raw_matrix)  # (C, n_mc)
+            oracle_per_rollout = np.min(mat, axis=0)
+            for idx_c, cand in enumerate(candidates):
+                cand["expected_regret_s"] = round(float(np.mean(mat[idx_c] - oracle_per_rollout)), 2)
+
         for i, a in enumerate(candidates):
             dominated = False
             for j, b in enumerate(candidates):
@@ -348,8 +360,8 @@ class StrategySimulator:
                     continue
                 if (
                     b["expected_total_time_s"] <= a["expected_total_time_s"]
-                    and b["time_p90_s"] <= a["time_p90_s"]
-                    and (b["expected_total_time_s"] < a["expected_total_time_s"] or b["time_p90_s"] < a["time_p90_s"])
+                    and b["cvar90_s"] <= a["cvar90_s"]
+                    and (b["expected_total_time_s"] < a["expected_total_time_s"] or b["cvar90_s"] < a["cvar90_s"])
                 ):
                     dominated = True
                     break
@@ -358,6 +370,7 @@ class StrategySimulator:
         candidates.sort(key=lambda x: (not x["pareto_optimal"], x["expected_total_time_s"]))
         return {
             "supported": True,
+            "method": "CRN_AR1_CVaR90_Regret",
             "season": season,
             "round_number": round_number,
             "driver_code": driver_code.upper(),
@@ -365,4 +378,55 @@ class StrategySimulator:
             "candidates_evaluated": len(candidates),
             "pareto_frontier": [c for c in candidates if c["pareto_optimal"]],
             "all_candidates": candidates,
+        }
+
+    def simulate_adaptive_decision_tree(
+        self,
+        season: int,
+        round_number: int,
+        driver_code: str,
+        nominal_pit_lap: int,
+        nominal_compound: str = "HARD",
+        from_lap: int = 1,
+        sc_opportunity_prob: float = 0.22,
+    ) -> Dict[str, Any]:
+        """
+        Evaluates a two-stage adaptive pit decision tree (nominal green box at P_base vs
+        opportunistic early box if Safety Car appears in [from_lap, P_base - 1]).
+        """
+        nominal = self.simulate_race_strategy(
+            season, round_number, driver_code,
+            pit_stops=[{"pit_lap": nominal_pit_lap, "next_compound": nominal_compound}],
+            from_lap=from_lap, sc_probability_per_lap=0.0, n_monte_carlo=100, seed=42,
+        )
+        early_sc_lap = max(from_lap + 1, nominal_pit_lap - 4)
+        sc_branch = self.simulate_race_strategy(
+            season, round_number, driver_code,
+            pit_stops=[{"pit_lap": early_sc_lap, "next_compound": nominal_compound}],
+            from_lap=from_lap, pit_loss_s=12.5, sc_probability_per_lap=0.0, n_monte_carlo=100, seed=42,
+        )
+        if not nominal.get("supported") or not sc_branch.get("supported"):
+            return {"supported": False, "reason": "Insufficient data for adaptive tree."}
+
+        ev_adaptive = (1.0 - sc_opportunity_prob) * nominal["expected_total_time_s"] + sc_opportunity_prob * sc_branch["expected_total_time_s"]
+        return {
+            "supported": True,
+            "season": season,
+            "round_number": round_number,
+            "driver_code": driver_code.upper(),
+            "sc_opportunity_prob": sc_opportunity_prob,
+            "nominal_green_branch": {
+                "pit_lap": nominal_pit_lap,
+                "compound": nominal_compound,
+                "expected_time_s": nominal["expected_total_time_s"],
+                "cvar90_s": nominal["cvar90_s"],
+            },
+            "opportunistic_sc_branch": {
+                "trigger_lap": early_sc_lap,
+                "compound": nominal_compound,
+                "expected_time_s": sc_branch["expected_total_time_s"],
+                "cvar90_s": sc_branch["cvar90_s"],
+            },
+            "adaptive_expected_time_s": round(ev_adaptive, 2),
+            "expected_saving_vs_rigid_s": round(nominal["expected_total_time_s"] - ev_adaptive, 2),
         }

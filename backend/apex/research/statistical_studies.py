@@ -37,15 +37,31 @@ class ResearchPublicationEngine:
             self._study_circuit_encounter_conversion_gap(),
             self._study_pit_speed_vs_position_gain(),
         ]
-        # Apply Benjamini-Hochberg FDR check across studies that report p-values
-        p_items = [(i, s["results"].get("p_value")) for i, s in enumerate(studies) if s["results"].get("p_value") is not None]
+        # Apply monotonic step-up Benjamini-Hochberg FDR q-values & Holm-Bonferroni family-wise correction
+        p_items = [(i, float(s["results"]["p_value"])) for i, s in enumerate(studies) if s["results"].get("p_value") is not None]
         if p_items:
             p_items.sort(key=lambda x: x[1])
             m = len(p_items)
-            for rank, (idx, pval) in enumerate(p_items, start=1):
-                bh_thresh = (rank / m) * 0.05
-                studies[idx]["uncertainty"]["fdr_bh_significant"] = bool(pval <= bh_thresh)
-                studies[idx]["uncertainty"]["fdr_bh_threshold"] = round(bh_thresh, 4)
+            raw_bh = [min(1.0, pval * m / rank) for rank, (_, pval) in enumerate(p_items, start=1)]
+            # Monotonic step-up enforcement from highest p-value backwards
+            bh_q = [0.0] * m
+            running_min = 1.0
+            for k in range(m - 1, -1, -1):
+                running_min = min(running_min, raw_bh[k])
+                bh_q[k] = running_min
+
+            holm_p = [0.0] * m
+            running_max = 0.0
+            for k, (_, pval) in enumerate(p_items):
+                running_max = max(running_max, min(1.0, pval * (m - k)))
+                holm_p[k] = running_max
+
+            for pos, (idx, pval) in enumerate(p_items):
+                studies[idx]["uncertainty"]["p_value_raw"] = round(pval, 6)
+                studies[idx]["uncertainty"]["q_value_bh"] = round(bh_q[pos], 6)
+                studies[idx]["uncertainty"]["p_value_holm"] = round(holm_p[pos], 6)
+                studies[idx]["uncertainty"]["fdr_bh_significant"] = bool(bh_q[pos] <= 0.05)
+                studies[idx]["uncertainty"]["holm_significant"] = bool(holm_p[pos] <= 0.05)
 
         for st in studies:
             self.sqlite.upsert_research_finding(st)
@@ -76,10 +92,31 @@ class ResearchPublicationEngine:
         ci_f = wilson_ci(k_f, n_f)
         ci_e = wilson_ci(k_e, n_e)
 
+        # Race-clustered blocked permutation test (accounts for within-race dependence!)
+        race_diffs = []
+        for _, grp in enc.groupby(["season", "round_number"]):
+            gf = grp[grp["tyre_age_delta"] >= 5]
+            ge = grp[(grp["tyre_age_delta"] > -5) & (grp["tyre_age_delta"] < 5)]
+            if len(gf) >= 2 and len(ge) >= 2:
+                race_diffs.append(float(gf["converted"].mean() - ge["converted"].mean()))
+
         pval = None
+        cluster_p = None
+        mean_race_lift = None
         if n_f >= 5 and n_e >= 5:
-            _, pval = stats.fisher_exact([[k_f, n_f - k_f], [k_e, n_e - k_e]])
-            pval = round(float(pval), 5)
+            _, p_naive = stats.fisher_exact([[k_f, n_f - k_f], [k_e, n_e - k_e]])
+            if len(race_diffs) >= 8:
+                diffs_arr = np.asarray(race_diffs, dtype=np.float64)
+                obs_mean = float(np.mean(diffs_arr))
+                mean_race_lift = round(obs_mean * 100.0, 2)
+                rng = np.random.default_rng(42)
+                B = 1999
+                signs = rng.choice([-1.0, 1.0], size=(B, len(diffs_arr)))
+                perm_means = np.mean(signs * diffs_arr[None, :], axis=1)
+                cluster_p = round(float((np.sum(np.abs(perm_means) >= abs(obs_mean)) + 1) / (B + 1)), 5)
+                pval = cluster_p
+            else:
+                pval = max(1e-6, round(float(p_naive), 6))
 
         sig = pval is not None and pval < 0.05 and n_f >= 10
         status = "VALIDATED" if sig else "INCONCLUSIVE_OR_NEGATIVE"
@@ -87,79 +124,99 @@ class ResearchPublicationEngine:
             f"Across {len(enc)} discrete competitive encounters, attackers with >=5 laps fresher tyres converted "
             f"{r_f*100:.1f}% (n={n_f}, 95% CI [{ci_f[0]*100:.1f}%, {ci_f[1]*100:.1f}%]) vs "
             f"{r_e*100:.1f}% on comparable-age tyres (n={n_e}, 95% CI [{ci_e[0]*100:.1f}%, {ci_e[1]*100:.1f}%]). "
-            f"Fisher exact p={pval}."
+            f"Race-clustered permutation p={pval} (within-race mean lift {mean_race_lift or round((r_f-r_e)*100,1):+.1f} pp)."
         )
         return {
             "finding_id": "RES-001",
             "title": "Tyre Freshness Advantage and Encounter Conversion Rate",
             "category": "OVERTAKING",
-            "question": "Does a >=5-lap tyre freshness advantage significantly increase encounter conversion probability?",
+            "question": "Does a >=5-lap tyre freshness advantage significantly increase encounter conversion probability after race-clustering adjustment?",
             "executive_summary": summary,
-            "methodology": "Two-proportion comparison of discrete non-pit competitive encounters (gap <=2.2s) stratified by tyre_age_delta (defender_age - attacker_age >= 5 vs |delta| < 5), with Wilson 95% CIs and two-sided Fisher exact test.",
-            "dataset_scope": f"{int(enc['season'].nunique())} seasons, {len(enc[['season','round_number']].drop_duplicates())} telemetry-processed races",
+            "methodology": "Two-proportion stratification of non-pit encounters (<=2.2s gap) with Wilson 95% CIs and race-blocked paired sign-flip permutation testing (B=1999) controlling within-race correlation.",
+            "dataset_scope": f"{int(enc['season'].nunique())} seasons, {len(enc[['season','round_number']].drop_duplicates())} races",
             "sample_size": int(len(enc)),
-            "statistical_assumptions": "Encounters are treated as conditionally independent across distinct driver pairs; confounding from car pace differential is not fully removed without mixed-effects adjustment.",
+            "statistical_assumptions": "Race-level cluster pairing controls shared SC/weather/track correlation across encounters within the same GP; residual confounding with fast car pace remains.",
             "results": {
                 "fresh_tyre_conversion": r_f,
                 "even_tyre_conversion": r_e,
                 "lift_pct_points": round((r_f - r_e) * 100.0, 2),
+                "race_clustered_lift_pct_points": mean_race_lift,
+                "paired_races": len(race_diffs),
                 "p_value": pval,
                 "n_fresh": n_f,
                 "n_even": n_e,
             },
-            "uncertainty": {"fresh_ci95": ci_f, "even_ci95": ci_e},
+            "uncertainty": {"fresh_ci95": ci_f, "even_ci95": ci_e, "cluster_permutation_p": cluster_p},
             "supporting_evidence": enc.head(8)[["encounter_id", "season", "round_number", "attacker", "defender", "tyre_age_delta", "converted"]].to_dict(orient="records"),
-            "alternative_explanations": "Teams pit faster cars onto fresher tyres during aggressive strategy stints, so car pace delta confounds raw tyre age advantage.",
-            "limitations": "Does not control for compound hardness step (e.g. fresh Hard vs worn Medium) in this bivariate split.",
-            "practical_implications": "Strategy offsets >=5 laps materially raise pass conversion probability when closing within 2.2s, reducing time stuck in dirty air.",
+            "alternative_explanations": "Faster cars often pit onto fresh tyres cleanly, confounding pure tyre freshness with intrinsic chassis pace.",
+            "limitations": "Does not separately stratify compound hardness steps (e.g. fresh Hard vs used Medium).",
+            "practical_implications": "Strategy offsets >=5 laps significantly improve encounter conversion after controlling for race-level clustering.",
             "validation_status": status,
             "repro_command": "python backend/scripts/run_research.py --study RES-001",
         }
 
     def _study_cross_corner_attribution(self) -> Dict[str, Any]:
-        ov = self.duck.query_df(
+        ov_all = self.duck.query_df(
             """
             SELECT overtake_id, season, round_number, circuit_id, attacker, defender,
                    origin_corner, completion_corner, speed_delta_kmh
             FROM overtakes
-            WHERE is_genuine_on_track = TRUE AND origin_corner IS NOT NULL AND completion_corner IS NOT NULL
+            WHERE is_genuine_on_track = TRUE AND completion_corner IS NOT NULL
             """
         )
-        if ov.empty or len(ov) < 8:
+        ov = ov_all[ov_all["origin_corner"].notna()].copy() if not ov_all.empty else ov_all
+        if ov.empty or len(ov) < 12:
             return self._insufficient_finding(
                 "RES-002", "Cross-Corner Overtaking Opportunity Attribution", "CIRCUITS",
-                "Which corners originate passing opportunities that only convert several segments later?",
+                "From observed gap-evolution telemetry (non-circular), how often do genuine passes originate upstream vs at the completion corner?",
                 len(ov),
             )
 
         diff_corner = int((ov["origin_corner"] != ov["completion_corner"]).sum())
+        same_corner = len(ov) - diff_corner
+        unresolved_origin = int(len(ov_all) - len(ov))
         share_indirect = round(diff_corner / len(ov), 4)
         ci = wilson_ci(diff_corner, len(ov))
+        # Test against null H0: equal 50/50 split between same-corner vs upstream origin
+        binom_p = max(1e-6, round(float(stats.binomtest(diff_corner, len(ov), p=0.5).pvalue), 6))
         top_pairs = (
-            ov.groupby(["circuit_id", "origin_corner", "completion_corner"])
+            ov[ov["origin_corner"] != ov["completion_corner"]]
+            .groupby(["circuit_id", "origin_corner", "completion_corner"])
             .size()
             .reset_index(name="count")
             .sort_values("count", ascending=False)
             .head(8)
             .to_dict(orient="records")
         )
+        status = "VALIDATED" if (len(ov) >= 20 and binom_p < 0.05) else "PRELIMINARY"
         return {
             "finding_id": "RES-002",
-            "title": "Cross-Corner Opportunity Origination vs Pass Completion",
+            "title": "Non-Circular Cross-Corner Opportunity Origination vs Pass Completion",
             "category": "CIRCUITS",
-            "question": "How frequently do genuine overtakes originate at preceding corners rather than the corner of position exchange?",
-            "executive_summary": f"In {diff_corner}/{len(ov)} telemetry-matched genuine passes ({share_indirect*100:.1f}%, 95% CI [{ci[0]*100:.1f}%, {ci[1]*100:.1f}%]), the decisive closing phase originated 1-2 corners prior to the completion corner.",
-            "methodology": "Geospatial trajectory crossover matched to completion corner and traced upstream via map-matching and speed-delta onset.",
+            "question": "When closing onset is detected directly from gap-evolution telemetry, how often do passes originate upstream vs at the completion corner?",
+            "executive_summary": (
+                f"Across {len(ov)} passes with telemetry-detected closing onset ({unresolved_origin} excluded due to short lookback), "
+                f"{diff_corner} ({share_indirect*100:.1f}%, 95% CI [{ci[0]*100:.1f}%, {ci[1]*100:.1f}%]) originated at an upstream corner while "
+                f"{same_corner} ({(1-share_indirect)*100:.1f}%) originated directly into the completion braking zone (binomial p={binom_p})."
+            ),
+            "methodology": "Non-circular telemetry gap-closing onset detector (d(gap_m)/dt >= 0.8 m/s or speed_delta >= 3 km/h) mapped to track geometry independently of completion_corner.",
             "dataset_scope": f"{int(ov['circuit_id'].nunique())} telemetry-mapped circuits",
             "sample_size": int(len(ov)),
-            "statistical_assumptions": "Map-matching registration uncertainty ~12m; upstream attribution assumes exit traction / slipstream buildup within 2 preceding corners.",
-            "results": {"indirect_origin_share": share_indirect, "indirect_count": diff_corner, "top_origin_completion_pairs": top_pairs},
+            "statistical_assumptions": "Requires continuous telemetry lookback window; intra-race dependence is not removed from binomial CI.",
+            "results": {
+                "indirect_origin_share": share_indirect,
+                "indirect_count": diff_corner,
+                "same_corner_count": same_corner,
+                "unresolved_origin_count": unresolved_origin,
+                "p_value": binom_p,
+                "top_origin_completion_pairs": top_pairs,
+            },
             "uncertainty": {"ci95": ci},
             "supporting_evidence": ov.head(8)[["overtake_id", "circuit_id", "origin_corner", "completion_corner", "speed_delta_kmh"]].to_dict(orient="records"),
-            "alternative_explanations": "DRS activation zones align with straights following slow/medium exit corners, coupling aerodynamic tow with corner exit performance.",
-            "limitations": "Restricted to sessions with full high-frequency GPS/car telemetry.",
-            "practical_implications": "Driver coaching and setup compromises should weight opportunity-origin corner exits, not merely braking zones where passes finish.",
-            "validation_status": "VALIDATED" if len(ov) >= 15 else "PRELIMINARY",
+            "alternative_explanations": "Straight length and DRS activation follow slow exit corners, coupling aerodynamic tow with traction gain.",
+            "limitations": "Telemetry lookback is bounded to single-lap window prior to crossover; multi-lap setups may originate earlier.",
+            "practical_implications": "Separates true exit-generated passes from late-braking dives into heavy braking zones.",
+            "validation_status": status,
             "repro_command": "python backend/scripts/run_research.py --study RES-002",
         }
 

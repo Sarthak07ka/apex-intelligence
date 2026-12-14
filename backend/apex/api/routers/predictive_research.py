@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 import json
 
 from apex.api.deps import get_duck, get_sqlite
-from apex.config import ROOT_DIR
+from apex.config import settings
 from apex.live.archiver import LiveSessionArchiver
 from apex.models.backtester import HistoricalBacktester
 from apex.research.copilot import ResearchCopilotEngine
@@ -153,7 +153,7 @@ def verify_hash_chain() -> dict:
 
 @router.get("/predictive/codex-audit-holdout")
 def get_codex_audit_holdout() -> dict:
-    p = ROOT_DIR / "registry" / "codex_audit_holdout.json"
+    p = settings.apex_registry_dir / "codex_audit_holdout.json"
     if not p.exists():
         return {"status": "not_frozen_yet"}
     return json.loads(p.read_text(encoding="utf-8"))

@@ -1,0 +1,79 @@
+{
+  "generated_at_utc": "2026-12-14T20:01:00+00:00",
+  "checkpoint": "APEX_INTEGRATED_BACKEND_CHECKPOINT",
+  "sources": {
+    "codex_historical_bridge": {
+      "source_path": "/Users/sarthakkanodia/Documents/Codex/2026-12-14/tak/outputs/apex",
+      "source_modified": false,
+      "method": "Transactionally consistent sqlite3.Connection.backup() read-only snapshots stored under data/codex_snapshot/",
+      "contributions": {
+        "parquet_telemetry_races_total": 28,
+        "codex_analysis_telemetry_decoded": "Decoded @1 dense columnar payloads across available 2023/2024/2025/2026 rounds with interpolation gap preservation (>2.5s nearest observation -> NaN)",
+        "duckdb_corpus": {
+          "races": 115,
+          "sessions": 230,
+          "session_results": 4603,
+          "laps": 91243,
+          "distinct_races_with_laps": 83,
+          "race_control": 5471,
+          "weather": 8440
+        }
+      }
+    },
+    "default_project_2024_enrichment": {
+      "source_path": "/Users/sarthakkanodia/Documents/Default Project",
+      "source_modified": false,
+      "method": "Read-only URI snapshot copy before ingestion (codex_bridge.import_default_project_2024_openf1)",
+      "contributions": {
+        "upgraded_2024_races": 16,
+        "upgraded_laps": 18348,
+        "season_2024_coverage": "24/24 rounds with OpenF1 lap/sector/stint/RC/weather"
+      }
+    },
+    "gemini_v2_archive": {
+      "external_archive_found_on_disk": false,
+      "searched_locations": [
+        "/Users/sarthakkanodia/Downloads",
+        "/Users/sarthakkanodia/Desktop",
+        "/Users/sarthakkanodia/Documents",
+        "/Users/sarthakkanodia/.gemini/antigravity/brain",
+        "/tmp"
+      ],
+      "resolution": "No external Gemini V2 archive or integration documentation existed on the host filesystem. Rather than fabricating external archive claims, all Priority 1 algorithms requested in specification were natively implemented, modularized behind backend/apex/v2_interfaces.py, integrated into backend routers, and verified by automated tests."
+    }
+  },
+  "priority_0_remediations": {
+    "test_isolation_and_holdout_restoration": {
+      "root_cause": "test_e2e_workflow.py previously invoked PredictionTournamentEngine with default paths, overwriting registry/codex_audit_holdout.json with empty lists and overwriting production models.",
+      "fix": "Injected apex_registry_dir/models_dir across PredictionTournamentEngine, BacktestEngine, and predictive_research router; backend/tests/conftest.py isolates settings.apex_data_dir and settings.apex_registry_dir into pytest tmp_path and clears dependency singletons.",
+      "verification": "19/19 pytest passed; standalone byte-for-byte SHA-256 check across all 15 production files (12 .pkl models, codex_audit_holdout.json, apex_ops.db, apex_analytical.duckdb) returned 0 mismatches."
+    },
+    "anti_leakage_and_missingness": {
+      "scheduled_laps_fix": "Replaced future completed max_lap denominator with pre-race scheduled distance races.total_laps.",
+      "dual_lap_cohorts": "Split next_lap_unconditional_ms (OPERATIONAL champion lap-uncond-hgb-v1, MAE 1284.1 ms vs 1418.9 ms persistence) from next_lap_conditional_green_ms (CONDITIONAL_GREEN_ONLY lap-green-hgb-v1, MAE 1282.1 ms vs 1343.0 ms).",
+      "honest_missingness": "Replaced magic substitutions (90000.0, 10, cur_pos*1.5, 5.0) with np.nan + binary missingness flags (has_prev_interval, has_lap_times, has_tyre_life, has_gap_to_leader, has_interval_obs) + train-fit SimpleImputer.",
+      "nine_check_audit": "audit_zero_leakage verified 0.0 max_delta and exact row invariance across 242 overtake, 162 laptime_uncond, 162 laptime_green, and 269 outcome rows, plus same_lap_peer_independence=True."
+    },
+    "model_provenance": {
+      "status": "All 12 serialized .pkl artifacts embed training dataset_sha256, train/val/test race counts (44/14/15), codex_audit_excluded=True, codex_audit_holdout_sha256, and UTC timestamp; verified in registry/model_provenance_report.json."
+    },
+    "codex_audit_holdout_scope_and_caveat": {
+      "quarantined_races": [
+        "2025-23", "2025-24", "2026-01", "2026-02", "2026-03",
+        "2026-04", "2026-05", "2026-06", "2026-07", "2026-08"
+      ],
+      "row_counts": {"overtake_rows": 4821, "laptime_rows": 9875, "outcome_rows": 11551},
+      "independence_caveat": "Model feature construction, fitting, hyperparameter tuning, calibration, and champion selection strictly excluded all 10 holdout races. Note that exploratory summary studies (RES-001..RES-006) summarize all 83 processed races including 2025-23..2026-08."
+    },
+    "non_circular_overtakes_and_research": {
+      "overtakes": "Removed fixed hardcoded confidences; implemented evidence-based scoring (_compute_evidence_confidence) and explicit UNRESOLVED classification (16 unresolved events, 3349 genuine passes across 14124 swaps); cross-corner origin now detected via telemetry gap-closing onset (d(gap_m)/dt >= 0.8 or speed_delta >= 3 km/h) with 21 short-lookback exclusions documented in RES-002 (n=535, 91.8% upstream, 8.2% completion zone, binomial p=1e-06).",
+      "multiple_testing": "Monotonic step-up BH FDR (q_value_bh), Holm-Bonferroni (p_value_holm), and B=1999 race-cluster permutation test in RES-001 (p=0.0005, within-race mean lift +36.9 pp)."
+    }
+  },
+  "remaining_limitations": [
+    "High-frequency telemetry Parquet currently covers 28/83 lap-processed races (2022 lacks OpenF1 3.7 Hz telemetry; several 2023/2024/2025/2026 rounds are LAP_SUPPORTED without car/location Parquet).",
+    "2025 rounds R06-R22 contain race/qualifying classification metadata without raw lap timing rows.",
+    "Live 8-channel OpenF1 ingest is validated via HistoricalStreamEmulator fault/outage/auth-expiry simulation rather than an active live Formula 1 Grand Prix weekend.",
+    "No external Gemini V2 repository archive existed on disk; Priority 1 capabilities represent native Antigravity implementations following the requested interfaces and mathematical specifications."
+  ]
+}

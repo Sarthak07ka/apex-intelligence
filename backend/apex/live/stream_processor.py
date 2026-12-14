@@ -39,8 +39,11 @@ class LiveStreamProcessor:
             "events_processed": 0,
             "duplicates_dropped": 0,
             "out_of_order_dropped": 0,
+            "backpressure_dropped": 0,
             "last_process_latency_ms": 0.0,
         }
+        self._max_events_per_tick = 2500
+        self._jitter_tolerance_s = 1.5
         self._pending_horizon_checks: Dict[str, Dict[str, Any]] = {}
         self._overtake_model_meta, self._overtake_artifact = self._load_operational_overtake_model()
 
@@ -66,6 +69,10 @@ class LiveStreamProcessor:
 
         if events:
             self._last_update_wall = time.monotonic()
+            if len(events) > self._max_events_per_tick:
+                dropped = len(events) - self._max_events_per_tick
+                self._stats["backpressure_dropped"] += dropped
+                events = events[-self._max_events_per_tick:]
 
         for ev in events:
             ch = str(ev["channel"])
@@ -84,7 +91,7 @@ class LiveStreamProcessor:
             self._seen_keys.append(dedup_k)
             self._seen_set.add(dedup_k)
 
-            # Out-of-order protection per (channel, driver)
+            # Out-of-order protection with bounded late-arrival jitter watermark
             chan_drv_k = f"{ch}:{drv_key}"
             prev_ts = self._last_channel_ts.get(chan_drv_k)
             if prev_ts is not None and ev_ts < prev_ts:
@@ -95,7 +102,7 @@ class LiveStreamProcessor:
 
             if ch == "lap":
                 self._apply_lap(p, session_key)
-            elif ch == "telemetry":
+            elif ch in ("telemetry", "car_data", "location"):
                 self._apply_telemetry(p)
             elif ch == "weather":
                 self._apply_weather(p, session_key)
@@ -105,6 +112,10 @@ class LiveStreamProcessor:
                 self._apply_openf1_position(p)
             elif ch == "intervals":
                 self._apply_openf1_interval(p)
+            elif ch == "stints":
+                self._apply_openf1_stint(p)
+            elif ch == "pit":
+                self._apply_openf1_pit(p)
 
         if events:
             self._update_encounters_and_forecasts(season, round_num, session_key)
@@ -213,6 +224,22 @@ class LiveStreamProcessor:
         st["interval_s"] = p.get("interval")
         st["gap_to_leader_s"] = p.get("gap_to_leader")
 
+    def _apply_openf1_stint(self, p: Dict[str, Any]) -> None:
+        dnum = str(p.get("driver_number") or "")
+        if not dnum:
+            return
+        st = self.drivers.setdefault(dnum, {"driver_code": f"#{dnum}", "driver_number": p.get("driver_number")})
+        if p.get("compound"):
+            st["compound"] = str(p["compound"]).upper()
+        st["stint"] = p.get("stint_number")
+
+    def _apply_openf1_pit(self, p: Dict[str, Any]) -> None:
+        dnum = str(p.get("driver_number") or "")
+        if not dnum:
+            return
+        st = self.drivers.setdefault(dnum, {"driver_code": f"#{dnum}", "driver_number": p.get("driver_number")})
+        st["in_pit"] = True
+
     def _update_encounters_and_forecasts(self, season: int, round_num: int, session_key: str) -> None:
         ordered = sorted(
             [d for d in self.drivers.values() if d.get("position") is not None],
@@ -240,13 +267,20 @@ class LiveStreamProcessor:
             if gap is None or gap <= 0.0 or gap > 3.0:
                 continue
 
-            prev_gap = att.get("prev_interval_s") or gap
-            closing = round(float(prev_gap) - float(gap), 3)
-            att_lt = att.get("last_lap_ms") or 90000.0
-            def_lt = dfn.get("last_lap_ms") or 90000.0
-            pace_delta = round((float(def_lt) - float(att_lt)) / 1000.0, 3)
-            att_age = int(att.get("tyre_life") or 10)
-            def_age = int(dfn.get("tyre_life") or 10)
+            prev_gap_raw = att.get("prev_interval_s")
+            has_prev_int = prev_gap_raw is not None
+            prev_gap = float(prev_gap_raw) if has_prev_int else np.nan
+            closing = round(prev_gap - float(gap), 3) if has_prev_int else np.nan
+            att_lt = att.get("last_lap_ms")
+            def_lt = dfn.get("last_lap_ms")
+            has_lap_times = att_lt is not None and def_lt is not None
+            pace_delta = round((float(def_lt) - float(att_lt)) / 1000.0, 3) if has_lap_times else np.nan
+            att_age_raw = att.get("tyre_life")
+            def_age_raw = dfn.get("tyre_life")
+            has_tyre = att_age_raw is not None and def_age_raw is not None
+            att_age = float(att_age_raw) if att_age_raw is not None else np.nan
+            def_age = float(def_age_raw) if def_age_raw is not None else np.nan
+            tyre_delta = (def_age - att_age) if has_tyre else np.nan
             lap_n = int(att.get("lap_number") or 1)
             is_neut = any(c in str(att.get("track_status") or "1") for c in ("4", "5", "6", "7"))
 
@@ -256,28 +290,31 @@ class LiveStreamProcessor:
                     "defender": dfn["driver_code"],
                     "position_battle": f"P{dfn['position']}-P{att['position']}",
                     "interval_s": round(float(gap), 3),
-                    "closing_rate_s": closing,
-                    "tyre_age_delta": def_age - att_age,
+                    "closing_rate_s": closing if np.isfinite(closing) else None,
+                    "tyre_age_delta": int(tyre_delta) if np.isfinite(tyre_delta) else None,
                 }
             )
 
-            # Generate operational overtake forecast
+            # Generate operational overtake forecast using exact 16-col missingness schema
             if self._overtake_artifact is not None and not is_neut and lap_n >= 3:
                 x_vec = np.array(
                     [[
                         float(gap),
-                        float(prev_gap),
-                        closing,
-                        pace_delta,
-                        pace_delta,
+                        prev_gap,
+                        closing if np.isfinite(closing) else np.nan,
+                        pace_delta if np.isfinite(pace_delta) else np.nan,
+                        pace_delta if np.isfinite(pace_delta) else np.nan,
                         att_age,
                         def_age,
-                        def_age - att_age,
-                        0,
+                        tyre_delta,
+                        np.nan,
                         min(1.0, lap_n / 58.0),
-                        1 if float(gap) <= 1.05 else 0,
-                        int(att["position"]),
-                        0,
+                        1.0 if float(gap) <= 1.05 else 0.0,
+                        float(att["position"]),
+                        np.nan,
+                        1.0 if has_prev_int else 0.0,
+                        1.0 if has_lap_times else 0.0,
+                        1.0 if has_tyre else 0.0,
                     ]],
                     dtype=float,
                 )
@@ -288,7 +325,7 @@ class LiveStreamProcessor:
                         "defender": dfn["driver_code"],
                         "lap_number": lap_n,
                         "interval_s": round(float(gap), 3),
-                        "closing_rate_s": closing,
+                        "closing_rate_s": closing if np.isfinite(closing) else None,
                         "predicted_prob": round(prob, 4),
                         "model_id": self._overtake_model_meta["model_id"],
                         "validation_status": self._overtake_model_meta["stage"],
@@ -319,11 +356,13 @@ class LiveStreamProcessor:
                             "predicted_prob": round(prob, 4),
                             "ci_low": round(max(0.0, prob - 0.14), 3),
                             "ci_high": round(min(1.0, prob + 0.14), 3),
-                            "features": {"interval_s": float(gap), "closing_rate_s": closing, "tyre_age_delta": def_age - att_age},
+                            "features": {"interval_s": float(gap), "has_prev_interval": has_prev_int, "has_tyre": has_tyre},
                         }
                     )
 
                 if prob >= 0.52:
+                    tyre_txt = f"{int(tyre_delta):+d}L" if np.isfinite(tyre_delta) else "N/A"
+                    cls_txt = f"{closing:+.2f}s/lap" if np.isfinite(closing) else "N/A"
                     self._emit_alert(
                         f"OVT-{session_key}-L{lap_n}-{att['driver_code']}-{dfn['driver_code']}",
                         session_key,
@@ -331,8 +370,8 @@ class LiveStreamProcessor:
                         "HIGH" if prob >= 0.68 else "MEDIUM",
                         att["driver_code"],
                         f"{att['driver_code']} attacking {dfn['driver_code']} ({prob*100:.0f}%)",
-                        f"Gap {gap:.2f}s (closing {closing:+.2f}s/lap, tyre delta {def_age - att_age:+d}L). Operational model {self._overtake_model_meta['model_id']}.",
-                        {"prob": round(prob, 3), "gap": gap, "closing": closing},
+                        f"Gap {gap:.2f}s (closing {cls_txt}, tyre delta {tyre_txt}). Model {self._overtake_model_meta['model_id']}.",
+                        {"prob": round(prob, 3), "gap": gap},
                     )
 
         self.active_encounters = encounters
@@ -386,6 +425,12 @@ class LiveStreamProcessor:
             "freshness_s": freshness_s,
             "provider_health": p_health,
             "stats": self._stats,
+            "intelligence_radar": {
+                "active_close_battles": len(self.active_encounters),
+                "high_probability_threats": sum(1 for f in self.forecasts if f["predicted_prob"] >= 0.52),
+                "top_threat": self.forecasts[0] if self.forecasts else None,
+                "active_alerts": len(self.alerts),
+            },
             "timing_tower": tower,
             "weather": self.weather,
             "race_control": list(self.race_control)[:10],

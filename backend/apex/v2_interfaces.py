@@ -2,22 +2,26 @@ from __future__ import annotations
 
 import hashlib
 import json
-from abc import ABC, abstractmethod
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Protocol, Sequence, Tuple
 
 import numpy as np
 
 
 # ==============================================================================
-# MODULAR GEMINI V2 INTERFACES & CONCRETE BASELINE/PRODUCTION IMPLEMENTATIONS
-# Designed so incoming Gemini V2 modules drop into Registry without rewrites.
+# MODULAR ALGORITHM INTERFACES & CONCRETE IMPLEMENTATIONS (PRIORITY 1 SUITE)
+# Supports:
+#   - Heading-aware HMM Viterbi circuit map matching
+#   - Competing-risk discrete survival analysis
+#   - Hierarchical empirical Bayes pooling
+#   - Dynamic Bayesian updating
+#   - Regulation-era drift monitoring (PSI)
+#   - Shadow-mode champion/challenger evaluation
+#   - Hash-chained tamper-evident prospective prediction ledger
 # ==============================================================================
 
 
 class CircuitMapMatcherProtocol(Protocol):
-    """Interface for circuit map-matching (Nearest-Point or Viterbi HMM)."""
-
     name: str
 
     def match_point(
@@ -27,25 +31,29 @@ class CircuitMapMatcherProtocol(Protocol):
         lap_distance_m: Optional[float] = None,
     ) -> Dict[str, Any]: ...
 
-    def match_trajectory(self, xs: Sequence[float], ys: Sequence[float]) -> List[Dict[str, Any]]: ...
+    def match_trajectory(
+        self, xs: Sequence[float], ys: Sequence[float], headings: Optional[Sequence[float]] = None
+    ) -> List[Dict[str, Any]]: ...
 
 
 class HMMCircuitMapMatcher:
     """
-    Discrete-state Hidden Markov Model (Viterbi) circuit map matcher.
-    Models hidden track-distance bins s_k around the circuit circumference with:
-      - Gaussian XY emission log-likelihood: -||p_t - g(s_k)||^2 / (2 * sigma_xy^2)
-      - Directional forward-motion transition prior on closed-loop lap progress.
-    Eliminates hairpin/crossover jump ambiguity (e.g. Monaco/Baku/Silverstone Pit-Entry).
+    Heading-aware Discrete-State Hidden Markov Model (Viterbi) circuit map matcher.
+    Hidden states are uniform perimeter bins s_k around the closed circuit geometry with:
+      - Track tangent heading theta_k = atan2(dy_k, dx_k)
+      - Combined Gaussian XY + von-Mises angular heading emission log-likelihood:
+          -||p_t - g(s_k)||^2 / (2*sigma_xy^2) + kappa * cos(theta_obs_t - theta_k)
+      - Forward-progression transition prior rejecting crossovers/pit-lane jumps.
     """
 
-    name = "hmm-viterbi-v2-interface"
+    name = "heading-aware-hmm-viterbi"
 
     def __init__(
         self,
         circuit: Dict[str, Any],
         n_states: int = 180,
         sigma_xy: float = 280.0,
+        kappa_heading: float = 2.5,
     ) -> None:
         self.circuit = circuit
         self.length_m = float(circuit.get("length_m") or 5000.0)
@@ -53,20 +61,25 @@ class HMMCircuitMapMatcher:
         geom = circuit.get("geometry", [])
         self.n_states = max(36, n_states)
         self.sigma_xy = sigma_xy
+        self.kappa_heading = kappa_heading
 
-        if geom:
+        if geom and len(geom) >= 4:
             g_arr = np.array([[g["d"], g["x"], g["y"]] for g in geom], dtype=np.float64)
-            # Sample uniformly spaced states around closed track loop
-            grid_d = np.linspace(0.0, self.length_m, self.n_states, endpoint=False)
             order = np.argsort(g_arr[:, 0])
             gd = g_arr[order, 0]
+            grid_d = np.linspace(0.0, self.length_m, self.n_states, endpoint=False)
             gx = np.interp(grid_d, gd, g_arr[order, 1], period=self.length_m)
             gy = np.interp(grid_d, gd, g_arr[order, 2], period=self.length_m)
             self.state_d = grid_d
             self.state_xy = np.column_stack([gx, gy])
+            # Tangent heading vectors along track centerline
+            dx = np.roll(gx, -1) - np.roll(gx, 1)
+            dy = np.roll(gy, -1) - np.roll(gy, 1)
+            self.state_heading = np.arctan2(dy, dx)
         else:
             self.state_d = np.linspace(0.0, self.length_m, self.n_states, endpoint=False)
             self.state_xy = np.empty((0, 2))
+            self.state_heading = np.empty((0,))
 
         if self.corners:
             self._corner_d = np.array([float(c["distance_m"]) for c in self.corners])
@@ -75,19 +88,24 @@ class HMMCircuitMapMatcher:
             self._corner_d = np.empty((0,))
             self._corner_n = []
 
-        # Transition matrix log-probabilities: forward 0..4 bins favoured cleanly
         k_idx = np.arange(self.n_states)
         delta_bins = (k_idx[None, :] - k_idx[:, None]) % self.n_states
-        # Forward 0, 1, 2, 3, 4 bins carry realistic F1 speed (~0 to ~100 m/s over ~1s)
         expected_step = 1.5
         forward_penalty = -0.5 * ((np.where(delta_bins <= 8, delta_bins, -10.0) - expected_step) / 1.8) ** 2
-        backward_penalty = np.where((delta_bins > 8) & (delta_bins < self.n_states - 1), -25.0, 0.0)
+        backward_penalty = np.where((delta_bins > 8) & (delta_bins < self.n_states - 1), -28.0, 0.0)
         wrap_small = np.where(delta_bins >= self.n_states - 1, -6.0, 0.0)
         self.log_trans = forward_penalty + backward_penalty + wrap_small
 
     def _dist_to_corner(self, dist_m: float, emission_err: float) -> Dict[str, Any]:
         if not self._corner_n:
-            return {"corner_number": None, "nearest_corner": None, "phase": "UNKNOWN", "distance_m": round(dist_m, 1), "uncertainty_m": round(emission_err / 10.0, 1)}
+            return {
+                "corner_number": None,
+                "nearest_corner": None,
+                "phase": "UNKNOWN",
+                "distance_m": round(dist_m, 1),
+                "uncertainty_m": round(emission_err / 10.0, 1),
+                "matcher": self.name,
+            }
         diffs = self._corner_d - dist_m
         abs_d = np.minimum(np.abs(diffs), self.length_m - np.abs(diffs))
         idx = int(np.argmin(abs_d))
@@ -128,14 +146,45 @@ class HMMCircuitMapMatcher:
         idx = int(np.argmin(dists))
         return self._dist_to_corner(float(self.state_d[idx]), float(dists[idx]))
 
-    def match_trajectory(self, xs: Sequence[float], ys: Sequence[float]) -> List[Dict[str, Any]]:
+    def match_trajectory(
+        self,
+        xs: Sequence[float],
+        ys: Sequence[float],
+        headings: Optional[Sequence[float]] = None,
+    ) -> List[Dict[str, Any]]:
         n_obs = len(xs)
         if n_obs == 0 or len(self.state_xy) == 0:
             return []
-        obs = np.column_stack([np.asarray(xs, dtype=np.float64), np.asarray(ys, dtype=np.float64)])
-        diff = obs[:, None, :] - self.state_xy[None, :, :]
-        sq_dist = np.sum(diff * diff, axis=2)
-        log_emit = -sq_dist / (2.0 * (self.sigma_xy ** 2))
+        obs_x = np.asarray(xs, dtype=np.float64)
+        obs_y = np.asarray(ys, dtype=np.float64)
+        valid_mask = np.isfinite(obs_x) & np.isfinite(obs_y)
+        if not np.any(valid_mask):
+            return [{"corner_number": None, "nearest_corner": None, "phase": "UNKNOWN", "distance_m": None, "uncertainty_m": None} for _ in range(n_obs)]
+
+        # Derive instantaneous trajectory heading where valid consecutive points exist
+        if headings is None and n_obs >= 2:
+            vx = np.gradient(np.where(valid_mask, obs_x, np.nan))
+            vy = np.gradient(np.where(valid_mask, obs_y, np.nan))
+            speed_xy = np.hypot(vx, vy)
+            obs_hdg = np.where(speed_xy > 1e-3, np.arctan2(vy, vx), np.nan)
+        elif headings is not None:
+            obs_hdg = np.asarray(headings, dtype=np.float64)
+        else:
+            obs_hdg = np.full(n_obs, np.nan)
+
+        obs = np.column_stack([obs_x, obs_y])
+        sq_dist = np.full((n_obs, self.n_states), 0.0, dtype=np.float64)
+        log_emit = np.zeros((n_obs, self.n_states), dtype=np.float64)
+        for t in range(n_obs):
+            if not valid_mask[t]:
+                # Unobserved telemetry gap: uniform emission across states (no phantom pull!)
+                continue
+            d2 = np.sum((self.state_xy - obs[t]) ** 2, axis=1)
+            sq_dist[t] = d2
+            le = -d2 / (2.0 * (self.sigma_xy ** 2))
+            if np.isfinite(obs_hdg[t]) and len(self.state_heading) == self.n_states:
+                le += self.kappa_heading * np.cos(obs_hdg[t] - self.state_heading)
+            log_emit[t] = le
 
         dp = np.zeros((n_obs, self.n_states), dtype=np.float64)
         back = np.zeros((n_obs, self.n_states), dtype=np.int32)
@@ -153,21 +202,18 @@ class HMMCircuitMapMatcher:
 
         out = []
         for t in range(n_obs):
+            if not valid_mask[t]:
+                out.append({"corner_number": None, "nearest_corner": None, "phase": "MISSING_TELEMETRY", "distance_m": None, "uncertainty_m": None, "matcher": self.name})
+                continue
             s_idx = int(path[t])
             err = float(np.sqrt(sq_dist[t, s_idx]))
             out.append(self._dist_to_corner(float(self.state_d[s_idx]), err))
         return out
 
 
-class SurvivalCompetingRiskProtocol(Protocol):
-    """Interface for competing-risk survival modeling of encounter resolution (PASS vs PIT vs SC/DEFENDED)."""
-
-    def predict_cif(self, features: np.ndarray, horizons: Sequence[int] = (1, 2, 3)) -> Dict[str, np.ndarray]: ...
-
-
 @dataclass
 class HierarchicalDriverCircuitPrior:
-    """Empirical Bayes hierarchical partial-pooling estimator for (driver, circuit_archetype) performance."""
+    """Empirical Bayes partial-pooling estimator for (driver, circuit_archetype) performance."""
 
     prior_mean: float = 0.0
     prior_strength: float = 12.0
@@ -176,7 +222,6 @@ class HierarchicalDriverCircuitPrior:
         mu0 = self.prior_mean if baseline_mean is None else baseline_mean
         w = float(n_obs) / (float(n_obs) + self.prior_strength)
         post_mean = w * float(group_mean) + (1.0 - w) * float(mu0)
-        # Posterior SE drops with sqrt(n_obs + prior_strength)
         post_se = 1.0 / np.sqrt(max(1.0, float(n_obs) + self.prior_strength))
         return {
             "posterior_mean": round(float(post_mean), 4),
@@ -187,7 +232,7 @@ class HierarchicalDriverCircuitPrior:
 
 @dataclass
 class DynamicBayesianUpdater:
-    """Sequential in-race Beta-Binomial updater combining prior overtake/survival probability with live lap evidence."""
+    """Sequential in-race Beta-Binomial updater combining prior pass/defence probability with live race evidence."""
 
     prior_strength: float = 8.0
 
@@ -209,8 +254,45 @@ class DynamicBayesianUpdater:
         }
 
 
+class RegulationDriftMonitor:
+    """
+    Computes Population Stability Index (PSI) and feature distribution shifts across regulation eras
+    (2022-2025 Ground Effect vs 2026+ Active Aero & 50/50 Hybrid).
+    """
+
+    @staticmethod
+    def compute_psi(expected: np.ndarray, actual: np.ndarray, n_bins: int = 8) -> float:
+        exp = expected[np.isfinite(expected)]
+        act = actual[np.isfinite(actual)]
+        if len(exp) < 20 or len(act) < 20:
+            return 0.0
+        quantiles = np.linspace(0.0, 100.0, n_bins + 1)
+        bins = np.unique(np.percentile(exp, quantiles))
+        if len(bins) < 3:
+            return 0.0
+        bins[0] = -np.inf
+        bins[-1] = np.inf
+        e_cnt, _ = np.histogram(exp, bins=bins)
+        a_cnt, _ = np.histogram(act, bins=bins)
+        e_pct = np.clip(e_cnt / max(1, len(exp)), 1e-4, 1.0)
+        a_pct = np.clip(a_cnt / max(1, len(act)), 1e-4, 1.0)
+        return round(float(np.sum((a_pct - e_pct) * np.log(a_pct / e_pct))), 4)
+
+    @classmethod
+    def audit_feature_drift(
+        cls, era_a: Dict[str, np.ndarray], era_b: Dict[str, np.ndarray]
+    ) -> Dict[str, Any]:
+        per_feat: Dict[str, float] = {}
+        for k, arr_a in era_a.items():
+            if k in era_b:
+                per_feat[k] = cls.compute_psi(arr_a, era_b[k])
+        max_psi = max(per_feat.values(), default=0.0)
+        status = "STABLE" if max_psi < 0.1 else ("MODERATE_SHIFT" if max_psi < 0.25 else "SIGNIFICANT_ERA_SHIFT")
+        return {"status": status, "max_psi": max_psi, "feature_psi": per_feat}
+
+
 class HashChainedLedger:
-    """Cryptographic SHA-256 hash chain for immutable prospective forecast verification."""
+    """Cryptographic SHA-256 hash chain for tamper-evident prospective forecast verification."""
 
     GENESIS_HASH = "0" * 64
 
@@ -255,13 +337,12 @@ class HashChainedLedger:
 
 
 class V2AlgorithmRegistry:
-    """Central hook point allowing hot-plugging of external Gemini V2 algorithm implementations."""
-
     def __init__(self) -> None:
         self._components: Dict[str, Any] = {
             "map_matcher": HMMCircuitMapMatcher,
             "hierarchical_prior": HierarchicalDriverCircuitPrior,
             "bayesian_updater": DynamicBayesianUpdater,
+            "drift_monitor": RegulationDriftMonitor,
             "hash_chain": HashChainedLedger,
         }
 

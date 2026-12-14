@@ -154,3 +154,43 @@ def get_constructor_reliability(season: Optional[int] = None) -> dict:
         "constructors": eng.get_constructor_reliability(season),
         "lap_survival_curve": eng.get_lap_survival_curve(season),
     }
+
+
+@router.get("/constructors/reliability/optimize")
+def optimize_pu_replacement(
+    constructor_id: str = Query("red_bull"),
+    current_unit_races: int = Query(5, ge=1, le=24),
+    remaining_races: int = Query(5, ge=1, le=24),
+    expected_base_points_per_race: float = Query(12.0, ge=0.0, le=26.0),
+    grid_penalty_spots: int = Query(10, ge=5, le=20),
+) -> dict:
+    eng = ReliabilityIntelligenceEngine(get_duck())
+    return eng.optimize_component_replacement(
+        constructor_id=constructor_id,
+        current_unit_races=current_unit_races,
+        remaining_races=remaining_races,
+        expected_base_points_per_race=expected_base_points_per_race,
+        grid_penalty_spots=grid_penalty_spots,
+    )
+
+
+@router.get("/strategy/adaptive-tree")
+def get_adaptive_decision_tree(
+    season: int,
+    round_number: int,
+    driver_code: str = Query("VER"),
+    nominal_pit_lap: int = Query(24, ge=2, le=85),
+    nominal_compound: str = Query("HARD"),
+    from_lap: int = Query(1, ge=1, le=85),
+    sc_opportunity_prob: float = Query(0.22, ge=0.0, le=1.0),
+) -> dict:
+    sim = StrategySimulator(get_duck())
+    return sim.simulate_adaptive_decision_tree(
+        season=season,
+        round_number=round_number,
+        driver_code=driver_code,
+        nominal_pit_lap=nominal_pit_lap,
+        nominal_compound=nominal_compound,
+        from_lap=from_lap,
+        sc_opportunity_prob=sc_opportunity_prob,
+    )

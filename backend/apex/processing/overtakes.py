@@ -11,6 +11,39 @@ from apex.db.sqlite_store import SQLiteStore
 from apex.processing.map_matching import GeospatialMapMatcher
 
 
+def _compute_evidence_confidence(
+    *,
+    has_telemetry_crossing: bool,
+    has_interval_obs: bool,
+    has_lap_pace_obs: bool,
+    has_rc_or_pit_corroboration: bool,
+    pos_jump_att: int,
+    ambiguity_penalty: float = 0.0,
+) -> float:
+    """
+    Computes evidence-grounded classification confidence in [0.15, 0.98]
+    solely from observable supporting channels (never a fixed placeholder).
+    """
+    score = 0.34  # Positional inversion across consecutive completed laps
+    if pos_jump_att == 1:
+        score += 0.14
+    elif pos_jump_att == 2:
+        score += 0.07
+    else:
+        score -= min(0.22, 0.06 * max(0, pos_jump_att - 2))
+
+    if has_interval_obs:
+        score += 0.12
+    if has_lap_pace_obs:
+        score += 0.10
+    if has_rc_or_pit_corroboration:
+        score += 0.18
+    if has_telemetry_crossing:
+        score += 0.24
+    score -= ambiguity_penalty
+    return round(float(max(0.15, min(0.98, score))), 3)
+
+
 class OvertakeIntelligenceEngine:
     """Generalisable overtake classifier, forensic autopsy builder, and reference validator."""
 
@@ -96,6 +129,13 @@ class OvertakeIntelligenceEngine:
                 oid = f"OVT-{season}-{round_number:02d}-L01-{drv}-GRID"
                 if oid not in seen_ids:
                     seen_ids.add(oid)
+                    l1_conf = _compute_evidence_confidence(
+                        has_telemetry_crossing=False,
+                        has_interval_obs=pd.notna(l1.get("interval_s")),
+                        has_lap_pace_obs=pd.notna(l1.get("lap_time_ms")),
+                        has_rc_or_pit_corroboration=True,
+                        pos_jump_att=abs(int(grid_pos) - int(pos1)),
+                    )
                     overtakes_rows.append(
                         {
                             "overtake_id": oid,
@@ -112,7 +152,7 @@ class OvertakeIntelligenceEngine:
                             "new_position": int(pos1),
                             "event_class": "OPENING_LAP",
                             "is_genuine_on_track": False,
-                            "confidence": 0.95,
+                            "confidence": l1_conf,
                             "origin_corner": 1,
                             "completion_corner": 1,
                             "track_distance_m": None,
@@ -162,12 +202,22 @@ class OvertakeIntelligenceEngine:
                     # Case A: defender retired during ln - 1 -> ln
                     if curr_def is None or pd.isna(curr_def.get("position")):
                         oid = f"OVT-{season}-{round_number:02d}-L{ln:02d}-{d_att}-{d_def}"
+                        has_int = pd.notna(prev_att.get("interval_s")) and pd.notna(curr_att.get("interval_s"))
+                        has_pace = pd.notna(prev_att.get("lap_time_ms")) and pd.notna(prev_def.get("lap_time_ms"))
+                        pos_jump = abs(int(p_att_prev) - int(p_att_curr))
                         if oid not in seen_ids and int(p_att_prev) - int(p_def_prev) <= 2:
+                            ret_conf = _compute_evidence_confidence(
+                                has_telemetry_crossing=False,
+                                has_interval_obs=has_int,
+                                has_lap_pace_obs=has_pace,
+                                has_rc_or_pit_corroboration=True,
+                                pos_jump_att=pos_jump,
+                            )
                             seen_ids.add(oid)
                             overtakes_rows.append(
                                 self._build_non_genuine(
                                     oid, season, round_number, circuit_id, ln, curr_att, prev_def,
-                                    "RETIREMENT", 0.94, "Defender stopped/retired before completing lap."
+                                    "RETIREMENT", ret_conf, "Defender stopped/retired before completing lap."
                                 )
                             )
                         continue
@@ -201,21 +251,39 @@ class OvertakeIntelligenceEngine:
                     ts_curr = str(curr_att.get("track_status") or "1")
                     is_sc = (ln in sc_laps) or any(c in ts_curr for c in ("4", "5", "6", "7"))
 
+                    has_int = pd.notna(prev_att.get("interval_s")) and pd.notna(curr_att.get("interval_s"))
+                    has_pace = pd.notna(prev_att.get("lap_time_ms")) and pd.notna(prev_def.get("lap_time_ms"))
+                    pos_jump = abs(int(p_att_prev) - int(p_att_curr))
+
                     if att_pit or def_pit:
+                        pit_conf = _compute_evidence_confidence(
+                            has_telemetry_crossing=False,
+                            has_interval_obs=has_int,
+                            has_lap_pace_obs=has_pace,
+                            has_rc_or_pit_corroboration=True,
+                            pos_jump_att=min(2, pos_jump),
+                        )
                         overtakes_rows.append(
                             self._build_non_genuine(
                                 oid, season, round_number, circuit_id, ln, curr_att, curr_def,
-                                "PIT_CYCLE", 0.96,
+                                "PIT_CYCLE", pit_conf,
                                 f"Pit cycle exchange (attacker_pit={att_pit}, defender_pit={def_pit})."
                             )
                         )
                         continue
 
                     if is_sc:
+                        sc_conf = _compute_evidence_confidence(
+                            has_telemetry_crossing=False,
+                            has_interval_obs=has_int,
+                            has_lap_pace_obs=has_pace,
+                            has_rc_or_pit_corroboration=(ln in sc_laps) or ts_curr in ("4", "5", "6", "7"),
+                            pos_jump_att=pos_jump,
+                        )
                         overtakes_rows.append(
                             self._build_non_genuine(
                                 oid, season, round_number, circuit_id, ln, curr_att, curr_def,
-                                "SC_VSC_EXCHANGE", 0.9,
+                                "SC_VSC_EXCHANGE", sc_conf,
                                 "Position exchange occurred under SC/VSC/Red Flag track status."
                             )
                         )
@@ -223,10 +291,17 @@ class OvertakeIntelligenceEngine:
 
                     # Position returned from prior lap's temporary exchange
                     if (ln - 1, d_def, d_att) in temp_pairs:
+                        ret_sw_conf = _compute_evidence_confidence(
+                            has_telemetry_crossing=False,
+                            has_interval_obs=has_int,
+                            has_lap_pace_obs=has_pace,
+                            has_rc_or_pit_corroboration=True,
+                            pos_jump_att=pos_jump,
+                        )
                         overtakes_rows.append(
                             self._build_non_genuine(
                                 oid, season, round_number, circuit_id, ln, curr_att, curr_def,
-                                "POSITION_RETURNED", 0.9,
+                                "POSITION_RETURNED", ret_sw_conf,
                                 "Position returned immediately after prior-lap temporary swap."
                             )
                         )
@@ -243,12 +318,41 @@ class OvertakeIntelligenceEngine:
                                     is_temp = True
 
                     if is_temp:
+                        temp_conf = _compute_evidence_confidence(
+                            has_telemetry_crossing=False,
+                            has_interval_obs=has_int,
+                            has_lap_pace_obs=has_pace,
+                            has_rc_or_pit_corroboration=False,
+                            pos_jump_att=pos_jump,
+                        )
                         temp_pairs.add((ln, d_att, d_def))
                         overtakes_rows.append(
                             self._build_non_genuine(
                                 oid, season, round_number, circuit_id, ln, curr_att, curr_def,
-                                "TEMPORARY_EXCHANGE", 0.86,
+                                "TEMPORARY_EXCHANGE", temp_conf,
                                 "Position swapped back on the immediately following lap without pit intervention."
+                            )
+                        )
+                        continue
+
+                    # Unresolved classification when evidence is ambiguous (large multi-car jump w/o pit/SC/telemetry)
+                    has_tel_pair = (d_att, ln) in tel_by_drv_lap and (d_def, ln) in tel_by_drv_lap
+                    prev_gap_obs = prev_att.get("interval_s")
+                    unambiguous_gap = pd.notna(prev_gap_obs) and float(prev_gap_obs) <= 4.5
+                    if (pos_jump >= 4 and not has_tel_pair and not unambiguous_gap) or (not has_pace and not has_int and not has_tel_pair):
+                        unres_conf = _compute_evidence_confidence(
+                            has_telemetry_crossing=False,
+                            has_interval_obs=has_int,
+                            has_lap_pace_obs=has_pace,
+                            has_rc_or_pit_corroboration=False,
+                            pos_jump_att=pos_jump,
+                            ambiguity_penalty=0.18,
+                        )
+                        overtakes_rows.append(
+                            self._build_non_genuine(
+                                oid, season, round_number, circuit_id, ln, curr_att, curr_def,
+                                "UNRESOLVED", min(0.52, unres_conf),
+                                "Ambiguous multi-position swap or missing interval/pace/telemetry evidence; abstained from genuine classification."
                             )
                         )
                         continue
@@ -345,7 +449,8 @@ class OvertakeIntelligenceEngine:
         track_dist = None
         speed_delta = None
         drs_assist = False
-        confidence = 0.84
+        has_telemetry_crossing = False
+        origin_detection_method = "unavailable"
         autopsy_stages: List[Dict[str, Any]] = []
 
         t_att = tel_by_drv_lap.get((att, ln))
@@ -369,26 +474,46 @@ class OvertakeIntelligenceEngine:
                 gap_m = ad - dd  # negative behind, becomes >= 0 at pass!
                 cross_idx = np.where((gap_m[:-1] < 0) & (gap_m[1:] >= 0))[0]
                 if len(cross_idx) > 0:
+                    has_telemetry_crossing = True
                     idx = int(cross_idx[0]) + 1
                     event_time_s = round(float(ct[idx]), 2)
                     track_dist = round(float(ad[idx]), 1)
                     speed_delta = round(float(aspd[idx] - dspd[idx]), 1)
                     drs_vals = t_att["drs"].to_numpy()[in_range]
                     drs_assist = bool(np.any(drs_vals[max(0, idx - 6): idx + 2] >= 10))
-                    confidence = 0.94
 
+                    # Non-circular detection of BOTH completion_corner and physical opportunity origin_corner!
                     if matcher is not None:
                         att_x = t_att["x"].to_numpy()[in_range] if "x" in t_att.columns else None
                         att_y = t_att["y"].to_numpy()[in_range] if "y" in t_att.columns else None
                         px = float(att_x[idx]) if att_x is not None and not np.isnan(att_x[idx]) else None
                         py = float(att_y[idx]) if att_y is not None and not np.isnan(att_y[idx]) else None
-                        m = matcher.match_point(x=px, y=py, lap_distance_m=track_dist)
-                        completion_corner = m.get("nearest_corner")
-                        if completion_corner is not None:
-                            prec = matcher.preceding_corners(completion_corner, k=2)
-                            origin_corner = prec[-1] if prec else completion_corner
+                        m_comp = matcher.match_point(x=px, y=py, lap_distance_m=track_dist)
+                        completion_corner = m_comp.get("nearest_corner")
 
-                    # Trace speed advantage prior to pass (3-6 seconds earlier)
+                        # Detect onset of sustained closing run from observed gap_m & speed_delta trajectory (NOT circular!)
+                        if idx >= 6:
+                            w_start = max(0, idx - 45)
+                            g_win = gap_m[w_start : idx + 1]
+                            t_win = ct[w_start : idx + 1]
+                            s_win = (aspd - dspd)[w_start : idx + 1]
+                            dt_w = np.maximum(0.05, np.diff(t_win, prepend=t_win[0] - 0.5))
+                            closing_mps = np.diff(g_win, prepend=g_win[0]) / dt_w
+                            # Find earliest point inside the closing run where closing velocity >= +1.0 m/s OR speed diff >= +3 km/h persists
+                            onset_rel = int(np.argmin(g_win))
+                            # Walk forward from min gap to detect sustained gain onset
+                            for k in range(onset_rel, len(g_win) - 1):
+                                if closing_mps[k] >= 0.8 or s_win[k] >= 3.0:
+                                    onset_rel = k
+                                    break
+                            onset_idx = w_start + onset_rel
+                            ox = float(att_x[onset_idx]) if att_x is not None and not np.isnan(att_x[onset_idx]) else None
+                            oy = float(att_y[onset_idx]) if att_y is not None and not np.isnan(att_y[onset_idx]) else None
+                            m_orig = matcher.match_point(x=ox, y=oy, lap_distance_m=float(ad[onset_idx]))
+                            origin_corner = m_orig.get("nearest_corner")
+                            origin_detection_method = "telemetry_gap_closing_onset"
+
+                    # Trace speed advantage at onset vs pass
                     pre_idx = max(0, idx - 12)
                     pre_spd_delta = round(float(aspd[pre_idx] - dspd[pre_idx]), 1)
                     autopsy_stages = [
@@ -396,7 +521,7 @@ class OvertakeIntelligenceEngine:
                             "stage": "OPPORTUNITY_ORIGIN",
                             "corner": origin_corner,
                             "time_s": round(float(ct[pre_idx]), 2),
-                            "detail": f"Pre-straight exit/traction delta: {pre_spd_delta:+.1f} km/h; preceding lap pace delta: {pace_adv_s or 0.0:+.3f}s.",
+                            "detail": f"Telemetry-detected closing onset ({origin_detection_method}): speed delta {pre_spd_delta:+.1f} km/h; prior lap delta: {pace_adv_s or 0.0:+.3f}s.",
                         },
                         {
                             "stage": "CLOSING_PHASE",
@@ -411,6 +536,15 @@ class OvertakeIntelligenceEngine:
                             "detail": f"Trajectory crossover at {track_dist:.0f}m with speed differential {speed_delta:+.1f} km/h.",
                         },
                     ]
+
+        pos_jump_att = abs(int(prev_att["position"]) - int(curr_att["position"])) if pd.notna(prev_att.get("position")) and pd.notna(curr_att.get("position")) else 1
+        confidence = _compute_evidence_confidence(
+            has_telemetry_crossing=has_telemetry_crossing,
+            has_interval_obs=pd.notna(prev_att.get("interval_s")) and pd.notna(curr_att.get("interval_s")),
+            has_lap_pace_obs=pace_adv_s is not None,
+            has_rc_or_pit_corroboration=False,
+            pos_jump_att=pos_jump_att,
+        )
 
         if not autopsy_stages:
             autopsy_stages = [

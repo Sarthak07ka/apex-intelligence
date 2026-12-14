@@ -1,16 +1,37 @@
 {
-  "frozen_at_utc": "2026-12-14T19:36:46.299503+00:00",
+  "frozen_at_utc": "2026-12-14T19:58:29.154282+00:00",
   "status": "UNTOUCHED_EXTERNAL_CODEX_AUDIT",
   "policy": "Excluded strictly from train, hyperparameter tuning, calibration, and internal holdout winner selection.",
-  "quarantined_races": [],
+  "quarantined_races": [
+    "2025-23",
+    "2025-24",
+    "2026-01",
+    "2026-02",
+    "2026-03",
+    "2026-04",
+    "2026-05",
+    "2026-06",
+    "2026-07",
+    "2026-08"
+  ],
   "row_counts": {
-    "overtake_rows": 0,
-    "laptime_rows": 0,
-    "outcome_rows": 0
+    "overtake_rows": 4821,
+    "laptime_rows": 9875,
+    "outcome_rows": 11551
   },
   "sha256_fingerprints": {
-    "overtake": "2e1cfa82b035c26cbbbdae632cea070514eb8b773f616aaeaf668e2f0be8f10d",
-    "laptime": "2e1cfa82b035c26cbbbdae632cea070514eb8b773f616aaeaf668e2f0be8f10d",
-    "outcome": "2e1cfa82b035c26cbbbdae632cea070514eb8b773f616aaeaf668e2f0be8f10d"
+    "overtake": "de5e6a0dea097587ed68f232fdf7982b995129123d749435846c0b8f58774a8b",
+    "laptime": "78f4fa9a5489c4655a516a4f14cea59945b84fb68c0715b938c7fde440305987",
+    "outcome": "b349daac11b345bd4f1b69528dd833c3fb58cc8be5a4046ae99bb4829034408c"
+  },
+  "regulation_era_drift_2022_25_vs_2026": {
+    "status": "STABLE",
+    "max_psi": 0.0508,
+    "feature_psi": {
+      "interval_s": 0.0016,
+      "closing_rate_s": 0.0056,
+      "pace_delta_last_lap_s": 0.0087,
+      "tyre_age_delta": 0.0508
+    }
   }
 }

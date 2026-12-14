@@ -729,15 +729,25 @@ class CodexInteroperabilityBridge:
                 ldf["loc_t"] = (ldf["ts"] - t0).dt.total_seconds().astype(float)
                 cdf_t = cdf["session_time_s"].to_numpy()
                 loc_t = ldf["loc_t"].to_numpy()
+                lx = pd.to_numeric(ldf["x"], errors="coerce").to_numpy(dtype=float)
+                ly = pd.to_numeric(ldf["y"], errors="coerce").to_numpy(dtype=float)
+                lz = pd.to_numeric(ldf["z"], errors="coerce").to_numpy(dtype=float)
+                valid_l = np.isfinite(lx) & np.isfinite(ly) & np.isfinite(loc_t)
+                loc_t, lx, ly, lz = loc_t[valid_l], lx[valid_l], ly[valid_l], lz[valid_l]
                 if len(loc_t) > 0:
-                    x_i = np.interp(cdf_t, loc_t, pd.to_numeric(ldf["x"], errors="coerce").ffill().bfill().fillna(0.0).to_numpy(dtype=float))
-                    y_i = np.interp(cdf_t, loc_t, pd.to_numeric(ldf["y"], errors="coerce").ffill().bfill().fillna(0.0).to_numpy(dtype=float))
-                    z_i = np.interp(cdf_t, loc_t, pd.to_numeric(ldf["z"], errors="coerce").ffill().bfill().fillna(0.0).to_numpy(dtype=float))
-                    prov = np.where(
-                        np.abs(cdf_t - loc_t[np.clip(np.searchsorted(loc_t, cdf_t), 0, len(loc_t) - 1)]) <= 0.4,
-                        "car_pos",
-                        "interpolation",
-                    )
+                    pos_idx = np.searchsorted(loc_t, cdf_t)
+                    left_dt = np.where(pos_idx > 0, cdf_t - loc_t[np.clip(pos_idx - 1, 0, len(loc_t) - 1)], np.inf)
+                    right_dt = np.where(pos_idx < len(loc_t), loc_t[np.clip(pos_idx, 0, len(loc_t) - 1)] - cdf_t, np.inf)
+                    nearest_dt = np.minimum(left_dt, right_dt)
+                    span_dt = left_dt + right_dt
+                    x_i = np.interp(cdf_t, loc_t, lx, left=np.nan, right=np.nan)
+                    y_i = np.interp(cdf_t, loc_t, ly, left=np.nan, right=np.nan)
+                    z_i = np.interp(cdf_t, loc_t, lz, left=np.nan, right=np.nan)
+                    excessive_gap = (nearest_dt > 2.5) | ((left_dt > 0.4) & (right_dt > 0.4) & (span_dt > 5.0))
+                    x_i = np.where(excessive_gap, np.nan, x_i)
+                    y_i = np.where(excessive_gap, np.nan, y_i)
+                    z_i = np.where(excessive_gap, np.nan, z_i)
+                    prov = np.where(excessive_gap, "missing_loc_gap", np.where(nearest_dt <= 0.4, "car_pos", "interpolation"))
                 else:
                     x_i = y_i = z_i = np.full(len(cdf), np.nan)
                     prov = np.full(len(cdf), "car_only")
@@ -746,7 +756,7 @@ class CodexInteroperabilityBridge:
                 prov = np.full(len(cdf), "car_only")
 
             dt = np.diff(cdf["session_time_s"].to_numpy(), prepend=cdf["session_time_s"].iloc[0])
-            dt = np.clip(dt, 0.0, 2.0)
+            dt = np.where((dt >= 0.0) & (dt <= 3.0), dt, 0.0)
             spd_ms = np.nan_to_num(cdf["speed_num"].to_numpy(dtype=float), nan=0.0) / 3.6
             dist_m = np.cumsum(spd_ms * dt)
 
@@ -873,3 +883,227 @@ class CodexInteroperabilityBridge:
                 except Exception:
                     continue
         return inserted
+
+    def import_default_project_2024_openf1(
+        self, default_db: Path = Path("/Users/sarthakkanodia/Documents/Default Project/data/processed/apex.db")
+    ) -> Dict[str, Any]:
+        """
+        Safely snapshots Default Project's 2024 OpenF1 SQLite read-only and upgrades any
+        Jolpica-only 2024 race with OpenF1 sector times, compounds, tyre_life, race control, and weather.
+        Never downgrades existing full-telemetry races.
+        """
+        if not default_db.exists():
+            return {"upgraded_races": 0, "reason": "Default Project DB not found"}
+
+        dst_snap = self.snapshot_dir / "default_project_2024_snapshot.sqlite"
+        con = snapshot_sqlite_readonly(default_db, dst_snap)
+
+        existing_sources = {
+            (int(r["season"]), int(r["round_number"])): str(r["src"])
+            for r in self.duck.query(
+                "SELECT season, round_number, MAX(source) AS src FROM laps WHERE season=2024 AND session_code='R' GROUP BY season, round_number"
+            )
+        }
+        race_meta = {
+            (int(r["season"]), int(r["round_number"])): r
+            for r in self.duck.query("SELECT season, round_number, race_name, circuit_id FROM races WHERE season=2024")
+        }
+
+        sess_rows = con.execute(
+            """
+            SELECT s.id AS sid, r.round AS rnd, s.start_time, r.name AS rname
+            FROM sessions s
+            JOIN races r ON s.race_id = r.id
+            WHERE r.season_year = 2024 AND s.session_type = 'R' AND s.provider = 'openf1'
+            ORDER BY r.round
+            """
+        ).fetchall()
+
+        drv_code_map = {int(r[0]): str(r[1]) for r in con.execute("SELECT id, code FROM drivers WHERE code IS NOT NULL").fetchall()}
+        res_lookup = {
+            (int(r["round_number"]), str(r["driver_code"])): (r.get("driver_number"), str(r["constructor_id"]))
+            for r in self.duck.query(
+                "SELECT round_number, driver_code, driver_number, constructor_id FROM session_results WHERE season=2024 AND session_code='R'"
+            )
+        }
+
+        upgraded_races = 0
+        total_laps = 0
+        for sid, rnd, start_time, rname in sess_rows:
+            rnd = int(rnd)
+            src = existing_sources.get((2024, rnd), "")
+            parq_exists = self.duck.telemetry_path(2024, rnd, "R").exists()
+            if parq_exists or "openf1" in src.lower():
+                continue
+
+            lap_q = con.execute(
+                """
+                SELECT driver_id, lap_number, lap_time_s, sector1_s, sector2_s, sector3_s,
+                       stint, compound, tyre_life, is_pit_out_lap, is_pit_in_lap, track_status
+                FROM laps WHERE session_id=? ORDER BY driver_id, lap_number
+                """,
+                (sid,),
+            ).fetchall()
+            if not lap_q:
+                continue
+
+            # Preserve existing position & pit_duration_ms & intervals from Jolpica where available
+            existing_laps = self.duck.query(
+                "SELECT driver_code, lap_number, position, pit_duration_ms, lap_start_time_s, gap_to_leader_s, interval_s FROM laps WHERE season=2024 AND round_number=? AND session_code='R'",
+                [rnd],
+            )
+            jol_map = {
+                (str(r["driver_code"]), int(r["lap_number"])): r
+                for r in existing_laps
+            }
+
+            rows = []
+            cum_s: Dict[str, float] = {}
+            for did, ln, lt_s, s1, s2, s3, stint, comp, tlife, pout, pin, ts in lap_q:
+                dcode = drv_code_map.get(int(did)) if did is not None else None
+                if not dcode:
+                    continue
+                ln = int(ln)
+                dnum, cid = res_lookup.get((rnd, dcode), (None, "unknown"))
+                jm = jol_map.get((dcode, ln), {})
+                dur_ms = round(float(lt_s) * 1000.0, 1) if lt_s is not None else None
+                prev_s = cum_s.get(dcode, 0.0)
+                cum_s[dcode] = prev_s + (float(lt_s) if lt_s is not None else 90.0)
+                rows.append(
+                    {
+                        "season": 2024,
+                        "round_number": rnd,
+                        "session_code": "R",
+                        "driver_code": dcode,
+                        "driver_number": dnum,
+                        "constructor_id": cid,
+                        "lap_number": ln,
+                        "position": jm.get("position"),
+                        "lap_time_ms": dur_ms,
+                        "sector1_ms": round(float(s1) * 1000.0, 1) if s1 is not None else None,
+                        "sector2_ms": round(float(s2) * 1000.0, 1) if s2 is not None else None,
+                        "sector3_ms": round(float(s3) * 1000.0, 1) if s3 is not None else None,
+                        "compound": str(comp).upper() if comp else None,
+                        "tyre_life": int(tlife) if tlife is not None else None,
+                        "stint": int(stint) if stint is not None else None,
+                        "is_pit_out_lap": bool(pout),
+                        "is_pit_in_lap": bool(pin),
+                        "pit_duration_ms": jm.get("pit_duration_ms"),
+                        "track_status": str(ts or "1"),
+                        "is_accurate": not bool(pin) and not bool(pout) and dur_ms is not None,
+                        "speed_i1": None,
+                        "speed_i2": None,
+                        "speed_fl": None,
+                        "speed_st": None,
+                        "lap_start_time_s": jm.get("lap_start_time_s") if jm.get("lap_start_time_s") is not None else round(prev_s, 3),
+                        "gap_to_leader_s": jm.get("gap_to_leader_s"),
+                        "interval_s": jm.get("interval_s"),
+                        "source": "default_project_snapshot:openf1",
+                    }
+                )
+
+            if not rows:
+                continue
+            df = pd.DataFrame(rows)
+            if df["position"].isna().all() and df["lap_start_time_s"].notna().any():
+                df["_end"] = df["lap_start_time_s"] + df["lap_time_ms"].fillna(90000.0) / 1000.0
+                df["position"] = df.groupby("lap_number")["_end"].rank(method="first").astype(int)
+                df = df.drop(columns=["_end"])
+
+            n = self.duck.upsert_df(
+                "laps",
+                df,
+                delete_where="season=2024 AND round_number=? AND session_code='R'",
+                params=[rnd],
+            )
+            rm = race_meta.get((2024, rnd), {})
+            r_label = str(rm.get("race_name") or rname or f"2024 R{rnd:02d}")
+            c_id = str(rm.get("circuit_id") or f"circuit_{rnd}")
+
+            # Import race control messages
+            rc_rows = []
+            t0 = pd.to_datetime(start_time, utc=True, errors="coerce") if start_time else None
+            for ts_str, cat, flg, msg, scp, sec, dnum, raw_txt in con.execute(
+                "SELECT timestamp, category, flag, message, scope, sector, driver_number, raw FROM race_control_messages WHERE session_id=?",
+                (sid,),
+            ).fetchall():
+                raw_obj = json.loads(raw_txt) if raw_txt else {}
+                ets = None
+                if t0 is not None and pd.notna(t0) and ts_str:
+                    ts_p = pd.to_datetime(ts_str, utc=True, errors="coerce")
+                    if pd.notna(ts_p):
+                        ets = round((ts_p - t0).total_seconds(), 3)
+                rc_rows.append(
+                    {
+                        "season": 2024,
+                        "round_number": rnd,
+                        "session_code": "R",
+                        "event_time_s": ets,
+                        "utc_time": str(raw_obj.get("date") or ts_str or ""),
+                        "lap_number": int(raw_obj["lap_number"]) if raw_obj.get("lap_number") else None,
+                        "category": str(cat or "Other"),
+                        "flag": str(flg) if flg else None,
+                        "scope": str(scp) if scp else None,
+                        "sector": int(sec) if sec else None,
+                        "driver_number": int(dnum) if dnum else None,
+                        "message": str(msg or ""),
+                        "source": "default_project_snapshot:openf1",
+                    }
+                )
+            if rc_rows:
+                self.duck.upsert_df(
+                    "race_control",
+                    pd.DataFrame(rc_rows),
+                    delete_where="season=2024 AND round_number=? AND session_code='R'",
+                    params=[rnd],
+                )
+                self.sqlite.upsert_coverage(
+                    2024, rnd, r_label, c_id, "R", "race_control", "AVAILABLE", len(rc_rows), 20, 20, None,
+                    "FULLY_SUPPORTED", "default_project_snapshot:openf1",
+                )
+
+            # Import weather
+            wx_rows = []
+            for ts_str, air, trk, hum, prs, wsp, wdir, rain in con.execute(
+                "SELECT timestamp, air_temp_c, track_temp_c, humidity_pct, pressure_hpa, wind_speed_mps, wind_direction_deg, rainfall FROM weather_observations WHERE session_id=?",
+                (sid,),
+            ).fetchall():
+                ets = None
+                if t0 is not None and pd.notna(t0) and ts_str:
+                    ts_p = pd.to_datetime(ts_str, utc=True, errors="coerce")
+                    if pd.notna(ts_p):
+                        ets = round((ts_p - t0).total_seconds(), 3)
+                wx_rows.append(
+                    {
+                        "season": 2024,
+                        "round_number": rnd,
+                        "session_code": "R",
+                        "event_time_s": ets,
+                        "air_temp_c": float(air) if air is not None else None,
+                        "track_temp_c": float(trk) if trk is not None else None,
+                        "humidity_pct": float(hum) if hum is not None else None,
+                        "pressure_mbar": float(prs) if prs is not None else None,
+                        "rainfall": bool(rain),
+                        "wind_direction_deg": float(wdir) if wdir is not None else None,
+                        "wind_speed_ms": float(wsp) if wsp is not None else None,
+                        "source": "default_project_snapshot:openf1",
+                    }
+                )
+            if wx_rows:
+                self.duck.upsert_df(
+                    "weather",
+                    pd.DataFrame(wx_rows),
+                    delete_where="season=2024 AND round_number=? AND session_code='R'",
+                    params=[rnd],
+                )
+
+            self.sqlite.upsert_coverage(
+                2024, rnd, r_label, c_id, "R", "laps_stints", "AVAILABLE", n, 20, int(df["driver_code"].nunique()),
+                None, "PARTIALLY_SUPPORTED", "default_project_snapshot:openf1",
+                "OpenF1 sectors, compounds, stints, race_control, weather (no XY car telemetry)",
+            )
+            upgraded_races += 1
+            total_laps += n
+
+        con.close()
+        return {"upgraded_2024_races": upgraded_races, "upgraded_laps": total_laps}

@@ -16,6 +16,7 @@ def main() -> None:
     bridge = CodexInteroperabilityBridge()
     snaps = bridge.create_consistent_snapshots()
     analysis_res = bridge.import_analysis_sqlites(include_telemetry=True, overwrite_existing=False)
+    default_res = bridge.import_default_project_2024_openf1()
     jolpica_res = bridge.import_jolpica_laps_and_pits(overwrite_existing=False)
     adj_count = bridge.import_corroborated_overtake_references()
 
@@ -26,6 +27,7 @@ def main() -> None:
             {
                 "snapshots": snaps,
                 "jolpica": jolpica_res,
+                "default_project_2024_openf1": default_res,
                 "analysis_openf1": analysis_res,
                 "adjudicated_refs_imported": adj_count,
                 "processing_races_processed": proc_res["races_processed"],
