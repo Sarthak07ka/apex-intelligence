@@ -13,6 +13,8 @@ export const PredictiveBacktestLab: React.FC<{ defaultView?: "backtest" | "tourn
   const [models, setModels] = useState<ModelRecord[]>([]);
   const [selectedModelId, setSelectedModelId] = useState<string | null>(null);
   const [prospective, setProspective] = useState<any>(null);
+  const [codexHoldout, setCodexHoldout] = useState<any>(null);
+  const [hashChain, setHashChain] = useState<any>(null);
 
   useEffect(() => {
     setView(defaultView);
@@ -31,6 +33,8 @@ export const PredictiveBacktestLab: React.FC<{ defaultView?: "backtest" | "tourn
       })
       .catch(() => {});
     apiGet("/predictive/prospective").then(setProspective).catch(() => {});
+    apiGet("/predictive/codex-audit-holdout").then(setCodexHoldout).catch(() => {});
+    apiGet("/predictive/hash-chain").then(setHashChain).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -302,6 +306,41 @@ export const PredictiveBacktestLab: React.FC<{ defaultView?: "backtest" | "tourn
               </div>
             </div>
           )}
+
+          {/* Untouched External Codex Audit Holdout & Cryptographic Hash Chain */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {codexHoldout?.quarantined_races && (
+              <div className="apex-panel p-4 space-y-2 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="apex-label">QUARANTINED EXTERNAL CODEX AUDIT HOLDOUT</span>
+                  <StatusBadge status="VALIDATED" label={`${codexHoldout.quarantined_races.length} RACES LOCKED`} />
+                </div>
+                <div className="font-mono-num text-[#94A3B8]">
+                  Races: <span className="text-[#EDF2F7]">{codexHoldout.quarantined_races.join(", ")}</span>
+                </div>
+                <div className="font-mono-num text-[11px] text-[#64748B]">
+                  Untouched Rows: {codexHoldout.row_counts?.overtake_rows} ovt · {codexHoldout.row_counts?.laptime_rows} lap · {codexHoldout.row_counts?.outcome_rows} out
+                </div>
+                <div className="font-mono-num text-[10px] text-[#64748B] truncate">
+                  SHA256(ovt): {codexHoldout.sha256_fingerprints?.overtake}
+                </div>
+              </div>
+            )}
+            {hashChain && (
+              <div className="apex-panel p-4 space-y-2 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="apex-label">HASH-CHAINED PROSPECTIVE AUDIT LEDGER</span>
+                  <StatusBadge status={hashChain.valid ? "VALIDATED" : "UNAVAILABLE"} label={hashChain.valid ? "CHAIN INTACT" : "BROKEN"} />
+                </div>
+                <div className="font-mono-num text-[#94A3B8]">
+                  Chained Forecast Records Verified: <strong className="text-[#00D2BE]">{hashChain.verified_count ?? 0}</strong>
+                </div>
+                <div className="font-mono-num text-[10px] text-[#64748B] truncate">
+                  Head Digest: {hashChain.head_hash || "GENESIS"}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>

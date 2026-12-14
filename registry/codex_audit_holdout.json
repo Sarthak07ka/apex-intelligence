@@ -1,0 +1,16 @@
+{
+  "frozen_at_utc": "2026-12-14T19:36:46.299503+00:00",
+  "status": "UNTOUCHED_EXTERNAL_CODEX_AUDIT",
+  "policy": "Excluded strictly from train, hyperparameter tuning, calibration, and internal holdout winner selection.",
+  "quarantined_races": [],
+  "row_counts": {
+    "overtake_rows": 0,
+    "laptime_rows": 0,
+    "outcome_rows": 0
+  },
+  "sha256_fingerprints": {
+    "overtake": "2e1cfa82b035c26cbbbdae632cea070514eb8b773f616aaeaf668e2f0be8f10d",
+    "laptime": "2e1cfa82b035c26cbbbdae632cea070514eb8b773f616aaeaf668e2f0be8f10d",
+    "outcome": "2e1cfa82b035c26cbbbdae632cea070514eb8b773f616aaeaf668e2f0be8f10d"
+  }
+}

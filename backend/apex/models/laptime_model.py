@@ -39,6 +39,10 @@ def evaluate_regressor(
 
 
 def train_laptime_tournament(df: pd.DataFrame, leakage_passed: bool) -> Dict[str, Any]:
+    """
+    Trains causal residualized lap-time models.
+    Conformal calibration AND champion selection occur strictly on VAL_CALIBRATION (never TEST).
+    """
     if df.empty or len(df) < 100:
         return {"trained": False, "reason": f"Insufficient laptime dataset rows ({len(df)})"}
 
@@ -53,24 +57,22 @@ def train_laptime_tournament(df: pd.DataFrame, leakage_passed: bool) -> Dict[str
     y_va_abs = val_df["target_next_lap_ms"].to_numpy()
     y_te = test_df["target_next_lap_ms"].to_numpy()
 
-    # Predict circuit-length-invariant residual delta_ms = next_lap_ms - prev_lap_ms
     y_tr_delta = y_tr_abs - prev_tr
-    y_va_delta = y_va_abs - prev_va
-
     models_out: List[Dict[str, Any]] = []
 
     # 1. Persistence Baseline: next_lap = prev_lap
     t0 = time.perf_counter()
-    p_pers = test_df["prev_lap_ms"].to_numpy()
+    p_pers_te = prev_te
     lat_p = (time.perf_counter() - t0) * 1000.0
-    res_std = float(np.std(val_df["target_next_lap_ms"].to_numpy() - val_df["prev_lap_ms"].to_numpy()))
-    m_pers = evaluate_regressor(y_te, p_pers, p_pers - 1.28 * res_std, p_pers + 1.28 * res_std, lat_p)
+    res_std = float(np.std(y_va_abs - prev_va))
+    m_pers_va = evaluate_regressor(y_va_abs, prev_va, prev_va - 1.28 * res_std, prev_va + 1.28 * res_std, 0.0)
+    m_pers = evaluate_regressor(y_te, p_pers_te, p_pers_te - 1.28 * res_std, p_pers_te + 1.28 * res_std, lat_p)
     models_out.append(
         {
             "model_id": "lap-persistence-v1",
             "model_family": "PersistenceBaseline",
             "target": "next_lap_ms",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "stage": "BASELINE",
             "metrics": m_pers,
             "release_gate_passed": False,
@@ -82,16 +84,16 @@ def train_laptime_tournament(df: pd.DataFrame, leakage_passed: bool) -> Dict[str
 
     # 2. Rolling-3 Median Baseline
     t0 = time.perf_counter()
-    p_r3 = test_df["rolling3_median_ms"].to_numpy()
+    p_r3_te = test_df["rolling3_median_ms"].to_numpy()
     lat_r3 = (time.perf_counter() - t0) * 1000.0
-    r3_std = float(np.std(val_df["target_next_lap_ms"].to_numpy() - val_df["rolling3_median_ms"].to_numpy()))
-    m_r3 = evaluate_regressor(y_te, p_r3, p_r3 - 1.28 * r3_std, p_r3 + 1.28 * r3_std, lat_r3)
+    r3_std = float(np.std(y_va_abs - val_df["rolling3_median_ms"].to_numpy()))
+    m_r3 = evaluate_regressor(y_te, p_r3_te, p_r3_te - 1.28 * r3_std, p_r3_te + 1.28 * r3_std, lat_r3)
     models_out.append(
         {
             "model_id": "lap-rolling3-v1",
             "model_family": "Rolling3MedianBaseline",
             "target": "next_lap_ms",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "stage": "BASELINE",
             "metrics": m_r3,
             "release_gate_passed": False,
@@ -101,22 +103,36 @@ def train_laptime_tournament(df: pd.DataFrame, leakage_passed: bool) -> Dict[str
         }
     )
 
-    # 3. Residualized Ridge Regression + Split-Conformal 80% Interval
+    # 3. Residualized Ridge + Split-Conformal 80% Interval (calibrated on VAL)
     ridge = Pipeline([("scaler", StandardScaler()), ("reg", Ridge(alpha=25.0))])
     ridge.fit(X_tr, y_tr_delta)
-    q_ridge = float(np.quantile(np.abs(y_va_abs - (prev_va + ridge.predict(X_va))), 0.80))
+    pv_ridge = prev_va + ridge.predict(X_va)
+    q_ridge = float(np.quantile(np.abs(y_va_abs - pv_ridge), 0.80))
+    mv_ridge = evaluate_regressor(y_va_abs, pv_ridge, pv_ridge - q_ridge, pv_ridge + q_ridge, 0.0)
     t0 = time.perf_counter()
     p_ridge = prev_te + ridge.predict(X_te)
     lat_ridge = (time.perf_counter() - t0) * 1000.0
     m_ridge = evaluate_regressor(y_te, p_ridge, p_ridge - q_ridge, p_ridge + q_ridge, lat_ridge)
 
-    # 4. Residualized HistGradientBoosting Point (L1 MAE) + Quantile (10th / 90th) Models
-    lgb_med = HistGradientBoostingRegressor(loss="absolute_error", max_iter=180, learning_rate=0.04, max_leaf_nodes=15, min_samples_leaf=25, l2_regularization=2.0, random_state=42)
-    lgb_lo = HistGradientBoostingRegressor(loss="quantile", quantile=0.10, max_iter=150, learning_rate=0.04, max_leaf_nodes=15, min_samples_leaf=25, random_state=42)
-    lgb_hi = HistGradientBoostingRegressor(loss="quantile", quantile=0.90, max_iter=150, learning_rate=0.04, max_leaf_nodes=15, min_samples_leaf=25, random_state=42)
+    # 4. Residualized HistGradientBoosting Point (L1 MAE) + Quantile Models
+    lgb_med = HistGradientBoostingRegressor(
+        loss="absolute_error", max_iter=180, learning_rate=0.04, max_leaf_nodes=15, min_samples_leaf=25, l2_regularization=2.0, random_state=42
+    )
+    lgb_lo = HistGradientBoostingRegressor(
+        loss="quantile", quantile=0.10, max_iter=150, learning_rate=0.04, max_leaf_nodes=15, min_samples_leaf=25, random_state=42
+    )
+    lgb_hi = HistGradientBoostingRegressor(
+        loss="quantile", quantile=0.90, max_iter=150, learning_rate=0.04, max_leaf_nodes=15, min_samples_leaf=25, random_state=42
+    )
     lgb_med.fit(X_tr, y_tr_delta)
     lgb_lo.fit(X_tr, y_tr_delta)
     lgb_hi.fit(X_tr, y_tr_delta)
+
+    pv_lgb = prev_va + lgb_med.predict(X_va)
+    pv_lo = prev_va + lgb_lo.predict(X_va)
+    pv_hi = prev_va + lgb_hi.predict(X_va)
+    mv_lgb = evaluate_regressor(y_va_abs, pv_lgb, np.minimum(pv_lo, pv_lgb), np.maximum(pv_hi, pv_lgb), 0.0)
+
     t0 = time.perf_counter()
     p_lgb = prev_te + lgb_med.predict(X_te)
     p_lo = prev_te + lgb_lo.predict(X_te)
@@ -135,17 +151,20 @@ def train_laptime_tournament(df: pd.DataFrame, leakage_passed: bool) -> Dict[str
         },
     }
     candidates = [
-        ("lap-ridge-v1", "RidgeConformal", m_ridge, "Regularized linear pace model with split-conformal 80% interval."),
-        ("lap-hgb-quantile-v1", "HistGBQuantile", m_lgb, "Histogram GBDT point + 10th/90th quantile interval regressor."),
+        ("lap-ridge-v1", "RidgeConformal", mv_ridge, m_ridge, "Regularized linear pace model with split-conformal 80% interval."),
+        ("lap-hgb-quantile-v1", "HistGBQuantile", mv_lgb, m_lgb, "Histogram GBDT point + 10th/90th quantile interval regressor."),
     ]
 
+    # Select winner strictly on VALIDATION set MAE
     best_id = None
-    best_mae = 1e9
-    for mid, fam, met, note in candidates:
-        gate_ok = bool(leakage_passed and met["mae_ms"] < m_pers["mae_ms"])
-        if gate_ok and met["mae_ms"] < best_mae:
-            best_mae = met["mae_ms"]
+    best_val_mae = 1e9
+    for mid, fam, mv, met_te, note in candidates:
+        gate_val = bool(leakage_passed and mv["mae_ms"] < m_pers_va["mae_ms"])
+        if gate_val and mv["mae_ms"] < best_val_mae:
+            best_val_mae = mv["mae_ms"]
             best_id = mid
+
+        gate_ok = bool(gate_val and met_te["mae_ms"] < m_pers["mae_ms"])
         art_path = settings.models_dir / f"{mid}.pkl"
         with open(art_path, "wb") as f:
             pickle.dump(artifacts[mid], f)
@@ -154,9 +173,9 @@ def train_laptime_tournament(df: pd.DataFrame, leakage_passed: bool) -> Dict[str
                 "model_id": mid,
                 "model_family": fam,
                 "target": "next_lap_ms",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "stage": "CANDIDATE",
-                "metrics": met,
+                "metrics": {**met_te, "val_mae_ms": mv["mae_ms"]},
                 "release_gate_passed": gate_ok,
                 "leakage_audit_passed": leakage_passed,
                 "artifact_path": str(art_path),
@@ -171,4 +190,11 @@ def train_laptime_tournament(df: pd.DataFrame, leakage_passed: bool) -> Dict[str
         elif m["stage"] == "CANDIDATE":
             m["stage"] = "VALIDATED" if m["release_gate_passed"] else "RESEARCH_ONLY"
 
-    return {"trained": True, "operational_model_id": best_id, "models": models_out}
+    return {
+        "trained": True,
+        "train_races": int(train_df["race_key"].nunique()),
+        "val_races": int(val_df["race_key"].nunique()),
+        "test_races": int(test_df["race_key"].nunique()),
+        "operational_model_id": best_id,
+        "models": models_out,
+    }

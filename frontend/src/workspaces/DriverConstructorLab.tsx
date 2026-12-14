@@ -8,6 +8,7 @@ export const DriverConstructorLab: React.FC = () => {
   const { season } = useApex();
   const [drivers, setDrivers] = useState<DriverProfile[]>([]);
   const [constructors, setConstructors] = useState<any[]>([]);
+  const [reliability, setReliability] = useState<any[]>([]);
   const [selectedDrivers, setSelectedDrivers] = useState<string[]>([]);
 
   useEffect(() => {
@@ -21,6 +22,9 @@ export const DriverConstructorLab: React.FC = () => {
       .catch(() => {});
     apiGet(`/constructors${sParam}`)
       .then((res) => setConstructors(res.constructors || []))
+      .catch(() => {});
+    apiGet(`/constructors/reliability${sParam}`)
+      .then((res) => setReliability(res.constructors || []))
       .catch(() => {});
   }, [season]);
 
@@ -151,6 +155,42 @@ export const DriverConstructorLab: React.FC = () => {
           ))}
         </div>
       </div>
+
+      {/* Reliability & PU Component Allocation Intelligence */}
+      {reliability.length > 0 && (
+        <div className="apex-panel overflow-hidden">
+          <div className="px-4 py-2.5 border-b border-[#1E2631] flex items-center justify-between">
+            <span className="apex-label">RELIABILITY & POWER-UNIT COMPONENT ALLOCATION STRESS</span>
+            <span className="text-[11px] font-mono-num text-[#64748B]">Mechanical vs Collision DNF Separation</span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs font-mono-num">
+              <thead className="bg-[#080A0D] text-[10px] text-[#64748B] uppercase">
+                <tr>
+                  <th className="px-3 py-2 text-left">Constructor</th>
+                  <th className="px-3 py-2 text-right">Starts</th>
+                  <th className="px-3 py-2 text-right">Finish Rate</th>
+                  <th className="px-3 py-2 text-right">Mech DNFs</th>
+                  <th className="px-3 py-2 text-right">Mech Rate</th>
+                  <th className="px-3 py-2 text-right">PU Stress Index</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#1E2631]/60">
+                {reliability.slice(0, 12).map((r: any) => (
+                  <tr key={`${r.season || "all"}-${r.constructor_id}`} className="hover:bg-[#141920]">
+                    <td className="px-3 py-1.5 font-semibold text-[#EDF2F7]">{r.constructor_name}</td>
+                    <td className="px-3 py-1.5 text-right">{r.car_starts}</td>
+                    <td className="px-3 py-1.5 text-right text-[#10B981]">{(r.finish_rate * 100).toFixed(1)}%</td>
+                    <td className="px-3 py-1.5 text-right text-[#F59E0B]">{r.mechanical_dnfs}</td>
+                    <td className="px-3 py-1.5 text-right">{(r.mechanical_dnf_rate * 100).toFixed(1)}%</td>
+                    <td className="px-3 py-1.5 text-right text-[#00D2BE]">{r.estimated_pu_stress_index}x</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

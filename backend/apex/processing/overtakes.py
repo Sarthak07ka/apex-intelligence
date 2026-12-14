@@ -184,8 +184,20 @@ class OvertakeIntelligenceEngine:
                     seen_ids.add(oid)
 
                     # Classification rules (hierarchical, transparent)
-                    att_pit = bool(prev_att["is_pit_in_lap"] or curr_att["is_pit_in_lap"] or curr_att["is_pit_out_lap"])
-                    def_pit = bool(prev_def["is_pit_in_lap"] or curr_def["is_pit_in_lap"] or curr_def["is_pit_out_lap"])
+                    next_att = by_drv_lap.get((d_att, ln + 1))
+                    next_def = by_drv_lap.get((d_def, ln + 1))
+                    att_pit = bool(
+                        prev_att["is_pit_in_lap"]
+                        or curr_att["is_pit_in_lap"]
+                        or curr_att["is_pit_out_lap"]
+                        or (next_att is not None and bool(next_att["is_pit_out_lap"]) and not bool(curr_att["is_pit_out_lap"]))
+                    )
+                    def_pit = bool(
+                        prev_def["is_pit_in_lap"]
+                        or curr_def["is_pit_in_lap"]
+                        or curr_def["is_pit_out_lap"]
+                        or (next_def is not None and bool(next_def["is_pit_out_lap"]) and not bool(curr_def["is_pit_out_lap"]))
+                    )
                     ts_curr = str(curr_att.get("track_status") or "1")
                     is_sc = (ln in sc_laps) or any(c in ts_curr for c in ("4", "5", "6", "7"))
 

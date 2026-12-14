@@ -9,6 +9,7 @@ from typing import Any, Dict, Iterator, List, Optional
 
 from apex.config import settings
 from apex.db.schemas import SCHEMA_VERSION, SQLITE_DDL
+from apex.v2_interfaces import HashChainedLedger
 
 
 def utc_now_iso() -> str:
@@ -39,6 +40,11 @@ class SQLiteStore:
     def _init_db(self) -> None:
         with self.connection() as conn:
             conn.executescript(SQLITE_DDL)
+            cols = {r["name"] for r in conn.execute("PRAGMA table_info(prospective_forecasts)").fetchall()}
+            if "prev_hash" not in cols:
+                conn.execute("ALTER TABLE prospective_forecasts ADD COLUMN prev_hash TEXT")
+            if "record_hash" not in cols:
+                conn.execute("ALTER TABLE prospective_forecasts ADD COLUMN record_hash TEXT")
             existing = conn.execute(
                 "SELECT version FROM schema_migrations WHERE version = ?",
                 (SCHEMA_VERSION,),
@@ -373,16 +379,27 @@ class SQLiteStore:
             return out
 
     def record_prospective_forecast(self, forecast: Dict[str, Any]) -> None:
-        """Append-only forecast registration prior to outcome observation."""
+        """Append-only cryptographic hash-chained forecast registration prior to outcome observation."""
         with self.connection() as conn:
+            exists = conn.execute(
+                "SELECT 1 FROM prospective_forecasts WHERE forecast_id = ?",
+                (forecast["forecast_id"],),
+            ).fetchone()
+            if exists:
+                return
+            last_row = conn.execute(
+                "SELECT record_hash FROM prospective_forecasts WHERE record_hash IS NOT NULL ORDER BY rowid DESC LIMIT 1"
+            ).fetchone()
+            prev_hash = str(last_row["record_hash"]) if last_row else HashChainedLedger.GENESIS_HASH
+            rec_hash = HashChainedLedger.compute_record_hash(prev_hash, forecast)
             conn.execute(
                 """
-                INSERT OR IGNORE INTO prospective_forecasts (
+                INSERT INTO prospective_forecasts (
                     forecast_id, mode, model_id, season, round_number, session_code,
                     prediction_ts, lap_number, horizon, subject_key,
                     predicted_prob, predicted_value, ci_low, ci_high,
-                    features_json, outcome_observed, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+                    features_json, outcome_observed, prev_hash, record_hash, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)
                 """,
                 (
                     forecast["forecast_id"],
@@ -400,9 +417,18 @@ class SQLiteStore:
                     forecast.get("ci_low"),
                     forecast.get("ci_high"),
                     json.dumps(forecast.get("features", {})),
+                    prev_hash,
+                    rec_hash,
                     utc_now_iso(),
                 ),
             )
+
+    def verify_forecast_hash_chain(self) -> Dict[str, Any]:
+        with self.connection() as conn:
+            rows = conn.execute(
+                "SELECT * FROM prospective_forecasts WHERE record_hash IS NOT NULL ORDER BY rowid ASC"
+            ).fetchall()
+            return HashChainedLedger.verify_chain([dict(r) for r in rows])
 
     def score_prospective_forecast(
         self,

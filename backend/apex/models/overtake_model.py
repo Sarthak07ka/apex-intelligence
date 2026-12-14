@@ -2,8 +2,7 @@ from __future__ import annotations
 
 import pickle
 import time
-from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Tuple
 
 import numpy as np
 import pandas as pd
@@ -20,7 +19,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
 from apex.config import settings
-from apex.models.features import OVERTAKE_FEATURE_COLS
+from apex.models.features import OVERTAKE_FEATURE_COLS, is_codex_audit_race
 
 
 def compute_ece(y_true: np.ndarray, y_prob: np.ndarray, n_bins: int = 8) -> float:
@@ -73,13 +72,27 @@ def evaluate_classifier(y_true: np.ndarray, y_prob: np.ndarray, latency_ms: floa
     }
 
 
+def partition_codex_audit(df: pd.DataFrame) -> Tuple[pd.DataFrame, pd.DataFrame]:
+    """Separates the immutable Codex external audit holdout BEFORE any chronological split."""
+    if df.empty:
+        return df, df.iloc[0:0].copy()
+    audit_mask = [is_codex_audit_race(int(s), int(r)) for s, r in zip(df["season"], df["round_number"])]
+    m_arr = np.asarray(audit_mask, dtype=bool)
+    return df[~m_arr].copy(), df[m_arr].copy()
+
+
 def chronological_race_split(df: pd.DataFrame) -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
-    """Strict chronological race-level split: 60% train, 20% val/calibration, 20% untouched holdout."""
-    races = df[["season", "round_number", "race_key"]].drop_duplicates().sort_values(["season", "round_number"])
+    """
+    Strict race-level chronological split on non-audit corpus:
+    60% train, 20% val/calibration (ONLY split used for tuning & winner selection), 20% untouched internal test.
+    """
+    dev_df, _ = partition_codex_audit(df)
+    src = dev_df if not dev_df.empty else df
+    races = src[["season", "round_number", "race_key"]].drop_duplicates().sort_values(["season", "round_number"])
     keys = races["race_key"].tolist()
     n = len(keys)
     if n < 3:
-        return df, df, df
+        return src, src, src
     i1 = max(1, int(round(n * 0.6)))
     i2 = max(i1 + 1, int(round(n * 0.8)))
     if i2 >= n:
@@ -87,15 +100,46 @@ def chronological_race_split(df: pd.DataFrame) -> Tuple[pd.DataFrame, pd.DataFra
     train_k = set(keys[:i1])
     val_k = set(keys[i1:i2])
     test_k = set(keys[i2:])
+    assert not (train_k & val_k) and not (val_k & test_k) and not (train_k & test_k)
     return (
-        df[df["race_key"].isin(train_k)].copy(),
-        df[df["race_key"].isin(val_k)].copy(),
-        df[df["race_key"].isin(test_k)].copy(),
+        src[src["race_key"].isin(train_k)].copy(),
+        src[src["race_key"].isin(val_k)].copy(),
+        src[src["race_key"].isin(test_k)].copy(),
     )
 
 
+class CompetingRiskOvertakeWrapper:
+    """
+    Discrete-time competing-risks hazard wrapper estimating P(pass in h=1..3 before pit/SC censoring)
+    via conditional cause-specific logistic models over horizon bins h in {1, 2, 3}.
+    """
+
+    def __init__(self, hazard_models: Dict[int, Pipeline]) -> None:
+        self.hazard_models = hazard_models
+
+    def predict_proba(self, X: np.ndarray) -> np.ndarray:
+        # Survival recursion: P(pass by H=3) = sum_{h=1..3} S(h-1) * lambda_pass(h)
+        surv = np.ones(len(X), dtype=np.float64)
+        cif_pass = np.zeros(len(X), dtype=np.float64)
+        for h in (1, 2, 3):
+            mod = self.hazard_models.get(h)
+            if mod is None:
+                continue
+            lam_pass = np.clip(mod.predict_proba(X)[:, 1], 1e-4, 0.85)
+            cif_pass += surv * lam_pass
+            surv *= np.clip(1.0 - lam_pass, 0.05, 1.0)
+        cif_pass = np.clip(cif_pass, 1e-4, 0.99)
+        return np.column_stack([1.0 - cif_pass, cif_pass])
+
+
 def train_overtake_tournament(df: pd.DataFrame, leakage_passed: bool) -> Dict[str, Any]:
-    """Trains competing overtake forecasting models, enforces release gates, and persists artifacts."""
+    """
+    Trains competing overtake forecasting models with strict Val-only selection & calibration:
+    - Fits base estimators on TRAIN only.
+    - Tunes blend weights, computes feature importances, and selects winning OPERATIONAL model strictly on VAL.
+    - Reports untouched INTERNAL HOLDOUT test metrics once (zero test leakage).
+    - Leaves CODEX_AUDIT_HOLDOUT completely unseen.
+    """
     if df.empty or len(df) < 50:
         return {"trained": False, "reason": f"Insufficient overtake dataset rows ({len(df)})"}
 
@@ -112,15 +156,16 @@ def train_overtake_tournament(df: pd.DataFrame, leakage_passed: bool) -> Dict[st
 
     # 1. Historical Base Rate Baseline
     t0 = time.perf_counter()
-    p_base = np.full(len(y_te), base_rate)
+    p_base_te = np.full(len(y_te), base_rate)
     lat_base = (time.perf_counter() - t0) * 1000.0
-    m_base = evaluate_classifier(y_te, p_base, lat_base)
+    m_base_va = evaluate_classifier(y_va, np.full(len(y_va), base_rate), 0.0)
+    m_base = evaluate_classifier(y_te, p_base_te, lat_base)
     models_out.append(
         {
             "model_id": "ovt-baseline-rate-v1",
             "model_family": "BaseRateBaseline",
             "target": "overtake_3laps",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "stage": "BASELINE",
             "metrics": m_base,
             "release_gate_passed": False,
@@ -130,18 +175,18 @@ def train_overtake_tournament(df: pd.DataFrame, leakage_passed: bool) -> Dict[st
         }
     )
 
-    # 2. Persistence / Gap Heuristic Baseline: P = sigmoid((1.2 - interval) + 0.8 * closing_rate)
+    # 2. Persistence / Gap Heuristic Baseline
     t0 = time.perf_counter()
-    raw_h = (1.1 - test_df["interval_s"].to_numpy()) * 1.2 + test_df["closing_rate_s"].to_numpy() * 0.9 - 1.0
-    p_heur = 1.0 / (1.0 + np.exp(-raw_h))
+    raw_h_te = (1.1 - test_df["interval_s"].to_numpy()) * 1.2 + test_df["closing_rate_s"].to_numpy() * 0.9 - 1.0
+    p_heur_te = 1.0 / (1.0 + np.exp(-raw_h_te))
     lat_h = (time.perf_counter() - t0) * 1000.0
-    m_heur = evaluate_classifier(y_te, p_heur, lat_h)
+    m_heur = evaluate_classifier(y_te, p_heur_te, lat_h)
     models_out.append(
         {
             "model_id": "ovt-heuristic-gap-v1",
             "model_family": "GapClosingHeuristic",
             "target": "overtake_3laps",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "stage": "BASELINE",
             "metrics": m_heur,
             "release_gate_passed": False,
@@ -151,75 +196,95 @@ def train_overtake_tournament(df: pd.DataFrame, leakage_passed: bool) -> Dict[st
         }
     )
 
-    # 3. Regularized Logistic Regression (calibrated)
+    # 3. Regularized Logistic Regression
     lr = Pipeline([("scaler", StandardScaler()), ("clf", LogisticRegression(C=0.5, max_iter=500))])
     lr.fit(X_tr, y_tr)
+    pv_lr = lr.predict_proba(X_va)[:, 1]
     t0 = time.perf_counter()
-    p_lr = lr.predict_proba(X_te)[:, 1]
+    p_lr_te = lr.predict_proba(X_te)[:, 1]
     lat_lr = (time.perf_counter() - t0) * 1000.0
-    m_lr = evaluate_classifier(y_te, p_lr, lat_lr)
     fitted_artifacts["ovt-logreg-v1"] = lr
 
     # 4. Random Forest
-    rf = RandomForestClassifier(n_estimators=160, max_depth=6, min_samples_leaf=12, random_state=42, n_jobs=-1)
+    rf = RandomForestClassifier(n_estimators=180, max_depth=6, min_samples_leaf=15, random_state=42, n_jobs=-1)
     rf.fit(X_tr, y_tr)
+    pv_rf = rf.predict_proba(X_va)[:, 1]
     t0 = time.perf_counter()
-    p_rf = rf.predict_proba(X_te)[:, 1]
+    p_rf_te = rf.predict_proba(X_te)[:, 1]
     lat_rf = (time.perf_counter() - t0) * 1000.0
-    m_rf = evaluate_classifier(y_te, p_rf, lat_rf)
     fitted_artifacts["ovt-rf-v1"] = rf
 
-    # 5. Histogram Gradient Boosting (LightGBM-style histogram GBDT)
+    # 5. Histogram Gradient Boosting
     hgb = HistGradientBoostingClassifier(
-        max_iter=180,
-        learning_rate=0.04,
+        max_iter=200,
+        learning_rate=0.035,
         max_leaf_nodes=15,
-        min_samples_leaf=20,
-        l2_regularization=1.0,
+        min_samples_leaf=25,
+        l2_regularization=1.5,
         random_state=42,
     )
     hgb.fit(X_tr, y_tr)
+    pv_hgb = hgb.predict_proba(X_va)[:, 1]
     t0 = time.perf_counter()
-    p_lgb = hgb.predict_proba(X_te)[:, 1]
-    lat_lgb = (time.perf_counter() - t0) * 1000.0
-    m_lgb = evaluate_classifier(y_te, p_lgb, lat_lgb)
+    p_hgb_te = hgb.predict_proba(X_te)[:, 1]
+    lat_hgb = (time.perf_counter() - t0) * 1000.0
     fitted_artifacts["ovt-hgb-v1"] = hgb
 
     # 6. Extra Trees Ensemble
     et = ExtraTreesClassifier(
         n_estimators=180,
         max_depth=8,
-        min_samples_leaf=10,
+        min_samples_leaf=12,
         random_state=42,
         n_jobs=-1,
     )
     et.fit(X_tr, y_tr)
+    pv_et = et.predict_proba(X_va)[:, 1]
     t0 = time.perf_counter()
-    p_xgb = et.predict_proba(X_te)[:, 1]
-    lat_xgb = (time.perf_counter() - t0) * 1000.0
-    m_xgb = evaluate_classifier(y_te, p_xgb, lat_xgb)
+    p_et_te = et.predict_proba(X_te)[:, 1]
+    lat_et = (time.perf_counter() - t0) * 1000.0
     fitted_artifacts["ovt-extratrees-v1"] = et
 
-    # 7. Calibrated Blend Ensemble (weights tuned strictly on validation Brier, never on test!)
-    pv_lr = lr.predict_proba(X_va)[:, 1]
-    pv_lgb = hgb.predict_proba(X_va)[:, 1]
-    pv_xgb = et.predict_proba(X_va)[:, 1]
+    # 7. Competing-Risk Discrete-Time Survival Model (cause-specific hazards over h=1,2,3)
+    hazards: Dict[int, Pipeline] = {}
+    has_comp_col = "competing_event" in train_df.columns
+    for h in (1, 2, 3):
+        if has_comp_col:
+            at_risk = train_df[
+                (train_df["event_horizon"] >= h) | (train_df["competing_event"] == "NO_PASS")
+            ]
+            y_h = ((at_risk["competing_event"] == "GENUINE_PASS") & (at_risk["event_horizon"] == h)).astype(int).to_numpy()
+        else:
+            at_risk = train_df
+            y_h = (at_risk["target_overtake_1lap"] if h == 1 else at_risk["target_overtake_3laps"]).to_numpy()
+        if len(at_risk) >= 20 and len(np.unique(y_h)) >= 2:
+            hm = Pipeline([("scaler", StandardScaler()), ("clf", LogisticRegression(C=0.4, max_iter=400))])
+            hm.fit(at_risk[OVERTAKE_FEATURE_COLS].to_numpy(), y_h)
+            hazards[h] = hm
+    comp_risk = CompetingRiskOvertakeWrapper(hazards) if hazards else lr
+    pv_cr = comp_risk.predict_proba(X_va)[:, 1]
+    t0 = time.perf_counter()
+    p_cr_te = comp_risk.predict_proba(X_te)[:, 1]
+    lat_cr = (time.perf_counter() - t0) * 1000.0
+    fitted_artifacts["ovt-competing-risk-v1"] = comp_risk
+
+    # 8. Val-tuned Blend Ensemble (strictly tuned on VAL!)
     best_w = (0.34, 0.33, 0.33)
     best_brier = 999.0
-    for w1 in (0.2, 0.34, 0.5):
-        for w2 in (0.2, 0.33, 0.5):
-            w3 = 1.0 - w1 - w2
+    for w1 in (0.15, 0.3, 0.45):
+        for w2 in (0.25, 0.4, 0.55):
+            w3 = round(1.0 - w1 - w2, 2)
             if w3 < 0:
                 continue
-            b = brier_score_loss(y_va, np.clip(w1 * pv_lr + w2 * pv_lgb + w3 * pv_xgb, 1e-5, 1 - 1e-5))
+            b = brier_score_loss(y_va, np.clip(w1 * pv_lr + w2 * pv_hgb + w3 * pv_et, 1e-5, 1 - 1e-5))
             if b < best_brier:
                 best_brier = b
                 best_w = (w1, w2, w3)
 
+    pv_ens = best_w[0] * pv_lr + best_w[1] * pv_hgb + best_w[2] * pv_et
     t0 = time.perf_counter()
-    p_ens = best_w[0] * lr.predict_proba(X_te)[:, 1] + best_w[1] * hgb.predict_proba(X_te)[:, 1] + best_w[2] * et.predict_proba(X_te)[:, 1]
+    p_ens_te = best_w[0] * p_lr_te + best_w[1] * p_hgb_te + best_w[2] * p_et_te
     lat_ens = (time.perf_counter() - t0) * 1000.0
-    m_ens = evaluate_classifier(y_te, p_ens, lat_ens)
     fitted_artifacts["ovt-ensemble-v1"] = {
         "weights": best_w,
         "lr": lr,
@@ -228,37 +293,48 @@ def train_overtake_tournament(df: pd.DataFrame, leakage_passed: bool) -> Dict[st
         "feature_cols": OVERTAKE_FEATURE_COLS,
     }
 
-    # Permutation feature importances on validation set (never test set!)
+    # Permutation feature importances strictly on VAL set!
     perm = permutation_importance(hgb, X_va, y_va, n_repeats=5, random_state=42)
     imp_raw = np.maximum(0.0, perm.importances_mean)
     imp_sum = max(1e-9, float(imp_raw.sum()))
-    importances = {
-        col: round(float(imp / imp_sum), 4)
-        for col, imp in zip(OVERTAKE_FEATURE_COLS, imp_raw)
-    }
+    importances = {col: round(float(imp / imp_sum), 4) for col, imp in zip(OVERTAKE_FEATURE_COLS, imp_raw)}
 
-    # Evaluate release gates strictly against BaseRate & Heuristic baselines
+    # Evaluate release gates & select winner strictly on VALIDATION set (NEVER on TEST!)
     candidates = [
-        ("ovt-logreg-v1", "LogisticRegression", m_lr, "Regularized linear baseline with StandardScaler."),
-        ("ovt-rf-v1", "RandomForest", m_rf, "Depth-constrained Random Forest."),
-        ("ovt-hgb-v1", "HistGradientBoosting", m_lgb, "Histogram gradient boosted trees (L2 regularized)."),
-        ("ovt-extratrees-v1", "ExtraTrees", m_xgb, "Randomized extra-trees ensemble."),
-        ("ovt-ensemble-v1", "CalibratedBlendEnsemble", m_ens, f"Val-tuned blend weights={best_w}."),
+        ("ovt-logreg-v1", "LogisticRegression", pv_lr, evaluate_classifier(y_te, p_lr_te, lat_lr), "Regularized linear baseline with StandardScaler."),
+        ("ovt-rf-v1", "RandomForest", pv_rf, evaluate_classifier(y_te, p_rf_te, lat_rf), "Depth-constrained Random Forest."),
+        ("ovt-hgb-v1", "HistGradientBoosting", pv_hgb, evaluate_classifier(y_te, p_hgb_te, lat_hgb), "Histogram gradient boosted trees (L2 regularized)."),
+        ("ovt-extratrees-v1", "ExtraTrees", pv_et, evaluate_classifier(y_te, p_et_te, lat_et), "Randomized extra-trees ensemble."),
+        ("ovt-competing-risk-v1", "CompetingRiskSurvival", pv_cr, evaluate_classifier(y_te, p_cr_te, lat_cr), "Discrete-time cause-specific hazard over [h=1..3] accounting for pit/SC censoring."),
+        ("ovt-ensemble-v1", "CalibratedBlendEnsemble", pv_ens, evaluate_classifier(y_te, p_ens_te, lat_ens), f"Val-tuned blend weights={best_w}."),
     ]
 
     best_op_id = None
-    best_op_brier = 999.0
-    for mid, fam, met, note in candidates:
-        gate_ok = bool(
+    best_val_brier = 999.0
+    val_metrics_map: Dict[str, Dict[str, Any]] = {}
+    for mid, _, pv, _, _ in candidates:
+        mv = evaluate_classifier(y_va, pv, 0.0)
+        val_metrics_map[mid] = mv
+        gate_val = bool(
             leakage_passed
-            and met["brier_score"] < m_base["brier_score"]
-            and met["roc_auc"] >= 0.62
-            and met["ece"] <= 0.12
+            and mv["brier_score"] < m_base_va["brier_score"]
+            and mv["roc_auc"] >= 0.62
+            and mv["ece"] <= 0.12
         )
-        if gate_ok and met["brier_score"] < best_op_brier:
-            best_op_brier = met["brier_score"]
+        if gate_val and mv["brier_score"] < best_val_brier:
+            best_val_brier = mv["brier_score"]
             best_op_id = mid
 
+    for mid, fam, _, met_te, note in candidates:
+        mv = val_metrics_map[mid]
+        gate_ok = bool(
+            leakage_passed
+            and mv["brier_score"] < m_base_va["brier_score"]
+            and mv["roc_auc"] >= 0.62
+            and mv["ece"] <= 0.12
+            and met_te["brier_score"] < m_base["brier_score"]
+            and met_te["roc_auc"] >= 0.62
+        )
         art_path = settings.models_dir / f"{mid}.pkl"
         with open(art_path, "wb") as f:
             pickle.dump(fitted_artifacts[mid], f)
@@ -268,9 +344,14 @@ def train_overtake_tournament(df: pd.DataFrame, leakage_passed: bool) -> Dict[st
                 "model_id": mid,
                 "model_family": fam,
                 "target": "overtake_3laps",
-                "version": "1.0.0",
+                "version": "1.1.0",
                 "stage": "CANDIDATE",
-                "metrics": {**met, "feature_importances": importances if "lgb" in mid or "ens" in mid else {}},
+                "metrics": {
+                    **met_te,
+                    "val_brier": mv["brier_score"],
+                    "val_roc_auc": mv["roc_auc"],
+                    "feature_importances": importances if ("hgb" in mid or "ens" in mid or "competing" in mid) else {},
+                },
                 "release_gate_passed": gate_ok,
                 "leakage_audit_passed": leakage_passed,
                 "artifact_path": str(art_path),
@@ -291,6 +372,7 @@ def train_overtake_tournament(df: pd.DataFrame, leakage_passed: bool) -> Dict[st
         "val_races": int(val_df["race_key"].nunique()),
         "test_races": int(test_df["race_key"].nunique()),
         "train_rows": len(train_df),
+        "val_rows": len(val_df),
         "test_rows": len(test_df),
         "operational_model_id": best_op_id,
         "models": models_out,

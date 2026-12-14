@@ -19,6 +19,7 @@ export const StrategyPitWall: React.FC = () => {
 
   const [simResult, setSimResult] = useState<any>(null);
   const [pitWall, setPitWall] = useState<any>(null);
+  const [pareto, setPareto] = useState<any>(null);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -54,10 +55,12 @@ export const StrategyPitWall: React.FC = () => {
         n_monte_carlo: 200,
       }),
       apiGet(`/pitwall/briefing?season=${season}&round_number=${roundNumber}&lap_number=${fromLap}&driver_code=${driver}`),
+      apiGet(`/strategy/pareto?season=${season}&round_number=${roundNumber}&driver_code=${driver}&from_lap=${fromLap}`),
     ])
-      .then(([sRes, pwRes]) => {
+      .then(([sRes, pwRes, parRes]) => {
         setSimResult(sRes);
         setPitWall(pwRes);
+        setPareto(parRes);
       })
       .catch(() => {})
       .finally(() => setLoading(false));
@@ -256,6 +259,49 @@ export const StrategyPitWall: React.FC = () => {
           )}
         </div>
       </div>
+
+      {/* Pareto-Optimal Strategy Frontier (AR(1) Correlated MC) */}
+      {pareto?.supported && (pareto.pareto_frontier || []).length > 0 && (
+        <div className="apex-panel p-4 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="apex-label">
+              PARETO-OPTIMAL STRATEGY FRONTIER (E[TIME] VS P90 RISK · {pareto.candidates_evaluated} CANDIDATES)
+            </span>
+            <span className="text-[11px] font-mono-num text-[#00D2BE]">
+              AR(1) correlated residuals (rho={simResult?.assumptions?.ar1_rho ?? 0.48})
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs font-mono-num">
+            {pareto.pareto_frontier.slice(0, 4).map((c: any) => (
+              <button
+                key={c.label}
+                onClick={() => {
+                  if (c.pit_stops?.[0]) {
+                    setPitLap1(c.pit_stops[0].pit_lap);
+                    setComp1(c.pit_stops[0].next_compound);
+                  }
+                  if (c.pit_stops?.[1]) {
+                    setPitLap2(String(c.pit_stops[1].pit_lap));
+                    setComp2(c.pit_stops[1].next_compound);
+                  } else {
+                    setPitLap2("");
+                  }
+                }}
+                className="apex-well p-2.5 text-left hover:border-[#00D2BE]/60 transition-colors"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-[#10B981]">{c.label}</span>
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#10B981]/15 text-[#10B981]">PARETO</span>
+                </div>
+                <div className="mt-1 text-[#EDF2F7]">{c.expected_total_time_s}s · E[P{c.expected_position}]</div>
+                <div className="text-[10px] text-[#64748B]">
+                  P10 {c.time_p10_s}s · P90 {c.time_p90_s}s (+{c.downside_spread_s}s risk)
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

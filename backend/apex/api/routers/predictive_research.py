@@ -5,12 +5,16 @@ from typing import Any, Dict, Optional
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
+import json
+
 from apex.api.deps import get_duck, get_sqlite
+from apex.config import ROOT_DIR
 from apex.live.archiver import LiveSessionArchiver
 from apex.models.backtester import HistoricalBacktester
 from apex.research.copilot import ResearchCopilotEngine
 from apex.research.evidence_graph import EvidenceGraphEngine
 from apex.research.query_builder import ResearchQueryBuilder
+from apex.v2_interfaces import v2_registry
 
 router = APIRouter(prefix="/api/v1", tags=["predictive-research-observatory"])
 
@@ -140,3 +144,21 @@ def list_workspaces() -> dict:
 def save_workspace(req: WorkspaceSaveRequest) -> dict:
     get_sqlite().save_workspace(req.workspace_id, req.name, req.description, req.config)
     return {"saved": True, "workspace_id": req.workspace_id}
+
+
+@router.get("/predictive/hash-chain")
+def verify_hash_chain() -> dict:
+    return get_sqlite().verify_forecast_hash_chain()
+
+
+@router.get("/predictive/codex-audit-holdout")
+def get_codex_audit_holdout() -> dict:
+    p = ROOT_DIR / "registry" / "codex_audit_holdout.json"
+    if not p.exists():
+        return {"status": "not_frozen_yet"}
+    return json.loads(p.read_text(encoding="utf-8"))
+
+
+@router.get("/v2/interfaces")
+def list_v2_interfaces() -> dict:
+    return {"registered_slots": v2_registry.slots()}

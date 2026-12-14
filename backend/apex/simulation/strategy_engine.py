@@ -146,18 +146,21 @@ class StrategySimulator:
         )
         stop_map = {s.pit_lap: s.next_compound for s in parsed_stops}
 
-        # Run Monte Carlo simulation
+        # Run Correlated Monte Carlo simulation (AR(1) pace correlation + stint deg variance)
+        ar_rho = 0.48
+        sigma_innov = 220.0 * np.sqrt(1.0 - ar_rho ** 2)
         rng = np.random.default_rng(seed)
         sim_totals = np.zeros(n_monte_carlo)
         sim_positions = np.zeros(n_monte_carlo, dtype=int)
         lap_traces = np.zeros((n_monte_carlo, total_laps - from_lap + 1))
 
-        # Estimate field traffic density by lap
         for sim_i in range(n_monte_carlo):
             cur_comp = init_comp
             cur_age = init_age
             cum_s = elapsed_pre_s
             sc_active_until = -1
+            ar_err_ms = 0.0
+            deg_shock = float(np.clip(rng.normal(1.0, 0.14), 0.7, 1.4))
 
             for idx, ln in enumerate(range(from_lap, total_laps + 1)):
                 # Stochastic SC trigger
@@ -167,15 +170,19 @@ class StrategySimulator:
 
                 in_sc = ln <= sc_active_until
                 b_info = benchmarks.get(cur_comp)
-                deg_slope = (b_info["deg_p50_ms_per_lap"] if b_info else DEFAULT_DEG_MS.get(cur_comp, 60.0)) * deg_multiplier
+                deg_slope = (
+                    (b_info["deg_p50_ms_per_lap"] if b_info else DEFAULT_DEG_MS.get(cur_comp, 60.0))
+                    * deg_multiplier
+                    * deg_shock
+                )
                 typ_max = b_info["typical_max_stint_laps"] if b_info else 28
                 comp_off = COMPOUND_PACE_OFFSET_MS.get(cur_comp, 0.0) - COMPOUND_PACE_OFFSET_MS.get(init_comp, 0.0)
 
-                # Nonlinear cliff + fuel burn
+                # Nonlinear cliff + fuel burn + AR(1) autocorrelated pace residual
                 cliff = 1.0 + max(0.0, (cur_age - typ_max * 0.85) / 7.0) ** 1.35 * 0.4
                 fuel_saving = (ln - from_lap) * FUEL_CORRECTION_MS_PER_LAP
-                lap_ms = base_pace_ms + comp_off + (deg_slope * cur_age * cliff) - fuel_saving
-                lap_ms += float(rng.normal(0.0, 220.0))
+                ar_err_ms = ar_rho * ar_err_ms + float(rng.normal(0.0, sigma_innov))
+                lap_ms = base_pace_ms + comp_off + (deg_slope * cur_age * cliff) - fuel_saving + ar_err_ms
 
                 if in_sc:
                     lap_ms *= 1.35
@@ -192,6 +199,7 @@ class StrategySimulator:
                     cum_s += max(10.0, pit_loss_s * sc_pit_discount + pit_noise)
                     cur_comp = stop_map[ln]
                     cur_age = 0
+                    deg_shock = float(np.clip(rng.normal(1.0, 0.14), 0.7, 1.4))
 
                 cum_s += lap_ms / 1000.0
                 lap_traces[sim_i, idx] = cum_s
@@ -253,8 +261,108 @@ class StrategySimulator:
                 "traffic_penalty_s": traffic_penalty_s,
                 "deg_multiplier": deg_multiplier,
                 "fuel_correction_ms_per_lap": FUEL_CORRECTION_MS_PER_LAP,
+                "ar1_rho": ar_rho,
                 "n_monte_carlo": n_monte_carlo,
                 "base_pace_ms": round(base_pace_ms, 1),
             },
             "lap_trace": trace_summary,
+        }
+
+    def optimize_pareto_strategies(
+        self,
+        season: int,
+        round_number: int,
+        driver_code: str,
+        from_lap: int = 1,
+        candidate_compounds: Optional[List[str]] = None,
+        n_monte_carlo: int = 120,
+    ) -> Dict[str, Any]:
+        """
+        Evaluates candidate 1-stop and 2-stop windows and extracts the non-dominated
+        Pareto frontier trading off Expected Race Time against P90 Downside Risk Time.
+        """
+        comps = candidate_compounds or ["HARD", "MEDIUM", "SOFT"]
+        race_row = self.duck.query(
+            "SELECT total_laps, race_name FROM races WHERE season=? AND round_number=?",
+            [season, round_number],
+        )
+        if not race_row:
+            return {"supported": False, "reason": "Race not found"}
+        total_laps = int(race_row[0]["total_laps"] or 56)
+        start_w = max(from_lap + 3, int(round(total_laps * 0.28)))
+        end_w = min(total_laps - 6, int(round(total_laps * 0.72)))
+        step = max(3, (end_w - start_w) // 4)
+        pit_laps = list(range(start_w, end_w + 1, step))[:5]
+
+        candidates: List[Dict[str, Any]] = []
+        # 1-stop grid
+        for p1 in pit_laps:
+            for c1 in comps:
+                sim = self.simulate_race_strategy(
+                    season, round_number, driver_code,
+                    pit_stops=[{"pit_lap": p1, "next_compound": c1}],
+                    from_lap=from_lap, n_monte_carlo=n_monte_carlo, seed=100 + p1,
+                )
+                if sim.get("supported"):
+                    candidates.append({
+                        "label": f"1-Stop L{p1} -> {c1[0]}",
+                        "stops": 1,
+                        "pit_stops": sim["pit_stops"],
+                        "expected_total_time_s": sim["expected_total_time_s"],
+                        "time_p10_s": sim["time_p10_s"],
+                        "time_p90_s": sim["time_p90_s"],
+                        "downside_spread_s": round(sim["time_p90_s"] - sim["expected_total_time_s"], 2),
+                        "expected_position": sim["expected_position"],
+                        "prob_gain_positions": sim["prob_gain_positions"],
+                    })
+
+        # 2-stop anchors (early + late)
+        if total_laps - from_lap > 24:
+            p1_a = max(from_lap + 3, int(round(total_laps * 0.25)))
+            p2_a = min(total_laps - 6, int(round(total_laps * 0.65)))
+            if p2_a > p1_a + 8:
+                for pair in [("MEDIUM", "HARD"), ("MEDIUM", "SOFT"), ("HARD", "SOFT")]:
+                    sim = self.simulate_race_strategy(
+                        season, round_number, driver_code,
+                        pit_stops=[{"pit_lap": p1_a, "next_compound": pair[0]}, {"pit_lap": p2_a, "next_compound": pair[1]}],
+                        from_lap=from_lap, n_monte_carlo=n_monte_carlo, seed=200 + p1_a,
+                    )
+                    if sim.get("supported"):
+                        candidates.append({
+                            "label": f"2-Stop L{p1_a}->{pair[0][0]}, L{p2_a}->{pair[1][0]}",
+                            "stops": 2,
+                            "pit_stops": sim["pit_stops"],
+                            "expected_total_time_s": sim["expected_total_time_s"],
+                            "time_p10_s": sim["time_p10_s"],
+                            "time_p90_s": sim["time_p90_s"],
+                            "downside_spread_s": round(sim["time_p90_s"] - sim["expected_total_time_s"], 2),
+                            "expected_position": sim["expected_position"],
+                            "prob_gain_positions": sim["prob_gain_positions"],
+                        })
+
+        # Compute non-dominated Pareto frontier minimizing (expected_total_time_s, time_p90_s)
+        for i, a in enumerate(candidates):
+            dominated = False
+            for j, b in enumerate(candidates):
+                if i == j:
+                    continue
+                if (
+                    b["expected_total_time_s"] <= a["expected_total_time_s"]
+                    and b["time_p90_s"] <= a["time_p90_s"]
+                    and (b["expected_total_time_s"] < a["expected_total_time_s"] or b["time_p90_s"] < a["time_p90_s"])
+                ):
+                    dominated = True
+                    break
+            a["pareto_optimal"] = not dominated
+
+        candidates.sort(key=lambda x: (not x["pareto_optimal"], x["expected_total_time_s"]))
+        return {
+            "supported": True,
+            "season": season,
+            "round_number": round_number,
+            "driver_code": driver_code.upper(),
+            "from_lap": from_lap,
+            "candidates_evaluated": len(candidates),
+            "pareto_frontier": [c for c in candidates if c["pareto_optimal"]],
+            "all_candidates": candidates,
         }

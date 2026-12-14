@@ -1,8 +1,10 @@
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
+
+from apex.v2_interfaces import HMMCircuitMapMatcher, v2_registry
 
 
 class GeospatialMapMatcher:
@@ -87,6 +89,12 @@ class GeospatialMapMatcher:
             "distance_m": round(dist_mod, 1),
             "uncertainty_m": uncertainty_m,
         }
+
+    def match_trajectory_hmm(self, xs: Sequence[float], ys: Sequence[float]) -> List[Dict[str, Any]]:
+        """Runs Viterbi HMM trajectory matching via modular v2_interfaces slot."""
+        cls = v2_registry.get("map_matcher") or HMMCircuitMapMatcher
+        hmm = cls(self.circuit)
+        return hmm.match_trajectory(xs, ys)
 
     def preceding_corners(self, corner_number: int, k: int = 2) -> List[int]:
         if not self._corner_nums or corner_number not in self._corner_nums:

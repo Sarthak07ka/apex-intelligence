@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 SQLITE_DDL = """
 PRAGMA journal_mode = WAL;
@@ -119,6 +119,8 @@ CREATE TABLE IF NOT EXISTS prospective_forecasts (
     brier_score REAL,
     abs_error REAL,
     scored_at TEXT,
+    prev_hash TEXT,
+    record_hash TEXT,
     created_at TEXT NOT NULL
 );
 

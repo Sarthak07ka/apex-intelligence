@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 
 from apex.api.deps import get_duck
 from apex.processing.drivers_constructors import DriverConstructorIntelligence
+from apex.processing.reliability import ReliabilityIntelligenceEngine
 from apex.processing.tyres import TyreIntelligenceEngine
 from apex.simulation.pit_wall import VirtualPitWallEngine
 from apex.simulation.strategy_engine import StrategySimulator
@@ -132,3 +133,24 @@ def get_pit_wall_briefing(
 ) -> dict:
     eng = VirtualPitWallEngine(get_duck())
     return eng.get_pit_wall_briefing(season, round_number, lap_number, driver_code)
+
+
+@router.get("/strategy/pareto")
+def get_pareto_strategies(
+    season: int,
+    round_number: int,
+    driver_code: str = Query("VER"),
+    from_lap: int = Query(1, ge=1, le=90),
+) -> dict:
+    sim = StrategySimulator(get_duck())
+    return sim.optimize_pareto_strategies(season, round_number, driver_code, from_lap=from_lap)
+
+
+@router.get("/constructors/reliability")
+def get_constructor_reliability(season: Optional[int] = None) -> dict:
+    eng = ReliabilityIntelligenceEngine(get_duck())
+    return {
+        "season": season,
+        "constructors": eng.get_constructor_reliability(season),
+        "lap_survival_curve": eng.get_lap_survival_curve(season),
+    }

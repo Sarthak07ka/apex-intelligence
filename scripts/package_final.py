@@ -41,8 +41,8 @@ def should_exclude(rel: Path) -> bool:
         return True
     if rel.name == OUT_ZIP.name or rel.name == "APEX_INTELLIGENCE_INCOMPLETE_CHECKPOINT.zip":
         return True
-    # Exclude large local databases/parquet (reproducible via acquire_historical.py)
-    if rel.parts[0] == "data" and (rel.suffix in {".db", ".duckdb", ".parquet"} or "wal" in rel.name or "tmp" in rel.name):
+    # Exclude large local databases/parquet (reproducible via acquire_historical.py / import_codex_snapshot.py)
+    if rel.parts[0] == "data" and (rel.suffix in {".db", ".duckdb", ".parquet", ".sqlite"} or "wal" in rel.name or "tmp" in rel.name):
         return True
     return False
 
