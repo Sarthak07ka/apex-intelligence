@@ -1,0 +1,44 @@
+{
+  "project": "APEX Intelligence",
+  "version": "0.1.0",
+  "initialized_at": "2026-12-14T23:36:00+05:30",
+  "latest_checkpoint": "CP-000-INIT",
+  "iteration_count": 1,
+  "requirements": [
+    {"id": "REQ-01", "domain": "acquisition", "title": "Historical Scope & Calendars (2022-2026+)", "status": "NOT IMPLEMENTED", "files": [], "tests": [], "validation": null, "weaknesses": [], "blockers": []},
+    {"id": "REQ-02", "domain": "acquisition", "title": "Authorised Sources (FastF1, OpenF1, Jolpica) & Provenance", "status": "NOT IMPLEMENTED", "files": [], "tests": [], "validation": null, "weaknesses": [], "blockers": []},
+    {"id": "REQ-03", "domain": "acquisition", "title": "Autonomous Resumable Acquisition Engine & Manifests", "status": "NOT IMPLEMENTED", "files": [], "tests": [], "validation": null, "weaknesses": [], "blockers": []},
+    {"id": "REQ-04", "domain": "database", "title": "Scalable DuckDB + Parquet + SQLite WAL Architecture", "status": "NOT IMPLEMENTED", "files": [], "tests": [], "validation": null, "weaknesses": [], "blockers": []},
+    {"id": "REQ-05", "domain": "coverage", "title": "Data Coverage Intelligence & Registry", "status": "NOT IMPLEMENTED", "files": [], "tests": [], "validation": null, "weaknesses": [], "blockers": []},
+    {"id": "REQ-06", "domain": "circuits", "title": "Versioned Historical Circuit Registry & Geometry", "status": "NOT IMPLEMENTED", "files": [], "tests": [], "validation": null, "weaknesses": [], "blockers": []},
+    {"id": "REQ-07", "domain": "circuits", "title": "Geospatial Map-Matching & Corner Intelligence", "status": "NOT IMPLEMENTED", "files": [], "tests": [], "validation": null, "weaknesses": [], "blockers": []},
+    {"id": "REQ-08", "domain": "circuits", "title": "Cross-Corner Intelligence & Overtaking Opportunity Network", "status": "NOT IMPLEMENTED", "files": [], "tests": [], "validation": null, "weaknesses": [], "blockers": []},
+    {"id": "REQ-09", "domain": "reconstruction", "title": "Full-Race Reconstruction & Windowed Telemetry Engine", "status": "NOT IMPLEMENTED", "files": [], "tests": [], "validation": null, "weaknesses": [], "blockers": []},
+    {"id": "REQ-10", "domain": "overtaking", "title": "Generalisable Overtake Classifier & Reference Validation", "status": "NOT IMPLEMENTED", "files": [], "tests": [], "validation": null, "weaknesses": [], "blockers": []},
+    {"id": "REQ-11", "domain": "overtaking", "title": "Competitive Encounters, Overtake Autopsy & Defensive Intelligence", "status": "NOT IMPLEMENTED", "files": [], "tests": [], "validation": null, "weaknesses": [], "blockers": []},
+    {"id": "REQ-12", "domain": "incidents", "title": "Incident Classification Engine & Exposure Analysis", "status": "NOT IMPLEMENTED", "files": [], "tests": [], "validation": null, "weaknesses": [], "blockers": []},
+    {"id": "REQ-13", "domain": "drivers_constructors", "title": "Driver Performance DNA & Constructor Weakness Explorer", "status": "NOT IMPLEMENTED", "files": [], "tests": [], "validation": null, "weaknesses": [], "blockers": []},
+    {"id": "REQ-14", "domain": "tyres", "title": "Historical Tyre Analysis & Degradation Forecasting", "status": "NOT IMPLEMENTED", "files": [], "tests": [], "validation": null, "weaknesses": [], "blockers": []},
+    {"id": "REQ-15", "domain": "predictive", "title": "Zero-Leakage Predictive Suite (Overtake, Lap-Time, Outcome)", "status": "NOT IMPLEMENTED", "files": [], "tests": [], "validation": null, "weaknesses": [], "blockers": []},
+    {"id": "REQ-16", "domain": "predictive", "title": "Historical Backtesting Laboratory & Prediction Tournament", "status": "NOT IMPLEMENTED", "files": [], "tests": [], "validation": null, "weaknesses": [], "blockers": []},
+    {"id": "REQ-17", "domain": "simulation", "title": "Mathematical Strategy Engine, Counterfactuals & Virtual Pit Wall", "status": "NOT IMPLEMENTED", "files": [], "tests": [], "validation": null, "weaknesses": [], "blockers": []},
+    {"id": "REQ-18", "domain": "research", "title": "Autonomous Original Research Engine & Insight Discovery", "status": "NOT IMPLEMENTED", "files": [], "tests": [], "validation": null, "weaknesses": [], "blockers": []},
+    {"id": "REQ-19", "domain": "research", "title": "Research Builder, Evidence Graph & APEX Research Copilot", "status": "NOT IMPLEMENTED", "files": [], "tests": [], "validation": null, "weaknesses": [], "blockers": []},
+    {"id": "REQ-20", "domain": "live", "title": "Live Streaming Architecture, OpenF1 Adapter & Weekend Detector", "status": "NOT IMPLEMENTED", "files": [], "tests": [], "validation": null, "weaknesses": [], "blockers": []},
+    {"id": "REQ-21", "domain": "live", "title": "Real-Time Processing, Alerts, Emulator, Archiver & Prospective Eval", "status": "NOT IMPLEMENTED", "files": [], "tests": [], "validation": null, "weaknesses": [], "blockers": []},
+    {"id": "REQ-22", "domain": "frontend", "title": "APEX Design System, Navigation & Global Context", "status": "NOT IMPLEMENTED", "files": [], "tests": [], "validation": null, "weaknesses": [], "blockers": []},
+    {"id": "REQ-23", "domain": "frontend", "title": "All Analytical & Live Workspaces Connected to Real Backend APIs", "status": "NOT IMPLEMENTED", "files": [], "tests": [], "validation": null, "weaknesses": [], "blockers": []},
+    {"id": "REQ-24", "domain": "qa", "title": "Automated Backend, Frontend, Browser Visual & Performance Validation", "status": "NOT IMPLEMENTED", "files": [], "tests": [], "validation": null, "weaknesses": [], "blockers": []},
+    {"id": "REQ-25", "domain": "delivery", "title": "Documentation, Deployment Config & Final Verified ZIP", "status": "NOT IMPLEMENTED", "files": [], "tests": [], "validation": null, "weaknesses": [], "blockers": []}
+  ],
+  "architectural_decisions": [
+    "DuckDB + Apache Parquet partitioned by season/round/session for analytical queries; SQLite WAL for operational state, manifests, model registry, immutable prospective forecasts, and research catalog.",
+    "FastAPI + WebSockets + SSE backend serving versioned /api/v1 endpoints.",
+    "React + TypeScript + Vite + Tailwind + custom Canvas/SVG telemetry & circuit visualisations."
+  ],
+  "next_recommended_actions": [
+    "Complete backend and frontend dependency installation.",
+    "Build SQLite + DuckDB storage layer and persistent acquisition manifest.",
+    "Acquire 2022-2026 calendars and race/qualifying/pitstop/lap metadata via Jolpica + FastF1 + OpenF1, plus full telemetry vertical slice and multi-race analytical corpus."
+  ]
+}

@@ -1,0 +1,43 @@
+# APEX Intelligence
+
+**APEX Intelligence** is an integrated Formula 1 historical research, predictive analytics, counterfactual strategy simulation, and real-time streaming telemetry workstation covering 2022–2026+ Grands Prix.
+
+## Quick Start
+
+### 1. Backend Setup
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r backend/requirements.txt
+cp .env.example .env
+```
+
+### 2. Acquire & Process Historical Data (Reproducible)
+```bash
+# Acquire 2022-2026 calendars, results, qualifying, laps, circuits, and telemetry
+python backend/scripts/acquire_historical.py
+
+# Run analytical extraction (encounters, overtakes, autopsies, incidents, corner metrics, driver DNA)
+python backend/scripts/process_historical.py
+
+# Train & validate zero-leakage predictive models
+python backend/scripts/train_models.py
+
+# Run reproducible statistical research publications
+python backend/scripts/run_research.py
+```
+
+### 3. Start Backend & Frontend
+```bash
+# Terminal 1: FastAPI + WebSocket/SSE server
+uvicorn apex.api.main:app --app-dir backend --host 127.0.0.1 --port 8000
+
+# Terminal 2: React + TypeScript + Vite workstation
+cd frontend && npm install && npm run dev
+```
+
+### 4. Run Automated Tests & Benchmarks
+```bash
+pytest backend/tests -v
+python backend/scripts/benchmark_perf.py
+```

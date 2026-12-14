@@ -1,0 +1,261 @@
+import React, { useEffect, useState } from "react";
+import { Play, Sliders } from "lucide-react";
+import { apiGet, apiPost } from "../api/client";
+import { StatusBadge, TyrePill } from "../components/StatusBadge";
+import { useApex } from "../state/ApexContext";
+
+export const StrategyPitWall: React.FC = () => {
+  const { season, roundNumber, selectedDriver, setSelectedDriver } = useApex();
+  const [drivers, setDrivers] = useState<string[]>([]);
+  const [driver, setDriver] = useState(selectedDriver || "VER");
+  const [fromLap, setFromLap] = useState(18);
+  const [pitLap1, setPitLap1] = useState(22);
+  const [comp1, setComp1] = useState("HARD");
+  const [pitLap2, setPitLap2] = useState<string>("");
+  const [comp2, setComp2] = useState("MEDIUM");
+  const [pitLoss, setPitLoss] = useState(21.5);
+  const [scProb, setScProb] = useState(0.018);
+  const [degMult, setDegMult] = useState(1.0);
+
+  const [simResult, setSimResult] = useState<any>(null);
+  const [pitWall, setPitWall] = useState<any>(null);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!season) return;
+    apiGet(`/races/${season}/${roundNumber}`)
+      .then((res) => {
+        const list = (res.race_results || []).map((r: any) => r.driver_code).filter(Boolean);
+        setDrivers(list);
+        if (list.length > 0 && !list.includes(driver)) {
+          setDriver(list[0]);
+          setSelectedDriver(list[0]);
+        }
+      })
+      .catch(() => {});
+  }, [season, roundNumber]);
+
+  const runSimulation = () => {
+    if (!season) return;
+    setLoading(true);
+    const stops: any[] = [{ pit_lap: pitLap1, next_compound: comp1 }];
+    if (pitLap2.trim()) stops.push({ pit_lap: Number(pitLap2), next_compound: comp2 });
+
+    Promise.all([
+      apiPost("/strategy/simulate", {
+        season,
+        round_number: roundNumber,
+        driver_code: driver,
+        pit_stops: stops,
+        from_lap: fromLap,
+        pit_loss_s: pitLoss,
+        sc_probability_per_lap: scProb,
+        deg_multiplier: degMult,
+        n_monte_carlo: 200,
+      }),
+      apiGet(`/pitwall/briefing?season=${season}&round_number=${roundNumber}&lap_number=${fromLap}&driver_code=${driver}`),
+    ])
+      .then(([sRes, pwRes]) => {
+        setSimResult(sRes);
+        setPitWall(pwRes);
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    if (season && driver) runSimulation();
+  }, [season, roundNumber, driver]);
+
+  return (
+    <div className="space-y-4">
+      <div className="apex-panel p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <span className="apex-label">MONTE CARLO COUNTERFACTUAL ENGINE & VIRTUAL PIT WALL</span>
+          <h1 className="text-base font-semibold text-[#EDF2F7]">
+            Strategy Studio & Virtual Pit Wall ({season} R{String(roundNumber).padStart(2, "0")})
+          </h1>
+        </div>
+        <div className="flex items-center gap-2">
+          <StatusBadge status="SIMULATED" />
+          <button
+            onClick={runSimulation}
+            disabled={loading}
+            className="px-3 py-1.5 rounded bg-[#00D2BE]/15 border border-[#00D2BE]/50 text-[#00D2BE] text-xs font-mono-num font-semibold inline-flex items-center gap-1.5"
+          >
+            <Play className="w-3.5 h-3.5" /> {loading ? "SIMULATING..." : "RUN MONTE CARLO (200x)"}
+          </button>
+        </div>
+      </div>
+
+      {/* Parameter Matrix */}
+      <div className="apex-panel p-4 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3 text-xs">
+        <div>
+          <label className="apex-label block mb-1">Driver</label>
+          <select value={driver} onChange={(e) => setDriver(e.target.value)} className="w-full bg-[#080A0D] border border-[#1E2631] rounded px-2 py-1 font-mono-num">
+            {(drivers.length ? drivers : [driver]).map((d) => (
+              <option key={d} value={d}>{d}</option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="apex-label block mb-1">Decision Lap</label>
+          <input type="number" min={1} max={70} value={fromLap} onChange={(e) => setFromLap(Number(e.target.value))} className="w-full bg-[#080A0D] border border-[#1E2631] rounded px-2 py-1 font-mono-num" />
+        </div>
+        <div>
+          <label className="apex-label block mb-1">Stop 1 Lap</label>
+          <input type="number" min={1} max={70} value={pitLap1} onChange={(e) => setPitLap1(Number(e.target.value))} className="w-full bg-[#080A0D] border border-[#1E2631] rounded px-2 py-1 font-mono-num" />
+        </div>
+        <div>
+          <label className="apex-label block mb-1">Stop 1 Tyre</label>
+          <select value={comp1} onChange={(e) => setComp1(e.target.value)} className="w-full bg-[#080A0D] border border-[#1E2631] rounded px-2 py-1 font-mono-num">
+            <option value="SOFT">SOFT</option>
+            <option value="MEDIUM">MEDIUM</option>
+            <option value="HARD">HARD</option>
+          </select>
+        </div>
+        <div>
+          <label className="apex-label block mb-1">Stop 2 Lap (opt)</label>
+          <input type="number" placeholder="1-stop" value={pitLap2} onChange={(e) => setPitLap2(e.target.value)} className="w-full bg-[#080A0D] border border-[#1E2631] rounded px-2 py-1 font-mono-num" />
+        </div>
+        <div>
+          <label className="apex-label block mb-1">Stop 2 Tyre</label>
+          <select value={comp2} onChange={(e) => setComp2(e.target.value)} className="w-full bg-[#080A0D] border border-[#1E2631] rounded px-2 py-1 font-mono-num">
+            <option value="SOFT">SOFT</option>
+            <option value="MEDIUM">MEDIUM</option>
+            <option value="HARD">HARD</option>
+          </select>
+        </div>
+        <div>
+          <label className="apex-label block mb-1">Pit Loss (s)</label>
+          <input type="number" step={0.5} value={pitLoss} onChange={(e) => setPitLoss(Number(e.target.value))} className="w-full bg-[#080A0D] border border-[#1E2631] rounded px-2 py-1 font-mono-num" />
+        </div>
+        <div>
+          <label className="apex-label block mb-1">SC Prob / Lap</label>
+          <input type="number" step={0.005} min={0} max={0.2} value={scProb} onChange={(e) => setScProb(Number(e.target.value))} className="w-full bg-[#080A0D] border border-[#1E2631] rounded px-2 py-1 font-mono-num" />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+        {/* Counterfactual Outcome Distribution */}
+        <div className="xl:col-span-6 apex-panel p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="apex-label">COUNTERFACTUAL MONTE CARLO DISTRIBUTION</span>
+            {simResult?.supported && (
+              <span className="font-mono-num text-xs text-[#00D2BE]">
+                E[Pos]: P{simResult.expected_position} (P{simResult.position_p10}–P{simResult.position_p90})
+              </span>
+            )}
+          </div>
+          {simResult?.supported ? (
+            <>
+              <div className="grid grid-cols-3 gap-2 text-xs font-mono-num">
+                <div className="apex-well p-2.5">
+                  <div className="apex-label">E[RACE TIME]</div>
+                  <div className="text-sm font-bold text-[#EDF2F7] mt-0.5">{simResult.expected_total_time_s}s</div>
+                  <div className="text-[10px] text-[#64748B]">[{simResult.time_p10_s}–{simResult.time_p90_s}]</div>
+                </div>
+                <div className="apex-well p-2.5">
+                  <div className="apex-label">VS OBSERVED ACTUAL</div>
+                  <div className={`text-sm font-bold mt-0.5 ${(simResult.expected_delta_vs_actual_s || 0) <= 0 ? "text-[#10B981]" : "text-[#F59E0B]"}`}>
+                    {simResult.expected_delta_vs_actual_s !== null ? `${simResult.expected_delta_vs_actual_s > 0 ? "+" : ""}${simResult.expected_delta_vs_actual_s}s` : "--"}
+                  </div>
+                </div>
+                <div className="apex-well p-2.5">
+                  <div className="apex-label">GAIN / LOSE PROB</div>
+                  <div className="text-sm font-bold mt-0.5">
+                    <span className="text-[#10B981]">{(simResult.prob_gain_positions * 100).toFixed(0)}%</span> /{" "}
+                    <span className="text-[#EF4444]">{(simResult.prob_lose_positions * 100).toFixed(0)}%</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Position Probability Bars */}
+              <div className="apex-well p-3 space-y-1.5">
+                <div className="apex-label">FINISHING POSITION PROBABILITY DISTRIBUTION</div>
+                {Object.entries(simResult.position_distribution || {}).map(([pos, p]: [string, any]) => (
+                  <div key={pos} className="flex items-center gap-2 text-xs font-mono-num">
+                    <span className="w-8 text-[#94A3B8]">P{pos}</span>
+                    <div className="flex-1 h-2.5 bg-[#080A0D] rounded overflow-hidden">
+                      <div className="h-full bg-[#00D2BE]" style={{ width: `${Math.min(100, Number(p) * 100)}%` }} />
+                    </div>
+                    <span className="w-12 text-right">{(Number(p) * 100).toFixed(1)}%</span>
+                  </div>
+                ))}
+              </div>
+              <div className="text-[11px] text-[#94A3B8] italic">{simResult.disclaimer}</div>
+            </>
+          ) : (
+            <div className="text-xs text-[#94A3B8] py-8 text-center">{simResult?.reason || "Select a processed race to simulate."}</div>
+          )}
+        </div>
+
+        {/* Virtual Pit Wall Decision Briefing */}
+        <div className="xl:col-span-6 apex-panel p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="apex-label">VIRTUAL PIT WALL BRIEFING @ LAP {fromLap}</span>
+            {pitWall?.supported && (
+              <div className="flex items-center gap-2">
+                <span className="font-mono-num text-xs">P{pitWall.situation.position}</span>
+                <TyrePill compound={pitWall.situation.compound} age={pitWall.situation.tyre_age} />
+              </div>
+            )}
+          </div>
+          {pitWall?.supported ? (
+            <>
+              <div className="space-y-1.5">
+                <div className="apex-label">RANKED TACTICAL OPTIONS</div>
+                {(pitWall.ranked_strategies || []).map((opt: any, idx: number) => (
+                  <div key={opt.option_id} className="apex-well p-2.5 flex items-center justify-between text-xs font-mono-num">
+                    <div>
+                      <span className={`font-semibold ${idx === 0 ? "text-[#10B981]" : "text-[#EDF2F7]"}`}>
+                        #{idx + 1} {opt.label}
+                      </span>
+                      <div className="text-[10px] text-[#64748B]">
+                        E[Pos] P{opt.expected_position} · Gain {(opt.prob_gain_positions * 100).toFixed(0)}%
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className={opt.delta_to_best_s === 0 ? "text-[#10B981] font-bold" : "text-[#F59E0B]"}>
+                        {opt.delta_to_best_s === 0 ? "OPTIMAL" : `+${opt.delta_to_best_s}s`}
+                      </div>
+                      <div className="text-[10px] text-[#64748B]">[{opt.time_p10_s}–{opt.time_p90_s}]</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <div className="apex-well p-2.5">
+                  <div className="apex-label">PIT REJOIN TRAFFIC WINDOW</div>
+                  {(pitWall.rejoin_traffic_cars || []).length > 0 ? (
+                    pitWall.rejoin_traffic_cars.map((t: any) => (
+                      <div key={t.driver_code} className="font-mono-num text-[11px] text-[#F59E0B] mt-1">
+                        P{t.position} {t.driver_code} ({t.gap_at_rejoin_s >= 0 ? "+" : ""}{t.gap_at_rejoin_s}s)
+                      </div>
+                    ))
+                  ) : (
+                    <div className="text-[11px] text-[#10B981] mt-1">Clean air rejoin window (±3.0s clear).</div>
+                  )}
+                </div>
+                <div className="apex-well p-2.5">
+                  <div className="apex-label">LIVE MODEL THREATS / OPPS</div>
+                  {[...(pitWall.opportunities || []), ...(pitWall.threats || [])].slice(0, 3).map((f: any, i: number) => (
+                    <div key={i} className="font-mono-num text-[11px] mt-1">
+                      {f.attacker}&gt;{f.defender}: <strong className="text-[#00D2BE]">{(f.predicted_prob * 100).toFixed(0)}%</strong>
+                    </div>
+                  ))}
+                  {[...(pitWall.opportunities || []), ...(pitWall.threats || [])].length === 0 && (
+                    <div className="text-[11px] text-[#64748B] mt-1">No immediate &lt;3.5s battle pair at Lap {fromLap}.</div>
+                  )}
+                </div>
+              </div>
+            </>
+          ) : (
+            <div className="text-xs text-[#94A3B8] py-8 text-center">{pitWall?.reason || "No Pit Wall state at this lap."}</div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};

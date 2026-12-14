@@ -1,0 +1,490 @@
+from __future__ import annotations
+
+import json
+from typing import Any, Dict, List, Optional, Tuple
+
+import numpy as np
+import pandas as pd
+
+from apex.db.duck_store import DuckStore
+from apex.db.sqlite_store import SQLiteStore
+from apex.processing.map_matching import GeospatialMapMatcher
+
+
+class OvertakeIntelligenceEngine:
+    """Generalisable overtake classifier, forensic autopsy builder, and reference validator."""
+
+    def __init__(self, sqlite: Optional[SQLiteStore] = None, duck: Optional[DuckStore] = None) -> None:
+        self.sqlite = sqlite or SQLiteStore()
+        self.duck = duck or DuckStore()
+
+    def process_race(
+        self, season: int, round_number: int, circuit_id: str, tel_df: Optional[pd.DataFrame] = None
+    ) -> int:
+        laps = self.duck.query_df(
+            """
+            SELECT driver_code, driver_number, constructor_id, lap_number, position,
+                   lap_time_ms, compound, tyre_life, is_pit_in_lap, is_pit_out_lap,
+                   track_status, lap_start_time_s, interval_s, speed_st
+            FROM laps
+            WHERE season=? AND round_number=? AND session_code='R'
+            ORDER BY lap_number, position
+            """,
+            [season, round_number],
+        )
+        if laps.empty:
+            return 0
+
+        results = self.duck.query_df(
+            """
+            SELECT driver_code, grid_position, position, status, laps_completed
+            FROM session_results
+            WHERE season=? AND round_number=? AND session_code='R'
+            """,
+            [season, round_number],
+        )
+        res_map = {str(r["driver_code"]): r for _, r in results.iterrows()} if not results.empty else {}
+
+        rc_df = self.duck.query_df(
+            """
+            SELECT lap_number, category, flag, message
+            FROM race_control
+            WHERE season=? AND round_number=? AND session_code='R'
+            """,
+            [season, round_number],
+        )
+        sc_laps = set()
+        if not rc_df.empty:
+            for _, r in rc_df.iterrows():
+                msg = str(r.get("message") or "").upper()
+                if ("SAFETY CAR" in msg or "VIRTUAL SAFETY CAR" in msg or "RED FLAG" in msg) and pd.notna(r.get("lap_number")):
+                    ln_rc = int(r["lap_number"])
+                    sc_laps.update([ln_rc, ln_rc + 1])
+
+        circuit = self.sqlite.get_circuit(circuit_id)
+        matcher = GeospatialMapMatcher(circuit) if circuit and circuit.get("corners") else None
+
+        # Pre-index telemetry per (driver, lap)
+        tel_by_drv_lap: Dict[Tuple[str, int], pd.DataFrame] = {}
+        if tel_df is not None and not tel_df.empty:
+            t_copy = tel_df.copy()
+            t_copy["lap_dist_m"] = t_copy["distance_m"] - t_copy.groupby(["driver_code", "lap_number"])["distance_m"].transform("min")
+            for (drv, ln), grp in t_copy.groupby(["driver_code", "lap_number"]):
+                tel_by_drv_lap[(str(drv), int(ln))] = grp.sort_values("session_time_s")
+
+        # Index laps by (driver, lap_number)
+        by_drv_lap: Dict[Tuple[str, int], pd.Series] = {}
+        for _, row in laps.iterrows():
+            by_drv_lap[(str(row["driver_code"]), int(row["lap_number"]))] = row
+
+        drivers = sorted(laps["driver_code"].dropna().unique().tolist())
+        max_lap = int(laps["lap_number"].max())
+        overtakes_rows: List[Dict[str, Any]] = []
+        seen_ids = set()
+        temp_pairs: set[Tuple[int, str, str]] = set()
+
+        # Check Lap 1 opening-lap exchanges against grid_position
+        for drv in drivers:
+            l1 = by_drv_lap.get((drv, 1))
+            r_info = res_map.get(drv)
+            if l1 is None or r_info is None:
+                continue
+            grid_pos = r_info.get("grid_position")
+            pos1 = l1.get("position")
+            if pd.notna(grid_pos) and pd.notna(pos1) and int(grid_pos) > 0 and int(pos1) < int(grid_pos):
+                # Record aggregate opening-lap positions gained as non-genuine-overtake classification
+                oid = f"OVT-{season}-{round_number:02d}-L01-{drv}-GRID"
+                if oid not in seen_ids:
+                    seen_ids.add(oid)
+                    overtakes_rows.append(
+                        {
+                            "overtake_id": oid,
+                            "encounter_id": None,
+                            "season": season,
+                            "round_number": round_number,
+                            "circuit_id": circuit_id,
+                            "lap_number": 1,
+                            "event_time_s": float(l1["lap_start_time_s"]) if pd.notna(l1["lap_start_time_s"]) else 0.0,
+                            "attacker": drv,
+                            "defender": "FIELD_L1",
+                            "attacker_constructor": str(l1["constructor_id"]),
+                            "defender_constructor": "multiple",
+                            "new_position": int(pos1),
+                            "event_class": "OPENING_LAP",
+                            "is_genuine_on_track": False,
+                            "confidence": 0.95,
+                            "origin_corner": 1,
+                            "completion_corner": 1,
+                            "track_distance_m": None,
+                            "speed_delta_kmh": None,
+                            "closing_rate_sps": None,
+                            "attacker_compound": str(l1["compound"] or "UNKNOWN"),
+                            "defender_compound": "UNKNOWN",
+                            "tyre_age_delta": 0,
+                            "drs_or_assist": False,
+                            "autopsy_json": json.dumps(
+                                {
+                                    "grid_position": int(grid_pos),
+                                    "lap1_position": int(pos1),
+                                    "classification_reason": "Lap 1 standing-start position change (excluded from green-flag overtaking rate).",
+                                }
+                            ),
+                        }
+                    )
+
+        # Pairwise lap-by-lap position inversions for laps >= 2
+        for ln in range(2, max_lap + 1):
+            for i, d_att in enumerate(drivers):
+                prev_att = by_drv_lap.get((d_att, ln - 1))
+                curr_att = by_drv_lap.get((d_att, ln))
+                if prev_att is None or curr_att is None:
+                    continue
+                p_att_prev = prev_att.get("position")
+                p_att_curr = curr_att.get("position")
+                if pd.isna(p_att_prev) or pd.isna(p_att_curr) or int(p_att_curr) >= int(p_att_prev):
+                    continue
+
+                for d_def in drivers:
+                    if d_def == d_att:
+                        continue
+                    prev_def = by_drv_lap.get((d_def, ln - 1))
+                    curr_def = by_drv_lap.get((d_def, ln))
+                    if prev_def is None:
+                        continue
+                    p_def_prev = prev_def.get("position")
+                    if pd.isna(p_def_prev):
+                        continue
+
+                    # Was d_att behind d_def on ln - 1?
+                    if int(p_att_prev) <= int(p_def_prev):
+                        continue
+
+                    # Case A: defender retired during ln - 1 -> ln
+                    if curr_def is None or pd.isna(curr_def.get("position")):
+                        oid = f"OVT-{season}-{round_number:02d}-L{ln:02d}-{d_att}-{d_def}"
+                        if oid not in seen_ids and int(p_att_prev) - int(p_def_prev) <= 2:
+                            seen_ids.add(oid)
+                            overtakes_rows.append(
+                                self._build_non_genuine(
+                                    oid, season, round_number, circuit_id, ln, curr_att, prev_def,
+                                    "RETIREMENT", 0.94, "Defender stopped/retired before completing lap."
+                                )
+                            )
+                        continue
+
+                    p_def_curr = int(curr_def["position"])
+                    if int(p_att_curr) >= p_def_curr:
+                        continue  # Not ahead on lap ln
+
+                    # Now d_att overtook d_def between lap ln-1 and lap ln!
+                    # Filter huge multi-car jumps if pit stop occurred; only process direct or pit-affected pairs
+                    oid = f"OVT-{season}-{round_number:02d}-L{ln:02d}-{d_att}-{d_def}"
+                    if oid in seen_ids:
+                        continue
+                    seen_ids.add(oid)
+
+                    # Classification rules (hierarchical, transparent)
+                    att_pit = bool(prev_att["is_pit_in_lap"] or curr_att["is_pit_in_lap"] or curr_att["is_pit_out_lap"])
+                    def_pit = bool(prev_def["is_pit_in_lap"] or curr_def["is_pit_in_lap"] or curr_def["is_pit_out_lap"])
+                    ts_curr = str(curr_att.get("track_status") or "1")
+                    is_sc = (ln in sc_laps) or any(c in ts_curr for c in ("4", "5", "6", "7"))
+
+                    if att_pit or def_pit:
+                        overtakes_rows.append(
+                            self._build_non_genuine(
+                                oid, season, round_number, circuit_id, ln, curr_att, curr_def,
+                                "PIT_CYCLE", 0.96,
+                                f"Pit cycle exchange (attacker_pit={att_pit}, defender_pit={def_pit})."
+                            )
+                        )
+                        continue
+
+                    if is_sc:
+                        overtakes_rows.append(
+                            self._build_non_genuine(
+                                oid, season, round_number, circuit_id, ln, curr_att, curr_def,
+                                "SC_VSC_EXCHANGE", 0.9,
+                                "Position exchange occurred under SC/VSC/Red Flag track status."
+                            )
+                        )
+                        continue
+
+                    # Position returned from prior lap's temporary exchange
+                    if (ln - 1, d_def, d_att) in temp_pairs:
+                        overtakes_rows.append(
+                            self._build_non_genuine(
+                                oid, season, round_number, circuit_id, ln, curr_att, curr_def,
+                                "POSITION_RETURNED", 0.9,
+                                "Position returned immediately after prior-lap temporary swap."
+                            )
+                        )
+                        continue
+
+                    # Check temporary exchange (immediate re-pass on ln + 1)
+                    next_att = by_drv_lap.get((d_att, ln + 1))
+                    next_def = by_drv_lap.get((d_def, ln + 1))
+                    is_temp = False
+                    if next_att is not None and next_def is not None:
+                        if not next_att["is_pit_in_lap"] and not next_def["is_pit_in_lap"]:
+                            if pd.notna(next_att.get("position")) and pd.notna(next_def.get("position")):
+                                if int(next_att["position"]) > int(next_def["position"]):
+                                    is_temp = True
+
+                    if is_temp:
+                        temp_pairs.add((ln, d_att, d_def))
+                        overtakes_rows.append(
+                            self._build_non_genuine(
+                                oid, season, round_number, circuit_id, ln, curr_att, curr_def,
+                                "TEMPORARY_EXCHANGE", 0.86,
+                                "Position swapped back on the immediately following lap without pit intervention."
+                            )
+                        )
+                        continue
+
+                    # Genuine on-track pass! Build full Forensic Autopsy
+                    autopsy_row = self._build_genuine_with_autopsy(
+                        oid, season, round_number, circuit_id, ln,
+                        prev_att, curr_att, prev_def, curr_def,
+                        tel_by_drv_lap, matcher,
+                    )
+                    overtakes_rows.append(autopsy_row)
+
+        if not overtakes_rows:
+            return 0
+        df = pd.DataFrame(overtakes_rows)
+        return self.duck.upsert_df(
+            "overtakes",
+            df,
+            delete_where="season=? AND round_number=?",
+            params=[season, round_number],
+        )
+
+    def _build_non_genuine(
+        self,
+        oid: str,
+        season: int,
+        round_number: int,
+        circuit_id: str,
+        ln: int,
+        curr_att: pd.Series,
+        curr_def: pd.Series,
+        event_class: str,
+        confidence: float,
+        reason: str,
+    ) -> Dict[str, Any]:
+        return {
+            "overtake_id": oid,
+            "encounter_id": None,
+            "season": season,
+            "round_number": round_number,
+            "circuit_id": circuit_id,
+            "lap_number": ln,
+            "event_time_s": float(curr_att["lap_start_time_s"]) if pd.notna(curr_att.get("lap_start_time_s")) else None,
+            "attacker": str(curr_att["driver_code"]),
+            "defender": str(curr_def["driver_code"]),
+            "attacker_constructor": str(curr_att["constructor_id"]),
+            "defender_constructor": str(curr_def["constructor_id"]),
+            "new_position": int(curr_att["position"]),
+            "event_class": event_class,
+            "is_genuine_on_track": False,
+            "confidence": confidence,
+            "origin_corner": None,
+            "completion_corner": None,
+            "track_distance_m": None,
+            "speed_delta_kmh": None,
+            "closing_rate_sps": None,
+            "attacker_compound": str(curr_att.get("compound") or "UNKNOWN"),
+            "defender_compound": str(curr_def.get("compound") or "UNKNOWN"),
+            "tyre_age_delta": int((curr_def.get("tyre_life") or 0) - (curr_att.get("tyre_life") or 0)),
+            "drs_or_assist": False,
+            "autopsy_json": json.dumps({"classification_reason": reason}),
+        }
+
+    def _build_genuine_with_autopsy(
+        self,
+        oid: str,
+        season: int,
+        round_number: int,
+        circuit_id: str,
+        ln: int,
+        prev_att: pd.Series,
+        curr_att: pd.Series,
+        prev_def: pd.Series,
+        curr_def: pd.Series,
+        tel_by_drv_lap: Dict[Tuple[str, int], pd.DataFrame],
+        matcher: Optional[GeospatialMapMatcher],
+    ) -> Dict[str, Any]:
+        att = str(curr_att["driver_code"])
+        dfn = str(curr_def["driver_code"])
+
+        att_age = int(curr_att["tyre_life"]) if pd.notna(curr_att.get("tyre_life")) else 0
+        def_age = int(curr_def["tyre_life"]) if pd.notna(curr_def.get("tyre_life")) else 0
+        tyre_age_delta = def_age - att_age
+
+        pace_adv_s = None
+        if pd.notna(prev_att.get("lap_time_ms")) and pd.notna(prev_def.get("lap_time_ms")):
+            pace_adv_s = round((float(prev_def["lap_time_ms"]) - float(prev_att["lap_time_ms"])) / 1000.0, 3)
+
+        event_time_s = float(curr_att["lap_start_time_s"]) if pd.notna(curr_att.get("lap_start_time_s")) else None
+        origin_corner = None
+        completion_corner = None
+        track_dist = None
+        speed_delta = None
+        drs_assist = False
+        confidence = 0.84
+        autopsy_stages: List[Dict[str, Any]] = []
+
+        t_att = tel_by_drv_lap.get((att, ln))
+        t_def = tel_by_drv_lap.get((dfn, ln))
+        if t_att is not None and t_def is not None and not t_att.empty and not t_def.empty:
+            # Find where attacker and defender intersect in session_time_s / lap_dist_m
+            common_t = t_att["session_time_s"].to_numpy()
+            def_t = t_def["session_time_s"].to_numpy()
+            def_d = t_def["lap_dist_m"].to_numpy()
+            def_spd = np.nan_to_num(t_def["speed_kmh"].to_numpy(), nan=0.0)
+            att_d = t_att["lap_dist_m"].to_numpy()
+            att_spd = np.nan_to_num(t_att["speed_kmh"].to_numpy(), nan=0.0)
+
+            in_range = (common_t >= def_t[0]) & (common_t <= def_t[-1])
+            if in_range.sum() > 10:
+                ct = common_t[in_range]
+                ad = att_d[in_range]
+                aspd = att_spd[in_range]
+                dd = np.interp(ct, def_t, def_d)
+                dspd = np.interp(ct, def_t, def_spd)
+                gap_m = ad - dd  # negative behind, becomes >= 0 at pass!
+                cross_idx = np.where((gap_m[:-1] < 0) & (gap_m[1:] >= 0))[0]
+                if len(cross_idx) > 0:
+                    idx = int(cross_idx[0]) + 1
+                    event_time_s = round(float(ct[idx]), 2)
+                    track_dist = round(float(ad[idx]), 1)
+                    speed_delta = round(float(aspd[idx] - dspd[idx]), 1)
+                    drs_vals = t_att["drs"].to_numpy()[in_range]
+                    drs_assist = bool(np.any(drs_vals[max(0, idx - 6): idx + 2] >= 10))
+                    confidence = 0.94
+
+                    if matcher is not None:
+                        att_x = t_att["x"].to_numpy()[in_range] if "x" in t_att.columns else None
+                        att_y = t_att["y"].to_numpy()[in_range] if "y" in t_att.columns else None
+                        px = float(att_x[idx]) if att_x is not None and not np.isnan(att_x[idx]) else None
+                        py = float(att_y[idx]) if att_y is not None and not np.isnan(att_y[idx]) else None
+                        m = matcher.match_point(x=px, y=py, lap_distance_m=track_dist)
+                        completion_corner = m.get("nearest_corner")
+                        if completion_corner is not None:
+                            prec = matcher.preceding_corners(completion_corner, k=2)
+                            origin_corner = prec[-1] if prec else completion_corner
+
+                    # Trace speed advantage prior to pass (3-6 seconds earlier)
+                    pre_idx = max(0, idx - 12)
+                    pre_spd_delta = round(float(aspd[pre_idx] - dspd[pre_idx]), 1)
+                    autopsy_stages = [
+                        {
+                            "stage": "OPPORTUNITY_ORIGIN",
+                            "corner": origin_corner,
+                            "time_s": round(float(ct[pre_idx]), 2),
+                            "detail": f"Pre-straight exit/traction delta: {pre_spd_delta:+.1f} km/h; preceding lap pace delta: {pace_adv_s or 0.0:+.3f}s.",
+                        },
+                        {
+                            "stage": "CLOSING_PHASE",
+                            "corner": origin_corner,
+                            "time_s": round(float(ct[max(0, idx - 4)]), 2),
+                            "detail": f"Overtaking assistance active: {drs_assist}; tyre age delta (DEF-ATT): {tyre_age_delta:+d} laps.",
+                        },
+                        {
+                            "stage": "PASS_COMPLETION",
+                            "corner": completion_corner,
+                            "time_s": event_time_s,
+                            "detail": f"Trajectory crossover at {track_dist:.0f}m with speed differential {speed_delta:+.1f} km/h.",
+                        },
+                    ]
+
+        if not autopsy_stages:
+            autopsy_stages = [
+                {
+                    "stage": "LAP_COMPARISON",
+                    "corner": None,
+                    "time_s": event_time_s,
+                    "detail": f"Observed position swap between lap {ln-1} and {ln}; prior lap pace delta: {pace_adv_s or 0.0:+.3f}s; tyre delta: {tyre_age_delta:+d} laps.",
+                }
+            ]
+
+        alt_explanations = [
+            "ERS battery deployment/clipping differences cannot be directly observed from public telemetry channels.",
+            "Defender tyre thermal state or fuel-saving lift-and-coast may contribute alongside raw pace delta.",
+        ]
+
+        return {
+            "overtake_id": oid,
+            "encounter_id": f"ENC-{season}-{round_number:02d}-L{ln-1:02d}-{att}-{dfn}",
+            "season": season,
+            "round_number": round_number,
+            "circuit_id": circuit_id,
+            "lap_number": ln,
+            "event_time_s": event_time_s,
+            "attacker": att,
+            "defender": dfn,
+            "attacker_constructor": str(curr_att["constructor_id"]),
+            "defender_constructor": str(curr_def["constructor_id"]),
+            "new_position": int(curr_att["position"]),
+            "event_class": "GENUINE_ON_TRACK",
+            "is_genuine_on_track": True,
+            "confidence": confidence,
+            "origin_corner": origin_corner,
+            "completion_corner": completion_corner,
+            "track_distance_m": track_dist,
+            "speed_delta_kmh": speed_delta,
+            "closing_rate_sps": pace_adv_s,
+            "attacker_compound": str(curr_att.get("compound") or "UNKNOWN"),
+            "defender_compound": str(curr_def.get("compound") or "UNKNOWN"),
+            "tyre_age_delta": tyre_age_delta,
+            "drs_or_assist": drs_assist,
+            "autopsy_json": json.dumps(
+                {
+                    "stages": autopsy_stages,
+                    "prior_lap_pace_delta_s": pace_adv_s,
+                    "tyre_age_delta_laps": tyre_age_delta,
+                    "alternative_explanations": alt_explanations,
+                    "telemetry_verified": bool(t_att is not None and t_def is not None),
+                }
+            ),
+        }
+
+    def get_autopsy(self, overtake_id: str) -> Dict[str, Any]:
+        rows = self.duck.query("SELECT * FROM overtakes WHERE overtake_id = ?", [overtake_id])
+        if not rows:
+            return {"found": False}
+        ov = rows[0]
+        ov["autopsy"] = json.loads(ov.pop("autopsy_json") or "{}")
+
+        # Fetch +-1 lap telemetry trace if available
+        season, rnd, ln = ov["season"], ov["round_number"], ov["lap_number"]
+        att, dfn = ov["attacker"], ov["defender"]
+        tel_comparison = []
+        if self.duck.telemetry_path(season, rnd, "R").exists():
+            df = self.duck.query_telemetry_parquet(
+                season,
+                rnd,
+                "R",
+                sql_where="driver_code IN (?, ?) AND lap_number BETWEEN ? AND ?",
+                params=[att, dfn, max(1, ln - 1), ln],
+            )
+            if not df.empty:
+                for drv, grp in df.groupby("driver_code"):
+                    g = grp.sort_values("session_time_s")
+                    step = max(1, len(g) // 160)
+                    g = g.iloc[::step]
+                    tel_comparison.append(
+                        {
+                            "driver_code": str(drv),
+                            "session_time_s": [round(float(v), 2) for v in g["session_time_s"]],
+                            "speed_kmh": [round(float(v), 1) if pd.notna(v) else None for v in g["speed_kmh"]],
+                            "throttle_pct": [round(float(v), 1) if pd.notna(v) else None for v in g["throttle_pct"]],
+                            "brake": [int(bool(v)) for v in g["brake"]],
+                            "gear": [int(v) for v in g["gear"]],
+                            "x": [round(float(v), 1) if pd.notna(v) else None for v in g["x"]],
+                            "y": [round(float(v), 1) if pd.notna(v) else None for v in g["y"]],
+                        }
+                    )
+
+        circuit = self.sqlite.get_circuit(ov["circuit_id"])
+        return {"found": True, "overtake": ov, "telemetry": tel_comparison, "circuit": circuit}

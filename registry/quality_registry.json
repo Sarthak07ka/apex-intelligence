@@ -1,0 +1,17 @@
+{
+  "capabilities": {
+    "historical_acquisition": {"status": "not_started", "criteria": "Resumable manifest, 2022-2026 calendars verified, multi-race telemetry cached and checksummed.", "measured_results": null, "weaknesses": []},
+    "database_architecture": {"status": "not_started", "criteria": "DuckDB+Parquet analytical queries <150ms, SQLite WAL ACID state, schema versioned.", "measured_results": null, "weaknesses": []},
+    "circuit_intelligence": {"status": "not_started", "criteria": "Accurate circuit geometry, numbered corners, map-matching, cross-corner opportunity network.", "measured_results": null, "weaknesses": []},
+    "race_reconstruction": {"status": "not_started", "criteria": "Synchronised multi-driver timeline, observed vs interpolated flags, smooth replay.", "measured_results": null, "weaknesses": []},
+    "overtaking_intelligence": {"status": "not_started", "criteria": "Generalisable overtake classifier validated against adjudicated cases, precision/recall >= 0.85, autopsy chains.", "measured_results": null, "weaknesses": []},
+    "incident_intelligence": {"status": "not_started", "criteria": "Race control + telemetry incident classification with exposure denominators.", "measured_results": null, "weaknesses": []},
+    "driver_constructor_intelligence": {"status": "not_started", "criteria": "Multidimensional Driver DNA + teammate residualisation + Constructor Weakness Explorer.", "measured_results": null, "weaknesses": []},
+    "tyre_intelligence": {"status": "not_started", "criteria": "Fuel/track-adjusted stint degradation + quantile forecasts.", "measured_results": null, "weaknesses": []},
+    "predictive_intelligence": {"status": "not_started", "criteria": "Zero leakage audited, chronological race-grouped validation, calibration + baseline comparison, release gates enforced.", "measured_results": null, "weaknesses": []},
+    "strategy_simulation": {"status": "not_started", "criteria": "Deterministic + Monte Carlo simulator benchmarked against historical races + Virtual Pit Wall.", "measured_results": null, "weaknesses": []},
+    "original_research": {"status": "not_started", "criteria": "Reproducible statistical studies with CIs, confounding controls, negative findings, and evidence graph.", "measured_results": null, "weaknesses": []},
+    "live_intelligence": {"status": "not_started", "criteria": "OpenF1 live adapter, historical stream emulator with fault injection, prospective forecast logging, live Virtual Pit Wall.", "measured_results": null, "weaknesses": []},
+    "frontend_experience": {"status": "not_started", "criteria": "Distinctive APEX workstation UI, real backend integration across all workspaces, verified in real headless browser desktop+mobile.", "measured_results": null, "weaknesses": []}
+  }
+}

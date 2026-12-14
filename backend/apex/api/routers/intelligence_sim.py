@@ -1,0 +1,134 @@
+from __future__ import annotations
+
+from typing import List, Optional
+
+from fastapi import APIRouter, Query
+from pydantic import BaseModel, Field
+
+from apex.api.deps import get_duck
+from apex.processing.drivers_constructors import DriverConstructorIntelligence
+from apex.processing.tyres import TyreIntelligenceEngine
+from apex.simulation.pit_wall import VirtualPitWallEngine
+from apex.simulation.strategy_engine import StrategySimulator
+
+router = APIRouter(prefix="/api/v1", tags=["intelligence-simulation"])
+
+
+class PitStopInput(BaseModel):
+    pit_lap: int = Field(ge=1, le=100)
+    next_compound: str = Field(pattern="^(SOFT|MEDIUM|HARD|INTERMEDIATE|WET)$")
+
+
+class SimulationRequest(BaseModel):
+    season: int = Field(ge=2022, le=2030)
+    round_number: int = Field(ge=1, le=30)
+    driver_code: str = Field(min_length=2, max_length=5)
+    pit_stops: List[PitStopInput] = Field(default_factory=list)
+    from_lap: int = Field(default=1, ge=1, le=100)
+    pit_loss_s: Optional[float] = Field(default=None, ge=10.0, le=45.0)
+    sc_probability_per_lap: float = Field(default=0.018, ge=0.0, le=0.25)
+    traffic_penalty_s: float = Field(default=0.45, ge=0.0, le=3.0)
+    deg_multiplier: float = Field(default=1.0, ge=0.3, le=3.0)
+    n_monte_carlo: int = Field(default=200, ge=20, le=1000)
+
+
+@router.get("/drivers")
+def list_driver_profiles(season: Optional[int] = None, driver: Optional[str] = None) -> dict:
+    duck = get_duck()
+    where = ["1=1"]
+    params = []
+    if season is not None:
+        where.append("season = ?")
+        params.append(season)
+    if driver:
+        where.append("driver_code = ?")
+        params.append(driver.upper())
+    rows = duck.query(
+        f"""
+        SELECT * FROM driver_profiles
+        WHERE {' AND '.join(where)}
+        ORDER BY season DESC, race_pace_z DESC
+        """,
+        params,
+    )
+    return {"count": len(rows), "drivers": rows}
+
+
+@router.get("/drivers/{driver_code}/history")
+def get_driver_history(driver_code: str) -> dict:
+    duck = get_duck()
+    d = driver_code.upper()
+    profiles = duck.query(
+        "SELECT * FROM driver_profiles WHERE driver_code=? ORDER BY season ASC", [d]
+    )
+    races = duck.query(
+        """
+        SELECT sr.season, sr.round_number, r.race_name, sr.constructor_id,
+               sr.grid_position, sr.position, sr.points, sr.status
+        FROM session_results sr
+        JOIN races r ON sr.season = r.season AND sr.round_number = r.round_number
+        WHERE sr.driver_code = ? AND sr.session_code = 'R'
+        ORDER BY sr.season DESC, sr.round_number DESC
+        LIMIT 40
+        """,
+        [d],
+    )
+    return {"driver_code": d, "seasonal_profiles": profiles, "recent_races": races}
+
+
+@router.get("/constructors")
+def list_constructors(season: Optional[int] = None) -> dict:
+    eng = DriverConstructorIntelligence(get_duck())
+    return {"constructors": eng.get_constructor_weaknesses(season)}
+
+
+@router.get("/tyres/race/{season}/{round_number}")
+def get_race_tyre_stints(season: int, round_number: int) -> dict:
+    eng = TyreIntelligenceEngine(get_duck())
+    return {"season": season, "round_number": round_number, "stints": eng.analyze_race_stints(season, round_number)}
+
+
+@router.get("/tyres/benchmarks")
+def get_tyre_benchmarks(circuit_id: Optional[str] = None) -> dict:
+    eng = TyreIntelligenceEngine(get_duck())
+    return {"circuit_id": circuit_id, "benchmarks": eng.get_compound_benchmarks(circuit_id)}
+
+
+@router.get("/tyres/forecast")
+def forecast_tyre_stint(
+    compound: str = Query("MEDIUM"),
+    current_tyre_age: int = Query(10, ge=0, le=70),
+    base_lap_ms: float = Query(90000.0, ge=50000.0, le=180000.0),
+    horizon_laps: int = Query(15, ge=1, le=50),
+    circuit_id: Optional[str] = None,
+) -> dict:
+    eng = TyreIntelligenceEngine(get_duck())
+    return eng.forecast_stint(compound, current_tyre_age, base_lap_ms, horizon_laps, circuit_id)
+
+
+@router.post("/strategy/simulate")
+def simulate_strategy(req: SimulationRequest) -> dict:
+    sim = StrategySimulator(get_duck())
+    return sim.simulate_race_strategy(
+        season=req.season,
+        round_number=req.round_number,
+        driver_code=req.driver_code,
+        pit_stops=[s.model_dump() for s in req.pit_stops],
+        from_lap=req.from_lap,
+        pit_loss_s=req.pit_loss_s,
+        sc_probability_per_lap=req.sc_probability_per_lap,
+        traffic_penalty_s=req.traffic_penalty_s,
+        deg_multiplier=req.deg_multiplier,
+        n_monte_carlo=req.n_monte_carlo,
+    )
+
+
+@router.get("/pitwall/briefing")
+def get_pit_wall_briefing(
+    season: int,
+    round_number: int,
+    lap_number: int = Query(20, ge=1, le=90),
+    driver_code: str = Query("VER"),
+) -> dict:
+    eng = VirtualPitWallEngine(get_duck())
+    return eng.get_pit_wall_briefing(season, round_number, lap_number, driver_code)

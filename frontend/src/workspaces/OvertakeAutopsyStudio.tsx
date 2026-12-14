@@ -1,0 +1,239 @@
+import React, { useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { Play } from "lucide-react";
+import { apiGet } from "../api/client";
+import { StatusBadge, TyrePill } from "../components/StatusBadge";
+import { useApex } from "../state/ApexContext";
+import type { OvertakeRecord } from "../types/apex";
+
+export const OvertakeAutopsyStudio: React.FC = () => {
+  const { overtakeId } = useParams<{ overtakeId?: string }>();
+  const { season, roundNumber } = useApex();
+  const nav = useNavigate();
+  const [overtakes, setOvertakes] = useState<OvertakeRecord[]>([]);
+  const [genuineOnly, setGenuineOnly] = useState(true);
+  const [selectedId, setSelectedId] = useState<string | null>(overtakeId || null);
+  const [autopsy, setAutopsy] = useState<any>(null);
+
+  useEffect(() => {
+    if (!season) return;
+    const ctrl = new AbortController();
+    apiGet(`/overtakes?season=${season}&round_number=${roundNumber}&genuine_only=${genuineOnly}&limit=120`, ctrl.signal)
+      .then((res) => {
+        const list = res.overtakes || [];
+        setOvertakes(list);
+        if (!selectedId && list.length > 0) setSelectedId(list[0].overtake_id);
+      })
+      .catch(() => {});
+    return () => ctrl.abort();
+  }, [season, roundNumber, genuineOnly]);
+
+  useEffect(() => {
+    if (!selectedId) {
+      setAutopsy(null);
+      return;
+    }
+    const ctrl = new AbortController();
+    apiGet(`/overtakes/${selectedId}/autopsy`, ctrl.signal)
+      .then(setAutopsy)
+      .catch(() => setAutopsy(null));
+    return () => ctrl.abort();
+  }, [selectedId]);
+
+  const ov = autopsy?.overtake;
+  const aut = ov?.autopsy || {};
+  const tel: any[] = autopsy?.telemetry || [];
+
+  return (
+    <div className="space-y-4">
+      <div className="apex-panel p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <span className="apex-label">FORENSIC POSITION-EXCHANGE INVESTIGATION</span>
+          <h1 className="text-base font-semibold text-[#EDF2F7]">Overtake Autopsy Studio</h1>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setGenuineOnly(true)}
+            className={`px-2.5 py-1 rounded text-xs border ${
+              genuineOnly ? "bg-[#10B981]/15 border-[#10B981]/40 text-[#10B981]" : "bg-[#141920] border-[#1E2631] text-[#94A3B8]"
+            }`}
+          >
+            Genuine On-Track Only
+          </button>
+          <button
+            onClick={() => setGenuineOnly(false)}
+            className={`px-2.5 py-1 rounded text-xs border ${
+              !genuineOnly ? "bg-[#F59E0B]/15 border-[#F59E0B]/40 text-[#F59E0B]" : "bg-[#141920] border-[#1E2631] text-[#94A3B8]"
+            }`}
+          >
+            Include Pit / L1 / SC Swaps
+          </button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+        {/* Overtakes Event List */}
+        <div className="xl:col-span-5 apex-panel overflow-hidden">
+          <div className="px-3 py-2 border-b border-[#1E2631] flex items-center justify-between">
+            <span className="apex-label">CLASSIFIED EVENTS ({overtakes.length})</span>
+          </div>
+          <div className="max-h-[540px] overflow-y-auto apex-scrollbar divide-y divide-[#1E2631]/60">
+            {overtakes.map((o) => (
+              <button
+                key={o.overtake_id}
+                onClick={() => setSelectedId(o.overtake_id)}
+                className={`w-full text-left px-3 py-2.5 hover:bg-[#141920] transition-colors ${
+                  selectedId === o.overtake_id ? "bg-[#00D2BE]/10 border-l-2 border-l-[#00D2BE]" : ""
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-mono-num text-xs font-semibold">
+                    <span className="text-[#00D2BE]">{o.attacker}</span>
+                    <span className="text-[#64748B] mx-1">&gt;</span>
+                    <span className="text-[#EDF2F7]">{o.defender}</span>
+                    <span className="text-[#64748B] ml-2">P{o.new_position}</span>
+                  </span>
+                  <StatusBadge status={o.is_genuine_on_track ? "VALIDATED" : "RESEARCH_ONLY"} label={o.event_class} />
+                </div>
+                <div className="flex items-center justify-between mt-1 text-[11px] font-mono-num text-[#94A3B8]">
+                  <span>Lap {o.lap_number} · Corner {o.completion_corner ?? "--"}</span>
+                  <span>Conf {(o.confidence * 100).toFixed(0)}%</span>
+                </div>
+              </button>
+            ))}
+            {overtakes.length === 0 && (
+              <div className="p-6 text-xs text-[#94A3B8] text-center">
+                No classified overtakes found for {season} R{roundNumber}. Try another telemetry-supported race.
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Forensic Autopsy Detail */}
+        <div className="xl:col-span-7 space-y-4">
+          {ov ? (
+            <>
+              <div className="apex-panel p-4 space-y-4">
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#1E2631] pb-3">
+                  <div>
+                    <div className="font-mono-num text-[11px] text-[#00D2BE]">{ov.overtake_id}</div>
+                    <h2 className="text-lg font-semibold text-[#EDF2F7]">
+                      {ov.attacker} overtakes {ov.defender} for P{ov.new_position} (Lap {ov.lap_number})
+                    </h2>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <StatusBadge status={ov.is_genuine_on_track ? "OBSERVED" : "INTERPOLATED"} label={`${ov.event_class} · ${(ov.confidence * 100).toFixed(0)}%`} />
+                    <button
+                      onClick={() => nav("/replay")}
+                      className="px-2 py-0.5 rounded bg-[#141920] border border-[#2C3746] hover:border-[#00D2BE] text-[11px] font-mono-num inline-flex items-center gap-1"
+                    >
+                      <Play className="w-2.5 h-2.5 text-[#00D2BE]" /> Replay
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  <div className="apex-well p-2.5">
+                    <div className="apex-label">ORIGIN → COMPLETION</div>
+                    <div className="text-sm font-mono-num font-bold text-[#10B981] mt-0.5">
+                      T{ov.origin_corner ?? "?"} → T{ov.completion_corner ?? "?"}
+                    </div>
+                  </div>
+                  <div className="apex-well p-2.5">
+                    <div className="apex-label">SPEED DELTA</div>
+                    <div className="text-sm font-mono-num font-bold text-[#00D2BE] mt-0.5">
+                      {ov.speed_delta_kmh !== null ? `${ov.speed_delta_kmh > 0 ? "+" : ""}${ov.speed_delta_kmh} km/h` : "--"}
+                    </div>
+                  </div>
+                  <div className="apex-well p-2.5">
+                    <div className="apex-label">TYRE MATCHUP</div>
+                    <div className="flex items-center gap-1 mt-1">
+                      <TyrePill compound={ov.attacker_compound} />
+                      <span className="text-[10px] text-[#64748B]">vs</span>
+                      <TyrePill compound={ov.defender_compound} />
+                    </div>
+                  </div>
+                  <div className="apex-well p-2.5">
+                    <div className="apex-label">ASSIST / AGE DELTA</div>
+                    <div className="text-sm font-mono-num font-bold text-[#EDF2F7] mt-0.5">
+                      {ov.drs_or_assist ? "ASSIST ON" : "NO ASSIST"} · {ov.tyre_age_delta >= 0 ? `+${ov.tyre_age_delta}` : ov.tyre_age_delta}L
+                    </div>
+                  </div>
+                </div>
+
+                {/* Causal Evidence Chain */}
+                <div>
+                  <div className="apex-label mb-2">STRUCTURED EVIDENCE CHAIN</div>
+                  <div className="space-y-2">
+                    {(aut.stages || []).map((st: any, i: number) => (
+                      <div key={i} className="apex-well p-3 flex items-start gap-3">
+                        <div className="px-2 py-0.5 rounded bg-[#00D2BE]/15 text-[#00D2BE] font-mono-num text-[10px] font-semibold shrink-0">
+                          {st.stage}
+                        </div>
+                        <div className="text-xs text-[#EDF2F7]">
+                          {st.corner && <span className="font-mono-num text-[#10B981] mr-2">[T{st.corner}]</span>}
+                          {st.detail}
+                        </div>
+                      </div>
+                    ))}
+                    {aut.classification_reason && (
+                      <div className="apex-well p-3 text-xs text-[#F59E0B]">{aut.classification_reason}</div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Alternative Explanations */}
+                {aut.alternative_explanations && (
+                  <div className="apex-well p-3 border-[#F59E0B]/30">
+                    <div className="apex-label text-[#F59E0B] mb-1">ALTERNATIVE HYPOTHESES & LIMITATIONS</div>
+                    <ul className="list-disc pl-4 text-xs text-[#94A3B8] space-y-0.5">
+                      {aut.alternative_explanations.map((ax: string, i: number) => (
+                        <li key={i}>{ax}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+
+              {/* Telemetry Speed Comparison SVG */}
+              {tel.length >= 2 && (
+                <div className="apex-panel p-4">
+                  <div className="apex-label mb-2">PASS WINDOW SPEED TRACE (LAPS {Math.max(1, ov.lap_number - 1)}–{ov.lap_number})</div>
+                  <svg viewBox="0 0 700 170" className="w-full h-auto">
+                    {tel.map((tr, idx) => {
+                      const tArr: number[] = tr.session_time_s || [];
+                      const sArr: number[] = tr.speed_kmh || [];
+                      if (tArr.length < 2) return null;
+                      const tMin = Math.min(...tel.flatMap((x) => x.session_time_s || []));
+                      const tMax = Math.max(...tel.flatMap((x) => x.session_time_s || []));
+                      const col = idx === 0 ? "#00D2BE" : "#F59E0B";
+                      const pts = tArr
+                        .map((t, i) => {
+                          const x = 35 + ((t - tMin) / (tMax - tMin || 1)) * 650;
+                          const y = 150 - ((sArr[i] || 0) / 350) * 130;
+                          return `${x.toFixed(1)},${y.toFixed(1)}`;
+                        })
+                        .join(" ");
+                      return <polyline key={tr.driver_code} fill="none" stroke={col} strokeWidth="1.6" points={pts} />;
+                    })}
+                  </svg>
+                  <div className="flex gap-4 text-[11px] font-mono-num mt-1">
+                    {tel.map((tr, i) => (
+                      <span key={tr.driver_code} style={{ color: i === 0 ? "#00D2BE" : "#F59E0B" }}>
+                        ● {tr.driver_code}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="apex-panel p-8 text-center text-xs text-[#94A3B8]">
+              Select an overtaking event from the left panel to inspect its full forensic autopsy.
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};

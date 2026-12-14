@@ -1,0 +1,395 @@
+from __future__ import annotations
+
+import pickle
+import time
+from collections import deque
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Deque, Dict, List, Optional, Tuple
+
+import numpy as np
+
+from apex.db.sqlite_store import SQLiteStore
+from apex.live.providers import LiveStreamProvider
+from apex.models.backtester import _predict_overtake_artifact
+
+
+class LiveStreamProcessor:
+    """
+    Stateful real-time stream reducer with deduplication, out-of-order handling,
+    live encounter/overtake forecasting, prospective logging, and evidence-based alerts.
+    """
+
+    def __init__(self, provider: LiveStreamProvider, sqlite: Optional[SQLiteStore] = None) -> None:
+        self.provider = provider
+        self.sqlite = sqlite or SQLiteStore()
+
+        self.drivers: Dict[str, Dict[str, Any]] = {}
+        self.weather: Dict[str, Any] = {}
+        self.race_control: Deque[Dict[str, Any]] = deque(maxlen=40)
+        self.alerts: Deque[Dict[str, Any]] = deque(maxlen=50)
+        self.forecasts: List[Dict[str, Any]] = []
+        self.active_encounters: List[Dict[str, Any]] = []
+
+        self._seen_keys: Deque[Tuple[str, str, str]] = deque(maxlen=4000)
+        self._seen_set: set[Tuple[str, str, str]] = set()
+        self._last_channel_ts: Dict[str, str] = {}
+        self._last_update_wall: float = time.monotonic()
+        self._stats = {
+            "events_processed": 0,
+            "duplicates_dropped": 0,
+            "out_of_order_dropped": 0,
+            "last_process_latency_ms": 0.0,
+        }
+        self._pending_horizon_checks: Dict[str, Dict[str, Any]] = {}
+        self._overtake_model_meta, self._overtake_artifact = self._load_operational_overtake_model()
+
+    def _load_operational_overtake_model(self) -> Tuple[Optional[Dict[str, Any]], Any]:
+        models = self.sqlite.list_models(target="overtake_3laps")
+        op = [m for m in models if m["stage"] == "OPERATIONAL"]
+        meta = op[0] if op else None
+        if meta and meta.get("artifact_path") and Path(meta["artifact_path"]).exists():
+            with open(meta["artifact_path"], "rb") as f:
+                return meta, pickle.load(f)
+        return None, None
+
+    def tick(self) -> Dict[str, Any]:
+        events = self.provider.poll_events()
+        return self.process_events(events)
+
+    def process_events(self, events: List[Dict[str, Any]]) -> Dict[str, Any]:
+        t0 = time.perf_counter()
+        meta = self.provider.get_session_metadata()
+        season = int(meta.get("season") or meta.get("year") or 2026)
+        round_num = int(meta.get("round_number") or 1)
+        session_key = f"{'EMUL' if self.provider.is_emulated else 'LIVE'}-{season}-{round_num:02d}"
+
+        if events:
+            self._last_update_wall = time.monotonic()
+
+        for ev in events:
+            ch = str(ev["channel"])
+            ev_ts = str(ev["event_ts"])
+            p = ev["payload"]
+            drv_key = str(p.get("driver_code") or p.get("driver_number") or "GLOBAL")
+            dedup_k = (ch, drv_key, ev_ts)
+
+            # Deduplicate identical messages
+            if dedup_k in self._seen_set:
+                self._stats["duplicates_dropped"] += 1
+                continue
+            if len(self._seen_keys) == self._seen_keys.maxlen:
+                oldest = self._seen_keys.popleft()
+                self._seen_set.discard(oldest)
+            self._seen_keys.append(dedup_k)
+            self._seen_set.add(dedup_k)
+
+            # Out-of-order protection per (channel, driver)
+            chan_drv_k = f"{ch}:{drv_key}"
+            prev_ts = self._last_channel_ts.get(chan_drv_k)
+            if prev_ts is not None and ev_ts < prev_ts:
+                self._stats["out_of_order_dropped"] += 1
+                continue
+            self._last_channel_ts[chan_drv_k] = ev_ts
+            self._stats["events_processed"] += 1
+
+            if ch == "lap":
+                self._apply_lap(p, session_key)
+            elif ch == "telemetry":
+                self._apply_telemetry(p)
+            elif ch == "weather":
+                self._apply_weather(p, session_key)
+            elif ch == "race_control":
+                self._apply_race_control(p, session_key)
+            elif ch == "position":
+                self._apply_openf1_position(p)
+            elif ch == "intervals":
+                self._apply_openf1_interval(p)
+
+        if events:
+            self._update_encounters_and_forecasts(season, round_num, session_key)
+
+        lat_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        self._stats["last_process_latency_ms"] = lat_ms
+        return self.get_state_snapshot()
+
+    def _apply_lap(self, p: Dict[str, Any], session_key: str) -> None:
+        drv = str(p["driver_code"])
+        st = self.drivers.setdefault(drv, {"driver_code": drv})
+        prev_lap_ms = st.get("last_lap_ms")
+        prev_pos = st.get("position")
+        st.update(
+            {
+                "driver_code": drv,
+                "driver_number": p.get("driver_number"),
+                "constructor_id": p.get("constructor_id", st.get("constructor_id", "unknown")),
+                "lap_number": p.get("lap_number"),
+                "position": p.get("position"),
+                "last_lap_ms": p.get("lap_time_ms"),
+                "prev_lap_ms": prev_lap_ms,
+                "compound": p.get("compound", st.get("compound", "UNKNOWN")),
+                "tyre_life": p.get("tyre_life"),
+                "stint": p.get("stint"),
+                "in_pit": p.get("in_pit", False),
+                "track_status": p.get("track_status", "1"),
+                "gap_to_leader_s": p.get("gap_to_leader_s"),
+                "prev_interval_s": st.get("interval_s"),
+                "interval_s": p.get("interval_s"),
+            }
+        )
+        # Alert on old tyres (>26 laps Soft or >34 laps Medium)
+        age = st.get("tyre_life") or 0
+        comp = str(st.get("compound") or "")
+        if (comp == "SOFT" and age >= 22) or (comp == "MEDIUM" and age >= 32):
+            self._emit_alert(
+                f"TYRE-{session_key}-{drv}-L{st.get('lap_number')}",
+                session_key,
+                "TYRE_CLIFF_RISK",
+                "MEDIUM",
+                drv,
+                f"{drv} high tyre age ({age}L {comp})",
+                f"Stint age exceeded compound threshold on lap {st.get('lap_number')}; elevated pace drop-off risk.",
+                {"compound": comp, "tyre_age": age, "lap": st.get("lap_number")},
+            )
+
+    def _apply_telemetry(self, p: Dict[str, Any]) -> None:
+        drv = str(p["driver_code"])
+        st = self.drivers.setdefault(drv, {"driver_code": drv})
+        st.update(
+            {
+                "x": p.get("x"),
+                "y": p.get("y"),
+                "speed_kmh": p.get("speed_kmh"),
+                "gear": p.get("gear"),
+                "throttle_pct": p.get("throttle_pct"),
+                "brake": p.get("brake"),
+                "provenance": p.get("provenance", "observed"),
+            }
+        )
+
+    def _apply_weather(self, p: Dict[str, Any], session_key: str) -> None:
+        prev_rain = self.weather.get("rainfall")
+        self.weather = p
+        if prev_rain is False and p.get("rainfall") is True:
+            self._emit_alert(
+                f"WX-{session_key}-RAIN",
+                session_key,
+                "WEATHER_CHANGE",
+                "HIGH",
+                None,
+                "Rainfall detected on circuit",
+                "Track weather sensor switched to rainfall=True; evaluate Intermediate crossover window.",
+                p,
+            )
+
+    def _apply_race_control(self, p: Dict[str, Any], session_key: str) -> None:
+        self.race_control.appendleft(p)
+        msg = str(p.get("message") or "").upper()
+        if any(k in msg for k in ("SAFETY CAR", "VIRTUAL SAFETY CAR", "RED FLAG")):
+            self._emit_alert(
+                f"RC-{session_key}-{p.get('lap_number')}-{msg[:12]}",
+                session_key,
+                "RACE_CONTROL",
+                "HIGH",
+                None,
+                "Race Control Neutralisation",
+                str(p.get("message") or ""),
+                p,
+            )
+
+    def _apply_openf1_position(self, p: Dict[str, Any]) -> None:
+        dnum = str(p.get("driver_number") or "")
+        if not dnum:
+            return
+        st = self.drivers.setdefault(dnum, {"driver_code": f"#{dnum}", "driver_number": p.get("driver_number")})
+        st["position"] = p.get("position")
+
+    def _apply_openf1_interval(self, p: Dict[str, Any]) -> None:
+        dnum = str(p.get("driver_number") or "")
+        if not dnum:
+            return
+        st = self.drivers.setdefault(dnum, {"driver_code": f"#{dnum}", "driver_number": p.get("driver_number")})
+        st["prev_interval_s"] = st.get("interval_s")
+        st["interval_s"] = p.get("interval")
+        st["gap_to_leader_s"] = p.get("gap_to_leader")
+
+    def _update_encounters_and_forecasts(self, season: int, round_num: int, session_key: str) -> None:
+        ordered = sorted(
+            [d for d in self.drivers.values() if d.get("position") is not None],
+            key=lambda d: d["position"],
+        )
+        encounters: List[Dict[str, Any]] = []
+        forecasts: List[Dict[str, Any]] = []
+
+        # Score any expired prospective forecasts (+3 laps elapsed)
+        cur_max_lap = max((d.get("lap_number") or 0 for d in ordered), default=0)
+        to_score = [k for k, v in self._pending_horizon_checks.items() if cur_max_lap >= v["target_lap"]]
+        for fid in to_score:
+            chk = self._pending_horizon_checks.pop(fid)
+            att_d = self.drivers.get(chk["attacker"])
+            def_d = self.drivers.get(chk["defender"])
+            if att_d and def_d and att_d.get("position") and def_d.get("position"):
+                actual = 1.0 if int(att_d["position"]) < int(def_d["position"]) else 0.0
+                brier = round((chk["prob"] - actual) ** 2, 4)
+                self.sqlite.score_prospective_forecast(fid, actual, brier_score=brier)
+
+        for i in range(1, len(ordered)):
+            att = ordered[i]
+            dfn = ordered[i - 1]
+            gap = att.get("interval_s")
+            if gap is None or gap <= 0.0 or gap > 3.0:
+                continue
+
+            prev_gap = att.get("prev_interval_s") or gap
+            closing = round(float(prev_gap) - float(gap), 3)
+            att_lt = att.get("last_lap_ms") or 90000.0
+            def_lt = dfn.get("last_lap_ms") or 90000.0
+            pace_delta = round((float(def_lt) - float(att_lt)) / 1000.0, 3)
+            att_age = int(att.get("tyre_life") or 10)
+            def_age = int(dfn.get("tyre_life") or 10)
+            lap_n = int(att.get("lap_number") or 1)
+            is_neut = any(c in str(att.get("track_status") or "1") for c in ("4", "5", "6", "7"))
+
+            encounters.append(
+                {
+                    "attacker": att["driver_code"],
+                    "defender": dfn["driver_code"],
+                    "position_battle": f"P{dfn['position']}-P{att['position']}",
+                    "interval_s": round(float(gap), 3),
+                    "closing_rate_s": closing,
+                    "tyre_age_delta": def_age - att_age,
+                }
+            )
+
+            # Generate operational overtake forecast
+            if self._overtake_artifact is not None and not is_neut and lap_n >= 3:
+                x_vec = np.array(
+                    [[
+                        float(gap),
+                        float(prev_gap),
+                        closing,
+                        pace_delta,
+                        pace_delta,
+                        att_age,
+                        def_age,
+                        def_age - att_age,
+                        0,
+                        min(1.0, lap_n / 58.0),
+                        1 if float(gap) <= 1.05 else 0,
+                        int(att["position"]),
+                        0,
+                    ]],
+                    dtype=float,
+                )
+                prob = float(np.clip(_predict_overtake_artifact(self._overtake_artifact, x_vec)[0], 0.01, 0.99))
+                forecasts.append(
+                    {
+                        "attacker": att["driver_code"],
+                        "defender": dfn["driver_code"],
+                        "lap_number": lap_n,
+                        "interval_s": round(float(gap), 3),
+                        "closing_rate_s": closing,
+                        "predicted_prob": round(prob, 4),
+                        "model_id": self._overtake_model_meta["model_id"],
+                        "validation_status": self._overtake_model_meta["stage"],
+                        "abstained": False,
+                    }
+                )
+                # Log immutable prospective forecast BEFORE +3 laps occur
+                fid = f"{session_key}-L{lap_n:02d}-{att['driver_code']}-{dfn['driver_code']}"
+                if fid not in self._pending_horizon_checks:
+                    self._pending_horizon_checks[fid] = {
+                        "attacker": att["driver_code"],
+                        "defender": dfn["driver_code"],
+                        "target_lap": lap_n + 3,
+                        "prob": round(prob, 4),
+                    }
+                    self.sqlite.record_prospective_forecast(
+                        {
+                            "forecast_id": fid,
+                            "mode": "EMULATOR" if self.provider.is_emulated else "LIVE",
+                            "model_id": self._overtake_model_meta["model_id"],
+                            "season": season,
+                            "round_number": round_num,
+                            "session_code": "R",
+                            "prediction_ts": datetime.now(timezone.utc).isoformat(),
+                            "lap_number": lap_n,
+                            "horizon": "3_LAPS",
+                            "subject_key": f"{att['driver_code']}>{dfn['driver_code']}",
+                            "predicted_prob": round(prob, 4),
+                            "ci_low": round(max(0.0, prob - 0.14), 3),
+                            "ci_high": round(min(1.0, prob + 0.14), 3),
+                            "features": {"interval_s": float(gap), "closing_rate_s": closing, "tyre_age_delta": def_age - att_age},
+                        }
+                    )
+
+                if prob >= 0.52:
+                    self._emit_alert(
+                        f"OVT-{session_key}-L{lap_n}-{att['driver_code']}-{dfn['driver_code']}",
+                        session_key,
+                        "OVERTAKE_THREAT",
+                        "HIGH" if prob >= 0.68 else "MEDIUM",
+                        att["driver_code"],
+                        f"{att['driver_code']} attacking {dfn['driver_code']} ({prob*100:.0f}%)",
+                        f"Gap {gap:.2f}s (closing {closing:+.2f}s/lap, tyre delta {def_age - att_age:+d}L). Operational model {self._overtake_model_meta['model_id']}.",
+                        {"prob": round(prob, 3), "gap": gap, "closing": closing},
+                    )
+
+        self.active_encounters = encounters
+        self.forecasts = sorted(forecasts, key=lambda x: x["predicted_prob"], reverse=True)
+
+    def _emit_alert(
+        self,
+        alert_id: str,
+        session_key: str,
+        alert_type: str,
+        severity: str,
+        driver_code: Optional[str],
+        title: str,
+        message: str,
+        evidence: Dict[str, Any],
+    ) -> None:
+        alert = {
+            "alert_id": alert_id,
+            "session_key": session_key,
+            "alert_type": alert_type,
+            "severity": severity,
+            "driver_code": driver_code,
+            "title": title,
+            "message": message,
+            "evidence": evidence,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        }
+        if self.sqlite.insert_alert(alert):
+            self.alerts.appendleft(alert)
+
+    def get_state_snapshot(self) -> Dict[str, Any]:
+        p_health = self.provider.health()
+        freshness_s = round(time.monotonic() - self._last_update_wall, 1)
+        if not p_health.get("connected", True):
+            conn_state = "DISCONNECTED"
+        elif freshness_s > 15.0 and not p_health.get("paused", False):
+            conn_state = "STALE"
+        elif self._stats["duplicates_dropped"] > 0 or self._stats["out_of_order_dropped"] > 0:
+            conn_state = "DEGRADED_RECOVERED"
+        else:
+            conn_state = "HEALTHY"
+
+        tower = sorted(
+            self.drivers.values(),
+            key=lambda d: (d.get("position") is None, d.get("position") or 999),
+        )
+        return {
+            "mode": "HISTORICAL_EMULATOR" if self.provider.is_emulated else "LIVE_STREAM",
+            "session": self.provider.get_session_metadata(),
+            "connection_health": conn_state,
+            "freshness_s": freshness_s,
+            "provider_health": p_health,
+            "stats": self._stats,
+            "timing_tower": tower,
+            "weather": self.weather,
+            "race_control": list(self.race_control)[:10],
+            "active_encounters": self.active_encounters,
+            "overtake_forecasts": self.forecasts,
+            "alerts": list(self.alerts)[:15],
+        }

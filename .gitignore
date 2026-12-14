@@ -1,0 +1,21 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Node
+frontend/node_modules/
+frontend/dist/
+
+# Data caches & large local databases (acquire reproducibly via CLI)
+data/
+*.log
+
+# Secrets
+.env
+.env.local
+
+# OS
+.DS_Store
