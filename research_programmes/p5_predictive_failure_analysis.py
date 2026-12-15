@@ -47,6 +47,7 @@ def _kalman_steady_state_gain(R: float = 0.045, q_level: float = 0.008, q_slope:
 def run_programme_5(sandbox: ReadOnlyDevSandbox, fig_dir: Path) -> Dict[str, Any]:
     val_rep = sandbox.read_registry_json("v4_1_v5_real_validation.json")
     diag_rep = sandbox.read_registry_json("audit_diagnostics_report.json")
+    rc_rep = sandbox.read_registry_json("backend_release_candidate.json")
 
     # 1. Read archived test outcomes (strictly no new test queries!)
     m5_bench = val_rep["v4_1_real_data"]["m5_tyre_cliff_conformal"]["benchmark"]
@@ -54,6 +55,8 @@ def run_programme_5(sandbox: ReadOnlyDevSandbox, fig_dir: Path) -> Dict[str, Any
     v5_phys = val_rep["v5_real_data"]["programme_a_vehicle_physics"]
     ivf_sep = val_rep["independent_validation_framework"]["driver_constructor_separation"]
     ovt_op = next((m for m in diag_rep["trained_models"] if m["model_id"] == "ovt-hgb-v1"), {})
+    ovt_rc = rc_rep.get("model_validation", {}).get("overtake_3laps", {})
+    rc_independent_approval = rc_rep.get("independent_approval", "NOT_GRANTED")
 
     # 2. Diagnose M5 State-Space vs Persistence ONLY on 2022-2024 Train Partition!
     laps_tr = sandbox.dev_laps(clean_green_only=True)
@@ -207,7 +210,12 @@ def run_programme_5(sandbox: ReadOnlyDevSandbox, fig_dir: Path) -> Dict[str, Any
             "roc_auc": ovt_op["metrics"]["roc_auc"],
             "brier": ovt_op["metrics"]["brier_score"],
             "brier_skill_vs_climatology_pct": round(ovt_skill, 2),
-            "why_it_succeeded": "Encounter outcome depends strongly on directly observed causal state gaps (interval_s, pace_delta, tyre_age_delta) rather than noisy unmeasured fuel/ERS internals.",
+            "sqlite_pre_reconciliation_stage": ovt_op.get("stage"),
+            "reconciled_release_candidate_state": ovt_rc.get("recommended_state", "RESEARCH_ONLY"),
+            "reconciled_independent_approval": rc_independent_approval,
+            "reconciled_calibration_ece_model_vs_baseline": ovt_rc.get("calibration", {}),
+            "operational_approval_disclosure": "Local sqlite model_registry staged ovt-hgb-v1 as OPERATIONAL pre-reconciliation, but backend_release_candidate.json sets overtake_3laps.recommended_state=RESEARCH_ONLY and independent_approval=NOT_GRANTED (ece_model=0.0321 > ece_baseline=0.0268).",
+            "why_it_succeeded": "Encounter outcome depends strongly on directly observed causal state gaps (interval_s, pace_delta, tyre_age_delta) rather than noisy unmeasured fuel/ERS internals, yet ECE remains slightly worse than base-rate climatology.",
         },
         "figure": str(fig_path),
     }

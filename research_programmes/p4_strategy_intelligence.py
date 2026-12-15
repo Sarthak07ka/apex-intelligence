@@ -50,6 +50,25 @@ def _ols_cluster_se(X: np.ndarray, y: np.ndarray, cluster_ids: np.ndarray, n_fe:
     return beta, se, pvals
 
 
+def all_intervening_laps_green(
+    lookup: Dict[Tuple[str, str, int], Tuple[Any, ...]],
+    rid: str,
+    att: str,
+    dfn: str,
+    start_lap: int,
+    end_lap: int,
+) -> bool:
+    """Require green-flag status ('1') for BOTH drivers on every intervening lap [start_lap..end_lap]."""
+    for lap_k in range(int(start_lap), int(end_lap) + 1):
+        ra = lookup.get((rid, att, lap_k))
+        rd = lookup.get((rid, dfn, lap_k))
+        if ra is None or rd is None:
+            return False
+        if str(ra[2]) != "1" or str(rd[2]) != "1":
+            return False
+    return True
+
+
 def run_programme_4(sandbox: ReadOnlyDevSandbox, fig_dir: Path) -> Dict[str, Any]:
     laps = sandbox.dev_laps(clean_green_only=False)
     races = sandbox.dev_races()
@@ -78,9 +97,17 @@ def run_programme_4(sandbox: ReadOnlyDevSandbox, fig_dir: Path) -> Dict[str, Any
         & (laps["lap_number"] >= 3)
     ].copy()
     clean["lap_s"] = clean["lap_time_ms"] / 1000.0
-    # Exclude severe outlier slowdowns (>1.08x race-driver median) e.g. unflagged VSC/damage
-    drv_med = clean.groupby(["race_id", "driver_code"])["lap_s"].transform("median")
-    clean = clean[clean["lap_s"] <= drv_med * 1.07].copy()
+    # Causal running-prior median outlier guard (zero future-lap leakage)
+    clean = clean.sort_values(["race_id", "driver_code", "lap_number"]).copy()
+    prior_med = clean.groupby(["race_id", "driver_code"])["lap_s"].transform(
+        lambda s: s.expanding().median().shift(1)
+    )
+    clean = clean[prior_med.isna() | (clean["lap_s"] <= prior_med * 1.07)].copy()
+
+    # Audit & exclude missing interval/position observations + prevent P1 interval_s=0.0 clean-air mislabelling!
+    missing_interval_excluded = int((clean["interval_s"].isna() | clean["position"].isna()).sum())
+    leader_zero_interval_reclassified = int(((clean["position"] == 1) & (clean["interval_s"] == 0.0)).sum())
+    clean = clean[clean["interval_s"].notna() & clean["position"].notna()].copy()
 
     # Known physical fuel correction assumption: ~0.032 s/lap remaining * 1.7 kg/lap fuel burn sensitivity
     FUEL_BURN_K = 0.032
@@ -95,8 +122,8 @@ def run_programme_4(sandbox: ReadOnlyDevSandbox, fig_dir: Path) -> Dict[str, Any
     # Also compute within-race lap progression covariate (track evolution + global pace shift)
     clean["age"] = clean["tyre_life"].astype(float)
     clean["age_sq_100"] = (clean["age"] ** 2) / 100.0
-    clean["close_dirty_15"] = ((clean["interval_s"].notna()) & (clean["interval_s"] < 1.5)).astype(float)
-    clean["mid_dirty_15_25"] = ((clean["interval_s"].notna()) & (clean["interval_s"] >= 1.5) & (clean["interval_s"] < 2.5)).astype(float)
+    clean["close_dirty_15"] = ((clean["position"] > 1) & (clean["interval_s"] > 0.0) & (clean["interval_s"] < 1.5)).astype(float)
+    clean["mid_dirty_15_25"] = ((clean["position"] > 1) & (clean["interval_s"] >= 1.5) & (clean["interval_s"] < 2.5)).astype(float)
     clean["is_soft"] = (clean["compound"] == "SOFT").astype(float)
     clean["is_med"] = (clean["compound"] == "MEDIUM").astype(float)
     clean["is_hard"] = (clean["compound"] == "HARD").astype(float)
@@ -150,6 +177,7 @@ def run_programme_4(sandbox: ReadOnlyDevSandbox, fig_dir: Path) -> Dict[str, Any
         )
 
     battles: List[Dict[str, Any]] = []
+    rejected_non_green_intervening = 0
     # Sort by race, lap, position to check consecutive cars ahead/behind
     dry_sorted = dry_all.dropna(subset=["position", "interval_s"]).sort_values(["race_id", "lap_number", "position"])
     prev_row = None
@@ -172,21 +200,25 @@ def run_programme_4(sandbox: ReadOnlyDevSandbox, fig_dir: Path) -> Dict[str, Any
                             def_pit_lap = k_l
                             break
                     if def_pit_lap is not None:
+                        # Require green-flag status on EVERY intervening lap [ln+1 .. def_pit_lap+2] for both cars
+                        if not all_intervening_laps_green(lookup, rid, att, dfn, ln + 1, def_pit_lap + 2):
+                            rejected_non_green_intervening += 1
+                            prev_row = r
+                            continue
                         # Check relative positions 1 lap after defender's pit-out (def_pit_lap + 2)
                         a_after = lookup.get((rid, att, def_pit_lap + 2))
                         d_after = lookup.get((rid, dfn, def_pit_lap + 2))
-                        # Also check trailing car's out-lap traffic (ln+2 interval_s)
+                        # Also check trailing car's out-lap traffic (ln+2 interval_s > 0 & position > 1)
                         a_out = lookup.get((rid, att, ln + 2))
-                        if (
-                            a_after
-                            and d_after
-                            and a_after[0] is not None
-                            and d_after[0] is not None
-                            and str(a_after[2]) == "1"
-                            and str(d_after[2]) == "1"
-                        ):
+                        if a_after and d_after and a_after[0] is not None and d_after[0] is not None:
                             undercut_won = int(a_after[0]) < int(d_after[0])
-                            reentry_traffic = bool(a_out and a_out[1] is not None and float(a_out[1]) < 2.2)
+                            reentry_traffic = bool(
+                                a_out
+                                and a_out[0] is not None
+                                and int(a_out[0]) > 1
+                                and a_out[1] is not None
+                                and 0.0 < float(a_out[1]) < 2.2
+                            )
                             battles.append(
                                 {
                                     "race_id": rid,
@@ -208,8 +240,20 @@ def run_programme_4(sandbox: ReadOnlyDevSandbox, fig_dir: Path) -> Dict[str, Any
         mid_gap = bt_df[bt_df["pre_gap_s"] > 1.8]
         clean_reentry = bt_df[~bt_df["reentry_in_traffic"]]
         traffic_reentry = bt_df[bt_df["reentry_in_traffic"]]
+        thresh_sens = {}
+        for thr in [1.2, 1.5, 1.8, 2.2, 2.5]:
+            sub_le = bt_df[bt_df["pre_gap_s"] <= thr]
+            sub_gt = bt_df[bt_df["pre_gap_s"] > thr]
+            thresh_sens[f"le_{thr:.1f}s"] = {
+                "n_le": int(len(sub_le)),
+                "win_rate_le": round(float(sub_le["undercut_won"].mean()), 4) if len(sub_le) else None,
+                "n_gt": int(len(sub_gt)),
+                "win_rate_gt": round(float(sub_gt["undercut_won"].mean()), 4) if len(sub_gt) else None,
+            }
         undercut_summary = {
             "matched_green_pit_battles": int(len(bt_df)),
+            "rejected_non_green_intervening_battles": int(rejected_non_green_intervening),
+            "all_intervening_laps_verified_green": True,
             "overall_undercut_win_rate": round(ov_rate, 4),
             "gap_le_1_8s_win_rate": round(float(close_gap["undercut_won"].mean()), 4) if len(close_gap) else None,
             "gap_le_1_8s_n": int(len(close_gap)),
@@ -219,9 +263,10 @@ def run_programme_4(sandbox: ReadOnlyDevSandbox, fig_dir: Path) -> Dict[str, Any
             "clean_reentry_n": int(len(clean_reentry)),
             "traffic_reentry_win_rate": round(float(traffic_reentry["undercut_won"].mean()), 4) if len(traffic_reentry) else None,
             "traffic_reentry_n": int(len(traffic_reentry)),
+            "threshold_sensitivity": thresh_sens,
         }
     else:
-        undercut_summary = {"matched_green_pit_battles": 0}
+        undercut_summary = {"matched_green_pit_battles": 0, "rejected_non_green_intervening_battles": int(rejected_non_green_intervening)}
 
     # 3. Empirical Circuit Pit Loss Distributions (pit in+out duration minus green median * 2)
     pit_events = clean[["race_id", "circuit_id", "driver_code", "stint", "lap_s"]].groupby(["race_id", "circuit_id", "driver_code"], as_index=False)["lap_s"].median().rename(columns={"lap_s": "green_s"})
@@ -320,10 +365,26 @@ def run_programme_4(sandbox: ReadOnlyDevSandbox, fig_dir: Path) -> Dict[str, Any
     fig.savefig(fig_path, dpi=180)
     plt.close(fig)
 
+    # Sensitivity: exclude position == 1 leader laps from follower reference completely
+    followers = clean[clean["position"] > 1].copy()
+    f_stint_cnt = followers.groupby("stint_key")["lap_number"].transform("count")
+    followers = followers[f_stint_cnt >= 6].copy()
+    followers["y_dm_f"] = followers["fuel_corr_lap_s"] - followers.groupby("stint_key")["fuel_corr_lap_s"].transform("mean")
+    Xf_dm = np.column_stack([followers[c] - followers.groupby("stint_key")[c].transform("mean") for c in xcols])
+    bf, sef, pvf = _ols_cluster_se(Xf_dm, followers["y_dm_f"].to_numpy(float), followers["race_id"].to_numpy(), n_fe=int(followers["stint_key"].nunique()))
+    deg_followers_only = {c: {"beta": round(float(b), 4), "cluster_se": round(float(s), 4), "p_value": round(float(p), 6)} for c, b, s, p in zip(xcols, bf, sef, pvf)}
+
     return {
         "clean_stint_laps_analyzed": int(len(clean)),
         "race_clusters": int(clean["race_id"].nunique()),
         "fuel_correction_assumed_s_per_lap": FUEL_BURN_K,
+        "interval_integrity_audit": {
+            "missing_interval_or_position_excluded": missing_interval_excluded,
+            "leader_zero_interval_reclassified_to_clean_air": leader_zero_interval_reclassified,
+            "followers_only_sensitivity_n_laps": int(len(followers)),
+            "followers_only_close_dirty_15": deg_followers_only["close_dirty_15"],
+            "followers_only_mid_dirty_15_25": deg_followers_only["mid_dirty_15_25"],
+        },
         "within_stint_degradation_and_traffic": deg_estimates,
         "undercut_analysis": undercut_summary,
         "circuit_pit_loss_extremes": {

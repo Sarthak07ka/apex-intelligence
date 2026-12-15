@@ -1,0 +1,207 @@
+{
+  "spec_version": "1.0.0",
+  "owner": "Research (motorsport-science)",
+  "consumers": ["Codex (backend/production integration)", "ChatGPT Work (frontend/3D UI)"],
+  "scope_note": "Research output contracts ONLY. Does not implement production API routes or touch backend/apex/.",
+  "global_governance_and_provenance": {
+    "required_envelope_fields": {
+      "schema_version": "string (semver, e.g. '1.0.0')",
+      "research_commit": "string (git SHA-1 producing estimate)",
+      "data_partition": "enum ['DEV_2022_2025_R22', 'SEASON_SUBSET', 'ARCHIVED_EVIDENCE']",
+      "sealed_holdout_excluded": "boolean (MUST be true until Codex unseals post-audit)",
+      "as_of_cutoff_ts": "string (ISO-8601 UTC)",
+      "estimation_scope": "enum ['PRE_ENCOUNTER_CAUSAL', 'WITHIN_STINT_DESCRIPTIVE', 'RETROSPECTIVE_EXPLANATORY']",
+      "sample_size_n": "integer >= 0",
+      "race_clusters_g": "integer >= 0",
+      "missing_data_rate": "float in [0.0, 1.0]",
+      "abstention_status": "enum ['SUPPORTED', 'PROVISIONAL_LOW_N', 'ABSTAINED_INSUFFICIENT_DATA', 'BLOCKED_DEPENDENCY']",
+      "abstention_reason": "string | null",
+      "limitations_summary": "string"
+    },
+    "abstention_policy": {
+      "zero_events_vs_missing_data": "Explicitly distinguish observed 0 events over denominator n > 0 from missing channel coverage (null estimate + ABSTAINED_INSUFFICIENT_DATA).",
+      "causal_disclaimer": "Retrospective associations and matched observational splits must NOT be displayed as causal guarantees or live probabilities."
+    }
+  },
+  "minimum_sample_requirements": {
+    "corner_level_metrics": {
+      "min_car_passages": 500,
+      "min_encounters_for_conversion_rate": 25,
+      "preferred_stable_ranking_passages": 2000,
+      "below_min_action": "Return raw counts with ci_method='wilson_95' and mark abstention_status='PROVISIONAL_LOW_N' (or ABSTAINED if passages < 100)."
+    },
+    "driver_attack_defence_eb": {
+      "min_attack_encounters": 30,
+      "min_disadvantaged_defence_encounters": 25,
+      "shrinkage_method": "Kleinman Beta-Binomial Empirical Bayes + 95% Beta credible interval",
+      "yoy_persistence_gate": "Must explicitly surface warning badge when adjusted YoY persistence p >= 0.05 (not an invariant driver trait)."
+    },
+    "contextual_driver_comparisons": {
+      "min_paired_races": 8,
+      "min_clean_green_laps_per_race": 10,
+      "method": "Same-constructor teammate residual comparison controlling for track status & stint life."
+    },
+    "tyre_degradation_curves": {
+      "min_clean_laps_per_stint": 6,
+      "min_compound_stints": 15,
+      "fuel_assumption_explicit": true
+    },
+    "historical_strategy_undercut_slices": {
+      "min_matched_green_battles": 20,
+      "green_flag_requirement": "Every intervening lap from attacker pit-in through defender pit-out+1 must carry track_status == '1' for both cars."
+    }
+  },
+  "output_specifications": {
+    "1_overtake_opportunity_maps": {
+      "spec_id": "APEX-SPEC-OVT-MAP-01",
+      "primary_key": ["circuit_id", "layout_version", "season_window"],
+      "required_fields": {
+        "circuit_id": "string",
+        "layout_version": "string (resolved from versioned circuits_registry)",
+        "corner_count": "integer >= 1",
+        "nodes": [
+          {
+            "corner_number": "integer >= 1",
+            "x_m": "float | null (null when geometry unavailable; never fabricated)",
+            "y_m": "float | null",
+            "passages_count": "integer",
+            "origin_creations_count": "integer",
+            "completions_count": "integer",
+            "creations_per_1k_passages": "float | null",
+            "completions_per_1k_passages": "float | null"
+          }
+        ],
+        "directed_origin_to_completion_edges": [
+          {
+            "origin_corner": "integer",
+            "completion_corner": "integer",
+            "corner_lag": "integer >= 0",
+            "observed_passes": "integer",
+            "mean_closing_rate_sps": "float | null",
+            "edge_support_tier": "enum ['SUPPORTED', 'SPARSE_LT_10']"
+          }
+        ]
+      },
+      "ui_3d_rendering_rules": "When corners_json or coordinates are missing/unversioned, ChatGPT Work must disable 3D spline overlay and display coverage badge."
+    },
+    "2_attack_and_defence_statistics": {
+      "spec_id": "APEX-SPEC-RACECRAFT-02",
+      "primary_key": ["driver_code", "season_window"],
+      "required_fields": {
+        "driver_code": "string (3-letter FIA code)",
+        "attack_encounters_n": "integer",
+        "attack_converted_k": "integer",
+        "attack_eb_pct": "float",
+        "attack_ci95_low_pct": "float",
+        "attack_ci95_high_pct": "float",
+        "disadvantaged_defence_n": "integer",
+        "disadvantaged_defence_k": "integer",
+        "disadvantaged_defence_eb_pct": "float",
+        "disadvantaged_defence_ci95_low_pct": "float",
+        "disadvantaged_defence_ci95_high_pct": "float",
+        "pit_interrupted_exposure_n": "integer",
+        "multi_bout_sustained_pressure_share": "float | null",
+        "yoy_residual_persistence_r": "float | null",
+        "yoy_residual_persistence_p": "float | null"
+      },
+      "interpretation_guardrail": "Must display pit_interrupted_exposure_n alongside EB percentages and non-persistence warning where p >= 0.05."
+    },
+    "3_corner_level_conversion_rates": {
+      "spec_id": "APEX-SPEC-CORNER-03",
+      "primary_key": ["circuit_id", "layout_version", "corner_number"],
+      "required_fields": {
+        "circuit_id": "string",
+        "layout_version": "string",
+        "corner_number": "integer",
+        "passages_count": "integer",
+        "encounters_count": "integer",
+        "genuine_overtakes_count": "integer",
+        "failed_opportunities_count": "integer",
+        "raw_conversion_rate": "float | null",
+        "ci95_wilson_low": "float | null",
+        "ci95_wilson_high": "float | null",
+        "passes_per_1k_passages": "float | null",
+        "creations_per_1k_passages": "float | null"
+      }
+    },
+    "4_contextual_driver_comparisons": {
+      "spec_id": "APEX-SPEC-DRIVER-04",
+      "primary_key": ["season", "constructor_id", "driver_a", "driver_b"],
+      "required_fields": {
+        "season": "integer",
+        "constructor_id": "string",
+        "driver_a": "string",
+        "driver_b": "string",
+        "paired_clean_races_n": "integer",
+        "median_race_pace_delta_s": "float | null",
+        "median_qualifying_delta_s": "float | null",
+        "ci95_cluster_low_s": "float | null",
+        "ci95_cluster_high_s": "float | null",
+        "wilcoxon_p_value": "float | null",
+        "by_adjusted_significance": "boolean | null",
+        "unidentifiable_talent_caveat": "Explicitly do not infer cross-team universal talent rankings from public data."
+      }
+    },
+    "5_tyre_degradation_curves": {
+      "spec_id": "APEX-SPEC-TYRE-05",
+      "primary_key": ["compound", "season_window", "circuit_id_or_pooled"],
+      "required_fields": {
+        "compound": "enum ['SOFT', 'MEDIUM', 'HARD', 'INTERMEDIATE', 'WET']",
+        "clean_laps_n": "integer",
+        "stints_n": "integer",
+        "fuel_correction_k_s_per_lap": "float (disclosed assumption)",
+        "linear_slope_s_per_lap": "float | null",
+        "quadratic_slope_s_per_100lap2": "float | null",
+        "cr1_cluster_se_linear": "float | null",
+        "curve_points": [
+          {
+            "tyre_age_laps": "integer",
+            "expected_loss_vs_lap1_s": "float",
+            "ci95_low_s": "float",
+            "ci95_high_s": "float"
+          }
+        ]
+      }
+    },
+    "6_traffic_associated_pace_estimates": {
+      "spec_id": "APEX-SPEC-TRAFFIC-06",
+      "primary_key": ["proximity_band", "season_window"],
+      "required_fields": {
+        "proximity_band": "enum ['CLOSE_DIRTY_LT_1_5S', 'MID_DIRTY_1_5_TO_2_5S']",
+        "position_exclusion_rule": "MUST exclude missing interval_s rows AND treat position == 1 (interval_s == 0.0) as clean-air leader or restrict reference strictly to followers (position > 1 & interval_s > 0.0).",
+        "clean_laps_n": "integer",
+        "pace_penalty_s_per_lap": "float",
+        "cr1_cluster_se_s": "float",
+        "p_value": "float",
+        "followers_only_sensitivity_penalty_s": "float"
+      }
+    },
+    "7_historical_strategy_outcomes": {
+      "spec_id": "APEX-SPEC-STRAT-07",
+      "primary_key": ["strategy_action", "pre_gap_band", "reentry_traffic_band"],
+      "required_fields": {
+        "strategy_action": "enum ['UNDERCUT', 'OVERCUT_DEFEND']",
+        "pre_gap_band": "string (e.g. 'le_1.8s', 'gt_1.8s', 'le_1.5s', 'le_2.2s')",
+        "reentry_traffic_band": "enum ['ALL', 'CLEAN_REENTRY', 'IN_TRAFFIC_REENTRY_LT_2_2S']",
+        "matched_battles_n": "integer",
+        "rejected_non_green_battles_n": "integer",
+        "all_intervening_laps_verified_green": "boolean (MUST be true)",
+        "win_rate": "float | null",
+        "ci95_wilson_low": "float | null",
+        "ci95_wilson_high": "float | null",
+        "selection_bias_caveat": "Discloses team selection into early stops based on expected clean-air pit window."
+      }
+    },
+    "8_model_governance_and_abstention_metadata": {
+      "spec_id": "APEX-SPEC-GOV-08",
+      "required_fields": {
+        "model_id": "string",
+        "local_sqlite_stage": "string",
+        "reconciled_release_candidate_state": "string (from registry/backend_release_candidate.json)",
+        "independent_approval": "enum ['NOT_GRANTED', 'GRANTED']",
+        "ece_calibration_vs_baseline": "object",
+        "display_warning": "Any model lacking independent_approval == 'GRANTED' MUST NOT carry an OPERATIONAL UI badge."
+      }
+    }
+  }
+}

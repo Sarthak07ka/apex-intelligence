@@ -1,0 +1,2763 @@
+{
+  "generated_at_utc": "2026-12-15T15:52:55.256900+00:00",
+  "branch": "research/motorsport-science",
+  "base_checkpoint": "a48432104892a91ea26df20aaef97aaa9f5ddd9e",
+  "data_boundary": "STRICT_READ_ONLY_90_DEV_RACES (2022-01..2025-22)",
+  "sealed_holdout_accessed": false,
+  "quarantined_holdout_count": 25,
+  "programmes": {
+    "P1_autonomous_discovery": {
+      "total_dev_corners": 1503,
+      "evaluated_4_feat_corners": 892,
+      "skipped_null_braking_corners": 611,
+      "skipped_null_braking_median_min_speed_kmh": 220.0,
+      "evaluated_median_min_speed_kmh": 117.0,
+      "reproduced_m7_flagged_count": 55,
+      "forensic_taxonomy_counts": {
+        "DATA_QUALITY_ZERO_EXIT_GRID_POLLUTION": 39,
+        "STRUCTURAL_SEQUENTIAL_CORNER_OVERLAP": 12,
+        "BASELINE_NORM_ARTIFACT_STATIC_CORNER_EXTREME": 4
+      },
+      "telemetry_zero_exit_repairs": [
+        {
+          "record_id": "2024-13_hungaroring_T14",
+          "exit_rows": 25465,
+          "zero_speed_sample_frac": 0.7265,
+          "stored_ungrouped_exit_p50_kmh": 0.0,
+          "repaired_per_lap_exit_p50_kmh": 158.5
+        },
+        {
+          "record_id": "2024-14_spa_T19",
+          "exit_rows": 38303,
+          "zero_speed_sample_frac": 0.8478,
+          "stored_ungrouped_exit_p50_kmh": 0.0,
+          "repaired_per_lap_exit_p50_kmh": 134.0
+        },
+        {
+          "record_id": "2024-08_monaco_T2",
+          "exit_rows": 54472,
+          "zero_speed_sample_frac": 0.9009,
+          "stored_ungrouped_exit_p50_kmh": 0.0,
+          "repaired_per_lap_exit_p50_kmh": 203.0
+        },
+        {
+          "record_id": "2024-24_yas_marina_T16",
+          "exit_rows": 37391,
+          "zero_speed_sample_frac": 0.8417,
+          "stored_ungrouped_exit_p50_kmh": 0.0,
+          "repaired_per_lap_exit_p50_kmh": 154.0
+        }
+      ],
+      "cross_year_longitudinal_by_fdr_hits_count": 0,
+      "cross_year_longitudinal_dry_only_hits_count": 0,
+      "cross_year_longitudinal_dry_top_10": [],
+      "cross_year_longitudinal_top_15": [],
+      "full_55_classified": [
+        {
+          "record_id": "2024-08_monaco_T2",
+          "season": 2024,
+          "round_number": 8,
+          "circuit_id": "monaco",
+          "corner_number": 2,
+          "mcd_d2": 136.416,
+          "fdr_q_value": 0.0,
+          "entry_speed_p50": 253.0,
+          "min_speed_p50": 248.0,
+          "exit_speed_p50": 0.0,
+          "braking_peak_g": 0.13,
+          "is_wet_race": false,
+          "next_corner_gap_m": 168.1,
+          "category": "DATA_QUALITY_ZERO_EXIT_GRID_POLLUTION",
+          "reason": "Ungrouped median speed_kmh in exit window [cdist+25, cdist+130]m polluted by stationary pre-race/red-flag lap=1 cars at 0 km/h."
+        },
+        {
+          "record_id": "2023-13_zandvoort_T8",
+          "season": 2023,
+          "round_number": 13,
+          "circuit_id": "zandvoort",
+          "corner_number": 8,
+          "mcd_d2": 105.725,
+          "fdr_q_value": 0.0,
+          "entry_speed_p50": 229.0,
+          "min_speed_p50": 193.0,
+          "exit_speed_p50": 0.0,
+          "braking_peak_g": 0.8,
+          "is_wet_race": true,
+          "next_corner_gap_m": 222.1,
+          "category": "DATA_QUALITY_ZERO_EXIT_GRID_POLLUTION",
+          "reason": "Ungrouped median speed_kmh in exit window [cdist+25, cdist+130]m polluted by stationary pre-race/red-flag lap=1 cars at 0 km/h."
+        },
+        {
+          "record_id": "2024-19_americas_T19",
+          "season": 2024,
+          "round_number": 19,
+          "circuit_id": "americas",
+          "corner_number": 19,
+          "mcd_d2": 97.77,
+          "fdr_q_value": 0.0,
+          "entry_speed_p50": 231.5,
+          "min_speed_p50": 187.0,
+          "exit_speed_p50": 0.0,
+          "braking_peak_g": 0.98,
+          "is_wet_race": false,
+          "next_corner_gap_m": 305.5,
+          "category": "DATA_QUALITY_ZERO_EXIT_GRID_POLLUTION",
+          "reason": "Ungrouped median speed_kmh in exit window [cdist+25, cdist+130]m polluted by stationary pre-race/red-flag lap=1 cars at 0 km/h."
+        },
+        {
+          "record_id": "2024-23_losail_T1",
+          "season": 2024,
+          "round_number": 23,
+          "circuit_id": "losail",
+          "corner_number": 1,
+          "mcd_d2": 95.096,
+          "fdr_q_value": 0.0,
+          "entry_speed_p50": 166.0,
+          "min_speed_p50": 144.0,
+          "exit_speed_p50": 0.0,
+          "braking_peak_g": 0.36,
+          "is_wet_race": false,
+          "next_corner_gap_m": 286.7,
+          "category": "DATA_QUALITY_ZERO_EXIT_GRID_POLLUTION",
+          "reason": "Ungrouped median speed_kmh in exit window [cdist+25, cdist+130]m polluted by stationary pre-race/red-flag lap=1 cars at 0 km/h."
+        },
+        {
+          "record_id": "2024-02_jeddah_T22",
+          "season": 2024,
+          "round_number": 2,
+          "circuit_id": "jeddah",
+          "corner_number": 22,
+          "mcd_d2": 90.883,
+          "fdr_q_value": 0.0,
+          "entry_speed_p50": 241.0,
+          "min_speed_p50": 173.0,
+          "exit_speed_p50": 0.0,
+          "braking_peak_g": 1.48,
+          "is_wet_race": false,
+          "next_corner_gap_m": 87.7,
+          "category": "DATA_QUALITY_ZERO_EXIT_GRID_POLLUTION",
+          "reason": "Ungrouped median speed_kmh in exit window [cdist+25, cdist+130]m polluted by stationary pre-race/red-flag lap=1 cars at 0 km/h."
+        },
+        {
+          "record_id": "2023-02_jeddah_T13",
+          "season": 2023,
+          "round_number": 2,
+          "circuit_id": "jeddah",
+          "corner_number": 13,
+          "mcd_d2": 85.926,
+          "fdr_q_value": 0.0,
+          "entry_speed_p50": 181.0,
+          "min_speed_p50": 139.0,
+          "exit_speed_p50": 0.0,
+          "braking_peak_g": 0.7,
+          "is_wet_race": false,
+          "next_corner_gap_m": 313.1,
+          "category": "DATA_QUALITY_ZERO_EXIT_GRID_POLLUTION",
+          "reason": "Ungrouped median speed_kmh in exit window [cdist+25, cdist+130]m polluted by stationary pre-race/red-flag lap=1 cars at 0 km/h."
+        },
+        {
+          "record_id": "2025-14_hungaroring_T14",
+          "season": 2025,
+          "round_number": 14,
+          "circuit_id": "hungaroring",
+          "corner_number": 14,
+          "mcd_d2": 83.972,
+          "fdr_q_value": 0.0,
+          "entry_speed_p50": 159.0,
+          "min_speed_p50": 129.0,
+          "exit_speed_p50": 0.0,
+          "braking_peak_g": 0.45,
+          "is_wet_race": false,
+          "next_corner_gap_m": 917.4,
+          "category": "DATA_QUALITY_ZERO_EXIT_GRID_POLLUTION",
+          "reason": "Ungrouped median speed_kmh in exit window [cdist+25, cdist+130]m polluted by stationary pre-race/red-flag lap=1 cars at 0 km/h."
+        },
+        {
+          "record_id": "2023-11_hungaroring_T14",
+          "season": 2023,
+          "round_number": 11,
+          "circuit_id": "hungaroring",
+          "corner_number": 14,
+          "mcd_d2": 77.72,
+          "fdr_q_value": 0.0,
+          "entry_speed_p50": 151.0,
+          "min_speed_p50": 126.0,
+          "exit_speed_p50": 0.0,
+          "braking_peak_g": 0.36,
+          "is_wet_race": false,
+          "next_corner_gap_m": 917.4,
+          "category": "DATA_QUALITY_ZERO_EXIT_GRID_POLLUTION",
+          "reason": "Ungrouped median speed_kmh in exit window [cdist+25, cdist+130]m polluted by stationary pre-race/red-flag lap=1 cars at 0 km/h."
+        },
+        {
+          "record_id": "2024-13_hungaroring_T14",
+          "season": 2024,
+          "round_number": 13,
+          "circuit_id": "hungaroring",
+          "corner_number": 14,
+          "mcd_d2": 77.04,
+          "fdr_q_value": 0.0,
+          "entry_speed_p50": 153.0,
+          "min_speed_p50": 124.0,
+          "exit_speed_p50": 0.0,
+          "braking_peak_g": 0.42,
+          "is_wet_race": false,
+          "next_corner_gap_m": 917.4,
+          "category": "DATA_QUALITY_ZERO_EXIT_GRID_POLLUTION",
+          "reason": "Ungrouped median speed_kmh in exit window [cdist+25, cdist+130]m polluted by stationary pre-race/red-flag lap=1 cars at 0 km/h."
+        },
+        {
+          "record_id": "2025-05_jeddah_T4",
+          "season": 2025,
+          "round_number": 5,
+          "circuit_id": "jeddah",
+          "corner_number": 4,
+          "mcd_d2": 76.032,
+          "fdr_q_value": 0.0,
+          "entry_speed_p50": 244.0,
+          "min_speed_p50": 147.0,
+          "exit_speed_p50": 0.0,
+          "braking_peak_g": 1.99,
+          "is_wet_race": false,
+          "next_corner_gap_m": 107.4,
+          "category": "DATA_QUALITY_ZERO_EXIT_GRID_POLLUTION",
+          "reason": "Ungrouped median speed_kmh in exit window [cdist+25, cdist+130]m polluted by stationary pre-race/red-flag lap=1 cars at 0 km/h."
+        },
+        {
+          "record_id": "2023-03_albert_park_T6",
+          "season": 2023,
+          "round_number": 3,
+          "circuit_id": "albert_park",
+          "corner_number": 6,
+          "mcd_d2": 61.707,
+          "fdr_q_value": 0.0,
+          "entry_speed_p50": 226.0,
+          "min_speed_p50": 193.0,
+          "exit_speed_p50": 0.0,
+          "braking_peak_g": 0.73,
+          "is_wet_race": false,
+          "next_corner_gap_m": 106.3,
+          "category": "DATA_QUALITY_ZERO_EXIT_GRID_POLLUTION",
+          "reason": "Ungrouped median speed_kmh in exit window [cdist+25, cdist+130]m polluted by stationary pre-race/red-flag lap=1 cars at 0 km/h."
+        },
+        {
+          "record_id": "2025-15_zandvoort_T3",
+          "season": 2025,
+          "round_number": 15,
+          "circuit_id": "zandvoort",
+          "corner_number": 3,
+          "mcd_d2": 59.818,
+          "fdr_q_value": 0.0,
+          "entry_speed_p50": 164.0,
+          "min_speed_p50": 125.0,
+          "exit_speed_p50": 0.0,
+          "braking_peak_g": 0.59,
+          "is_wet_race": false,
+          "next_corner_gap_m": 210.9,
+          "category": "DATA_QUALITY_ZERO_EXIT_GRID_POLLUTION",
+          "reason": "Ungrouped median speed_kmh in exit window [cdist+25, cdist+130]m polluted by stationary pre-race/red-flag lap=1 cars at 0 km/h."
+        },
+        {
+          "record_id": "2023-08_villeneuve_T4",
+          "season": 2023,
+          "round_number": 8,
+          "circuit_id": "villeneuve",
+          "corner_number": 4,
+          "mcd_d2": 58.89,
+          "fdr_q_value": 0.0,
+          "entry_speed_p50": 135.0,
+          "min_speed_p50": 133.5,
+          "exit_speed_p50": 0.0,
+          "braking_peak_g": 0.02,
+          "is_wet_race": false,
+          "next_corner_gap_m": 227.4,
+          "category": "DATA_QUALITY_ZERO_EXIT_GRID_POLLUTION",
+          "reason": "Ungrouped median speed_kmh in exit window [cdist+25, cdist+130]m polluted by stationary pre-race/red-flag lap=1 cars at 0 km/h."
+        },
+        {
+          "record_id": "2024-14_spa_T19",
+          "season": 2024,
+          "round_number": 14,
+          "circuit_id": "spa",
+          "corner_number": 19,
+          "mcd_d2": 55.561,
+          "fdr_q_value": 0.0,
+          "entry_speed_p50": 91.0,
+          "min_speed_p50": 72.0,
+          "exit_speed_p50": 0.0,
+          "braking_peak_g": 0.16,
+          "is_wet_race": false,
+          "next_corner_gap_m": 572.4,
+          "category": "DATA_QUALITY_ZERO_EXIT_GRID_POLLUTION",
+          "reason": "Ungrouped median speed_kmh in exit window [cdist+25, cdist+130]m polluted by stationary pre-race/red-flag lap=1 cars at 0 km/h."
+        },
+        {
+          "record_id": "2025-10_villeneuve_T4",
+          "season": 2025,
+          "round_number": 10,
+          "circuit_id": "villeneuve",
+          "corner_number": 4,
+          "mcd_d2": 55.296,
+          "fdr_q_value": 0.0,
+          "entry_speed_p50": 140.0,
+          "min_speed_p50": 139.0,
+          "exit_speed_p50": 0.0,
+          "braking_peak_g": 0.01,
+          "is_wet_race": true,
+          "next_corner_gap_m": 227.4,
+          "category": "DATA_QUALITY_ZERO_EXIT_GRID_POLLUTION",
+          "reason": "Ungrouped median speed_kmh in exit window [cdist+25, cdist+130]m polluted by stationary pre-race/red-flag lap=1 cars at 0 km/h."
+        },
+        {
+          "record_id": "2023-22_yas_marina_T16",
+          "season": 2023,
+          "round_number": 22,
+          "circuit_id": "yas_marina",
+          "corner_number": 16,
+          "mcd_d2": 54.119,
+          "fdr_q_value": 0.0,
+          "entry_speed_p50": 186.0,
+          "min_speed_p50": 116.0,
+          "exit_speed_p50": 0.0,
+          "braking_peak_g": 1.11,
+          "is_wet_race": false,
+          "next_corner_gap_m": 555.4,
+          "category": "DATA_QUALITY_ZERO_EXIT_GRID_POLLUTION",
+          "reason": "Ungrouped median speed_kmh in exit window [cdist+25, cdist+130]m polluted by stationary pre-race/red-flag lap=1 cars at 0 km/h."
+        },
+        {
+          "record_id": "2024-09_villeneuve_T4",
+          "season": 2024,
+          "round_number": 9,
+          "circuit_id": "villeneuve",
+          "corner_number": 4,
+          "mcd_d2": 53.54,
+          "fdr_q_value": 0.0,
+          "entry_speed_p50": 119.0,
+          "min_speed_p50": 114.0,
+          "exit_speed_p50": 0.0,
+          "braking_peak_g": 0.06,
+          "is_wet_race": true,
+          "next_corner_gap_m": 227.4,
+          "category": "DATA_QUALITY_ZERO_EXIT_GRID_POLLUTION",
+          "reason": "Ungrouped median speed_kmh in exit window [cdist+25, cdist+130]m polluted by stationary pre-race/red-flag lap=1 cars at 0 km/h."
+        },
+        {
+          "record_id": "2024-13_hungaroring_T13",
+          "season": 2024,
+          "round_number": 13,
+          "circuit_id": "hungaroring",
+          "corner_number": 13,
+          "mcd_d2": 53.48,
+          "fdr_q_value": 0.0,
+          "entry_speed_p50": 150.0,
+          "min_speed_p50": 92.0,
+          "exit_speed_p50": 0.0,
+          "braking_peak_g": 0.74,
+          "is_wet_race": false,
+          "next_corner_gap_m": 286.1,
+          "category": "DATA_QUALITY_ZERO_EXIT_GRID_POLLUTION",
+          "reason": "Ungrouped median speed_kmh in exit window [cdist+25, cdist+130]m polluted by stationary pre-race/red-flag lap=1 cars at 0 km/h."
+        },
+        {
+          "record_id": "2024-24_yas_marina_T16",
+          "season": 2024,
+          "round_number": 24,
+          "circuit_id": "yas_marina",
+          "corner_number": 16,
+          "mcd_d2": 53.217,
+          "fdr_q_value": 0.0,
+          "entry_speed_p50": 185.0,
+          "min_speed_p50": 119.0,
+          "exit_speed_p50": 0.0,
+          "braking_peak_g": 1.05,
+          "is_wet_race": false,
+          "next_corner_gap_m": 555.4,
+          "category": "DATA_QUALITY_ZERO_EXIT_GRID_POLLUTION",
+          "reason": "Ungrouped median speed_kmh in exit window [cdist+25, cdist+130]m polluted by stationary pre-race/red-flag lap=1 cars at 0 km/h."
+        },
+        {
+          "record_id": "2023-11_hungaroring_T13",
+          "season": 2023,
+          "round_number": 11,
+          "circuit_id": "hungaroring",
+          "corner_number": 13,
+          "mcd_d2": 53.099,
+          "fdr_q_value": 0.0,
+          "entry_speed_p50": 148.0,
+          "min_speed_p50": 93.0,
+          "exit_speed_p50": 0.0,
+          "braking_peak_g": 0.7,
+          "is_wet_race": false,
+          "next_corner_gap_m": 286.1,
+          "category": "DATA_QUALITY_ZERO_EXIT_GRID_POLLUTION",
+          "reason": "Ungrouped median speed_kmh in exit window [cdist+25, cdist+130]m polluted by stationary pre-race/red-flag lap=1 cars at 0 km/h."
+        },
+        {
+          "record_id": "2025-17_baku_T5",
+          "season": 2025,
+          "round_number": 17,
+          "circuit_id": "baku",
+          "corner_number": 5,
+          "mcd_d2": 52.667,
+          "fdr_q_value": 0.0,
+          "entry_speed_p50": 156.0,
+          "min_speed_p50": 95.0,
+          "exit_speed_p50": 0.0,
+          "braking_peak_g": 0.8,
+          "is_wet_race": false,
+          "next_corner_gap_m": 54.9,
+          "category": "DATA_QUALITY_ZERO_EXIT_GRID_POLLUTION",
+          "reason": "Ungrouped median speed_kmh in exit window [cdist+25, cdist+130]m polluted by stationary pre-race/red-flag lap=1 cars at 0 km/h."
+        },
+        {
+          "record_id": "2025-22_vegas_T5",
+          "season": 2025,
+          "round_number": 22,
+          "circuit_id": "vegas",
+          "corner_number": 5,
+          "mcd_d2": 51.282,
+          "fdr_q_value": 0.0,
+          "entry_speed_p50": 163.0,
+          "min_speed_p50": 103.0,
+          "exit_speed_p50": 0.0,
+          "braking_peak_g": 0.84,
+          "is_wet_race": false,
+          "next_corner_gap_m": 262.5,
+          "category": "DATA_QUALITY_ZERO_EXIT_GRID_POLLUTION",
+          "reason": "Ungrouped median speed_kmh in exit window [cdist+25, cdist+130]m polluted by stationary pre-race/red-flag lap=1 cars at 0 km/h."
+        },
+        {
+          "record_id": "2023-04_baku_T5",
+          "season": 2023,
+          "round_number": 4,
+          "circuit_id": "baku",
+          "corner_number": 5,
+          "mcd_d2": 51.064,
+          "fdr_q_value": 0.0,
+          "entry_speed_p50": 161.0,
+          "min_speed_p50": 95.0,
+          "exit_speed_p50": 0.0,
+          "braking_peak_g": 0.89,
+          "is_wet_race": false,
+          "next_corner_gap_m": 54.9,
+          "category": "DATA_QUALITY_ZERO_EXIT_GRID_POLLUTION",
+          "reason": "Ungrouped median speed_kmh in exit window [cdist+25, cdist+130]m polluted by stationary pre-race/red-flag lap=1 cars at 0 km/h."
+        },
+        {
+          "record_id": "2023-12_spa_T19",
+          "season": 2023,
+          "round_number": 12,
+          "circuit_id": "spa",
+          "corner_number": 19,
+          "mcd_d2": 49.074,
+          "fdr_q_value": 1e-06,
+          "entry_speed_p50": 83.0,
+          "min_speed_p50": 65.0,
+          "exit_speed_p50": 0.0,
+          "braking_peak_g": 0.14,
+          "is_wet_race": true,
+          "next_corner_gap_m": 572.4,
+          "category": "DATA_QUALITY_ZERO_EXIT_GRID_POLLUTION",
+          "reason": "Ungrouped median speed_kmh in exit window [cdist+25, cdist+130]m polluted by stationary pre-race/red-flag lap=1 cars at 0 km/h."
+        },
+        {
+          "record_id": "2022-07_monaco_T16",
+          "season": 2022,
+          "round_number": 7,
+          "circuit_id": "monaco",
+          "corner_number": 16,
+          "mcd_d2": 47.496,
+          "fdr_q_value": 2e-06,
+          "entry_speed_p50": 129.8,
+          "min_speed_p50": 98.0,
+          "exit_speed_p50": 0.0,
+          "braking_peak_g": 0.38,
+          "is_wet_race": true,
+          "next_corner_gap_m": 84.5,
+          "category": "DATA_QUALITY_ZERO_EXIT_GRID_POLLUTION",
+          "reason": "Ungrouped median speed_kmh in exit window [cdist+25, cdist+130]m polluted by stationary pre-race/red-flag lap=1 cars at 0 km/h."
+        },
+        {
+          "record_id": "2025-04_bahrain_T9",
+          "season": 2025,
+          "round_number": 4,
+          "circuit_id": "bahrain",
+          "corner_number": 9,
+          "mcd_d2": 46.839,
+          "fdr_q_value": 2e-06,
+          "entry_speed_p50": 237.0,
+          "min_speed_p50": 207.0,
+          "exit_speed_p50": 85.0,
+          "braking_peak_g": 0.7,
+          "is_wet_race": false,
+          "next_corner_gap_m": 95.8,
+          "category": "STRUCTURAL_SEQUENTIAL_CORNER_OVERLAP",
+          "reason": "Next corner sits 95.8m downstream (<145m); [cdist+25, cdist+130]m exit window samples braking for Turn 10. Stable across seasons (dev=2.0 km/h)."
+        },
+        {
+          "record_id": "2025-11_red_bull_ring_T3",
+          "season": 2025,
+          "round_number": 11,
+          "circuit_id": "red_bull_ring",
+          "corner_number": 3,
+          "mcd_d2": 46.789,
+          "fdr_q_value": 2e-06,
+          "entry_speed_p50": 169.0,
+          "min_speed_p50": 66.0,
+          "exit_speed_p50": 0.0,
+          "braking_peak_g": 1.27,
+          "is_wet_race": false,
+          "next_corner_gap_m": 813.5,
+          "category": "DATA_QUALITY_ZERO_EXIT_GRID_POLLUTION",
+          "reason": "Ungrouped median speed_kmh in exit window [cdist+25, cdist+130]m polluted by stationary pre-race/red-flag lap=1 cars at 0 km/h."
+        },
+        {
+          "record_id": "2022-07_monaco_T15",
+          "season": 2022,
+          "round_number": 7,
+          "circuit_id": "monaco",
+          "corner_number": 15,
+          "mcd_d2": 46.595,
+          "fdr_q_value": 2e-06,
+          "entry_speed_p50": 146.7,
+          "min_speed_p50": 101.0,
+          "exit_speed_p50": 0.0,
+          "braking_peak_g": 0.59,
+          "is_wet_race": true,
+          "next_corner_gap_m": 9.8,
+          "category": "DATA_QUALITY_ZERO_EXIT_GRID_POLLUTION",
+          "reason": "Ungrouped median speed_kmh in exit window [cdist+25, cdist+130]m polluted by stationary pre-race/red-flag lap=1 cars at 0 km/h."
+        },
+        {
+          "record_id": "2024-01_bahrain_T9",
+          "season": 2024,
+          "round_number": 1,
+          "circuit_id": "bahrain",
+          "corner_number": 9,
+          "mcd_d2": 46.351,
+          "fdr_q_value": 2e-06,
+          "entry_speed_p50": 240.0,
+          "min_speed_p50": 207.0,
+          "exit_speed_p50": 89.0,
+          "braking_peak_g": 0.77,
+          "is_wet_race": false,
+          "next_corner_gap_m": 95.8,
+          "category": "STRUCTURAL_SEQUENTIAL_CORNER_OVERLAP",
+          "reason": "Next corner sits 95.8m downstream (<145m); [cdist+25, cdist+130]m exit window samples braking for Turn 10. Stable across seasons (dev=2.0 km/h)."
+        },
+        {
+          "record_id": "2023-15_marina_bay_T14",
+          "season": 2023,
+          "round_number": 15,
+          "circuit_id": "marina_bay",
+          "corner_number": 14,
+          "mcd_d2": 44.66,
+          "fdr_q_value": 5e-06,
+          "entry_speed_p50": 126.0,
+          "min_speed_p50": 83.0,
+          "exit_speed_p50": 0.0,
+          "braking_peak_g": 0.47,
+          "is_wet_race": false,
+          "next_corner_gap_m": 217.8,
+          "category": "DATA_QUALITY_ZERO_EXIT_GRID_POLLUTION",
+          "reason": "Ungrouped median speed_kmh in exit window [cdist+25, cdist+130]m polluted by stationary pre-race/red-flag lap=1 cars at 0 km/h."
+        },
+        {
+          "record_id": "2023-03_albert_park_T1",
+          "season": 2023,
+          "round_number": 3,
+          "circuit_id": "albert_park",
+          "corner_number": 1,
+          "mcd_d2": 41.485,
+          "fdr_q_value": 1.6e-05,
+          "entry_speed_p50": 202.0,
+          "min_speed_p50": 159.0,
+          "exit_speed_p50": 0.0,
+          "braking_peak_g": 0.81,
+          "is_wet_race": false,
+          "next_corner_gap_m": 95.3,
+          "category": "DATA_QUALITY_ZERO_EXIT_GRID_POLLUTION",
+          "reason": "Ungrouped median speed_kmh in exit window [cdist+25, cdist+130]m polluted by stationary pre-race/red-flag lap=1 cars at 0 km/h."
+        },
+        {
+          "record_id": "2025-13_spa_T19",
+          "season": 2025,
+          "round_number": 13,
+          "circuit_id": "spa",
+          "corner_number": 19,
+          "mcd_d2": 41.208,
+          "fdr_q_value": 1.8e-05,
+          "entry_speed_p50": 90.0,
+          "min_speed_p50": 72.0,
+          "exit_speed_p50": 0.0,
+          "braking_peak_g": 0.15,
+          "is_wet_race": true,
+          "next_corner_gap_m": 572.4,
+          "category": "DATA_QUALITY_ZERO_EXIT_GRID_POLLUTION",
+          "reason": "Ungrouped median speed_kmh in exit window [cdist+25, cdist+130]m polluted by stationary pre-race/red-flag lap=1 cars at 0 km/h."
+        },
+        {
+          "record_id": "2022-22_yas_marina_T11",
+          "season": 2022,
+          "round_number": 22,
+          "circuit_id": "yas_marina",
+          "corner_number": 11,
+          "mcd_d2": 41.157,
+          "fdr_q_value": 1.8e-05,
+          "entry_speed_p50": 263.5,
+          "min_speed_p50": 249.9,
+          "exit_speed_p50": 154.0,
+          "braking_peak_g": 0.37,
+          "is_wet_race": false,
+          "next_corner_gap_m": 130.2,
+          "category": "STRUCTURAL_SEQUENTIAL_CORNER_OVERLAP",
+          "reason": "Next corner sits 130.2m downstream (<145m); [cdist+25, cdist+130]m exit window samples braking for Turn 12. Stable across seasons (dev=1.0 km/h)."
+        },
+        {
+          "record_id": "2024-14_spa_T18",
+          "season": 2024,
+          "round_number": 14,
+          "circuit_id": "spa",
+          "corner_number": 18,
+          "mcd_d2": 40.149,
+          "fdr_q_value": 2.6e-05,
+          "entry_speed_p50": 199.0,
+          "min_speed_p50": 79.0,
+          "exit_speed_p50": 0.0,
+          "braking_peak_g": 1.75,
+          "is_wet_race": false,
+          "next_corner_gap_m": 67.3,
+          "category": "DATA_QUALITY_ZERO_EXIT_GRID_POLLUTION",
+          "reason": "Ungrouped median speed_kmh in exit window [cdist+25, cdist+130]m polluted by stationary pre-race/red-flag lap=1 cars at 0 km/h."
+        },
+        {
+          "record_id": "2023-22_yas_marina_T11",
+          "season": 2023,
+          "round_number": 22,
+          "circuit_id": "yas_marina",
+          "corner_number": 11,
+          "mcd_d2": 39.994,
+          "fdr_q_value": 2.7e-05,
+          "entry_speed_p50": 267.0,
+          "min_speed_p50": 261.0,
+          "exit_speed_p50": 153.0,
+          "braking_peak_g": 0.17,
+          "is_wet_race": false,
+          "next_corner_gap_m": 130.2,
+          "category": "STRUCTURAL_SEQUENTIAL_CORNER_OVERLAP",
+          "reason": "Next corner sits 130.2m downstream (<145m); [cdist+25, cdist+130]m exit window samples braking for Turn 12. Stable across seasons (dev=0.0 km/h)."
+        },
+        {
+          "record_id": "2025-10_villeneuve_T14",
+          "season": 2025,
+          "round_number": 10,
+          "circuit_id": "villeneuve",
+          "corner_number": 14,
+          "mcd_d2": 39.449,
+          "fdr_q_value": 3.3e-05,
+          "entry_speed_p50": 152.0,
+          "min_speed_p50": 123.0,
+          "exit_speed_p50": 0.0,
+          "braking_peak_g": 0.42,
+          "is_wet_race": true,
+          "next_corner_gap_m": 661.5,
+          "category": "DATA_QUALITY_ZERO_EXIT_GRID_POLLUTION",
+          "reason": "Ungrouped median speed_kmh in exit window [cdist+25, cdist+130]m polluted by stationary pre-race/red-flag lap=1 cars at 0 km/h."
+        },
+        {
+          "record_id": "2023-01_bahrain_T9",
+          "season": 2023,
+          "round_number": 1,
+          "circuit_id": "bahrain",
+          "corner_number": 9,
+          "mcd_d2": 39.36,
+          "fdr_q_value": 3.4e-05,
+          "entry_speed_p50": 239.0,
+          "min_speed_p50": 196.0,
+          "exit_speed_p50": 87.0,
+          "braking_peak_g": 0.98,
+          "is_wet_race": false,
+          "next_corner_gap_m": 95.8,
+          "category": "STRUCTURAL_SEQUENTIAL_CORNER_OVERLAP",
+          "reason": "Next corner sits 95.8m downstream (<145m); [cdist+25, cdist+130]m exit window samples braking for Turn 10. Stable across seasons (dev=0.0 km/h)."
+        },
+        {
+          "record_id": "2024-24_yas_marina_T11",
+          "season": 2024,
+          "round_number": 24,
+          "circuit_id": "yas_marina",
+          "corner_number": 11,
+          "mcd_d2": 39.233,
+          "fdr_q_value": 3.5e-05,
+          "entry_speed_p50": 270.0,
+          "min_speed_p50": 262.0,
+          "exit_speed_p50": 149.0,
+          "braking_peak_g": 0.22,
+          "is_wet_race": false,
+          "next_corner_gap_m": 130.2,
+          "category": "STRUCTURAL_SEQUENTIAL_CORNER_OVERLAP",
+          "reason": "Next corner sits 130.2m downstream (<145m); [cdist+25, cdist+130]m exit window samples braking for Turn 12. Stable across seasons (dev=4.0 km/h)."
+        },
+        {
+          "record_id": "2023-12_spa_T18",
+          "season": 2023,
+          "round_number": 12,
+          "circuit_id": "spa",
+          "corner_number": 18,
+          "mcd_d2": 38.472,
+          "fdr_q_value": 4.6e-05,
+          "entry_speed_p50": 181.0,
+          "min_speed_p50": 70.0,
+          "exit_speed_p50": 0.0,
+          "braking_peak_g": 1.46,
+          "is_wet_race": true,
+          "next_corner_gap_m": 67.3,
+          "category": "DATA_QUALITY_ZERO_EXIT_GRID_POLLUTION",
+          "reason": "Ungrouped median speed_kmh in exit window [cdist+25, cdist+130]m polluted by stationary pre-race/red-flag lap=1 cars at 0 km/h."
+        },
+        {
+          "record_id": "2022-01_bahrain_T9",
+          "season": 2022,
+          "round_number": 1,
+          "circuit_id": "bahrain",
+          "corner_number": 9,
+          "mcd_d2": 36.203,
+          "fdr_q_value": 0.000117,
+          "entry_speed_p50": 235.3,
+          "min_speed_p50": 186.3,
+          "exit_speed_p50": 87.0,
+          "braking_peak_g": 1.08,
+          "is_wet_race": false,
+          "next_corner_gap_m": 95.8,
+          "category": "STRUCTURAL_SEQUENTIAL_CORNER_OVERLAP",
+          "reason": "Next corner sits 95.8m downstream (<145m); [cdist+25, cdist+130]m exit window samples braking for Turn 10. Stable across seasons (dev=0.0 km/h)."
+        },
+        {
+          "record_id": "2022-18_suzuka_T10",
+          "season": 2022,
+          "round_number": 18,
+          "circuit_id": "suzuka",
+          "corner_number": 10,
+          "mcd_d2": 36.027,
+          "fdr_q_value": 0.000123,
+          "entry_speed_p50": 229.0,
+          "min_speed_p50": 202.6,
+          "exit_speed_p50": 84.0,
+          "braking_peak_g": 0.6,
+          "is_wet_race": true,
+          "next_corner_gap_m": 141.2,
+          "category": "STRUCTURAL_SEQUENTIAL_CORNER_OVERLAP",
+          "reason": "Next corner sits 141.2m downstream (<145m); [cdist+25, cdist+130]m exit window samples braking for Turn 11. Stable across seasons (dev=0.0 km/h)."
+        },
+        {
+          "record_id": "2023-08_villeneuve_T3",
+          "season": 2023,
+          "round_number": 8,
+          "circuit_id": "villeneuve",
+          "corner_number": 3,
+          "mcd_d2": 33.65,
+          "fdr_q_value": 0.000329,
+          "entry_speed_p50": 204.0,
+          "min_speed_p50": 127.0,
+          "exit_speed_p50": 0.0,
+          "braking_peak_g": 1.34,
+          "is_wet_race": false,
+          "next_corner_gap_m": 59.3,
+          "category": "DATA_QUALITY_ZERO_EXIT_GRID_POLLUTION",
+          "reason": "Ungrouped median speed_kmh in exit window [cdist+25, cdist+130]m polluted by stationary pre-race/red-flag lap=1 cars at 0 km/h."
+        },
+        {
+          "record_id": "2024-14_spa_T12",
+          "season": 2024,
+          "round_number": 14,
+          "circuit_id": "spa",
+          "corner_number": 12,
+          "mcd_d2": 33.356,
+          "fdr_q_value": 0.000364,
+          "entry_speed_p50": 274.0,
+          "min_speed_p50": 166.0,
+          "exit_speed_p50": 156.0,
+          "braking_peak_g": 2.49,
+          "is_wet_race": false,
+          "next_corner_gap_m": 160.7,
+          "category": "BASELINE_NORM_ARTIFACT_STATIC_CORNER_EXTREME",
+          "reason": "Within-race demeaning compared an extreme-profile corner (e.g., high-g braking or flat 130R) to race mean; deviates only 1.5 km/h from its own multi-year corner median."
+        },
+        {
+          "record_id": "2022-06_catalunya_T1",
+          "season": 2022,
+          "round_number": 6,
+          "circuit_id": "catalunya",
+          "corner_number": 1,
+          "mcd_d2": 31.7,
+          "fdr_q_value": 0.000717,
+          "entry_speed_p50": 291.0,
+          "min_speed_p50": 177.0,
+          "exit_speed_p50": 135.0,
+          "braking_peak_g": 2.8,
+          "is_wet_race": false,
+          "next_corner_gap_m": 84.5,
+          "category": "STRUCTURAL_SEQUENTIAL_CORNER_OVERLAP",
+          "reason": "Next corner sits 84.5m downstream (<145m); [cdist+25, cdist+130]m exit window samples braking for Turn 2. Stable across seasons (dev=14.0 km/h)."
+        },
+        {
+          "record_id": "2025-13_spa_T18",
+          "season": 2025,
+          "round_number": 13,
+          "circuit_id": "spa",
+          "corner_number": 18,
+          "mcd_d2": 31.211,
+          "fdr_q_value": 0.000863,
+          "entry_speed_p50": 187.0,
+          "min_speed_p50": 80.0,
+          "exit_speed_p50": 0.0,
+          "braking_peak_g": 1.5,
+          "is_wet_race": true,
+          "next_corner_gap_m": 67.3,
+          "category": "DATA_QUALITY_ZERO_EXIT_GRID_POLLUTION",
+          "reason": "Ungrouped median speed_kmh in exit window [cdist+25, cdist+130]m polluted by stationary pre-race/red-flag lap=1 cars at 0 km/h."
+        },
+        {
+          "record_id": "2024-08_monaco_T11",
+          "season": 2024,
+          "round_number": 8,
+          "circuit_id": "monaco",
+          "corner_number": 11,
+          "mcd_d2": 29.155,
+          "fdr_q_value": 0.002021,
+          "entry_speed_p50": 93.0,
+          "min_speed_p50": 62.0,
+          "exit_speed_p50": 160.0,
+          "braking_peak_g": 0.25,
+          "is_wet_race": false,
+          "next_corner_gap_m": 229.9,
+          "category": "BASELINE_NORM_ARTIFACT_STATIC_CORNER_EXTREME",
+          "reason": "Within-race demeaning compared an extreme-profile corner (e.g., high-g braking or flat 130R) to race mean; deviates only 3.0 km/h from its own multi-year corner median."
+        },
+        {
+          "record_id": "2024-07_imola_T11",
+          "season": 2024,
+          "round_number": 7,
+          "circuit_id": "imola",
+          "corner_number": 11,
+          "mcd_d2": 29.061,
+          "fdr_q_value": 0.002058,
+          "entry_speed_p50": 267.0,
+          "min_speed_p50": 239.0,
+          "exit_speed_p50": 136.0,
+          "braking_peak_g": 0.74,
+          "is_wet_race": false,
+          "next_corner_gap_m": 88.6,
+          "category": "STRUCTURAL_SEQUENTIAL_CORNER_OVERLAP",
+          "reason": "Next corner sits 88.6m downstream (<145m); [cdist+25, cdist+130]m exit window samples braking for Turn 12. Stable across seasons (dev=3.0 km/h)."
+        },
+        {
+          "record_id": "2025-10_villeneuve_T3",
+          "season": 2025,
+          "round_number": 10,
+          "circuit_id": "villeneuve",
+          "corner_number": 3,
+          "mcd_d2": 28.281,
+          "fdr_q_value": 0.002807,
+          "entry_speed_p50": 213.0,
+          "min_speed_p50": 131.0,
+          "exit_speed_p50": 0.0,
+          "braking_peak_g": 1.48,
+          "is_wet_race": true,
+          "next_corner_gap_m": 59.3,
+          "category": "DATA_QUALITY_ZERO_EXIT_GRID_POLLUTION",
+          "reason": "Ungrouped median speed_kmh in exit window [cdist+25, cdist+130]m polluted by stationary pre-race/red-flag lap=1 cars at 0 km/h."
+        },
+        {
+          "record_id": "2024-08_monaco_T16",
+          "season": 2024,
+          "round_number": 8,
+          "circuit_id": "monaco",
+          "corner_number": 16,
+          "mcd_d2": 27.942,
+          "fdr_q_value": 0.003177,
+          "entry_speed_p50": 170.0,
+          "min_speed_p50": 112.0,
+          "exit_speed_p50": 0.0,
+          "braking_peak_g": 0.86,
+          "is_wet_race": false,
+          "next_corner_gap_m": 84.5,
+          "category": "DATA_QUALITY_ZERO_EXIT_GRID_POLLUTION",
+          "reason": "Ungrouped median speed_kmh in exit window [cdist+25, cdist+130]m polluted by stationary pre-race/red-flag lap=1 cars at 0 km/h."
+        },
+        {
+          "record_id": "2024-08_monaco_T15",
+          "season": 2024,
+          "round_number": 8,
+          "circuit_id": "monaco",
+          "corner_number": 15,
+          "mcd_d2": 26.859,
+          "fdr_q_value": 0.004933,
+          "entry_speed_p50": 195.0,
+          "min_speed_p50": 117.0,
+          "exit_speed_p50": 0.0,
+          "braking_peak_g": 1.28,
+          "is_wet_race": false,
+          "next_corner_gap_m": 9.8,
+          "category": "DATA_QUALITY_ZERO_EXIT_GRID_POLLUTION",
+          "reason": "Ungrouped median speed_kmh in exit window [cdist+25, cdist+130]m polluted by stationary pre-race/red-flag lap=1 cars at 0 km/h."
+        },
+        {
+          "record_id": "2022-02_jeddah_T15",
+          "season": 2022,
+          "round_number": 2,
+          "circuit_id": "jeddah",
+          "corner_number": 15,
+          "mcd_d2": 25.907,
+          "fdr_q_value": 0.00725,
+          "entry_speed_p50": 271.6,
+          "min_speed_p50": 270.5,
+          "exit_speed_p50": 178.2,
+          "braking_peak_g": 0.03,
+          "is_wet_race": false,
+          "next_corner_gap_m": 132.1,
+          "category": "STRUCTURAL_SEQUENTIAL_CORNER_OVERLAP",
+          "reason": "Next corner sits 132.1m downstream (<145m); [cdist+25, cdist+130]m exit window samples braking for Turn 16. Stable across seasons (dev=0.0 km/h)."
+        },
+        {
+          "record_id": "2022-12_ricard_T3",
+          "season": 2022,
+          "round_number": 12,
+          "circuit_id": "ricard",
+          "corner_number": 3,
+          "mcd_d2": 25.719,
+          "fdr_q_value": 0.007705,
+          "entry_speed_p50": 266.0,
+          "min_speed_p50": 157.9,
+          "exit_speed_p50": 125.8,
+          "braking_peak_g": 2.4,
+          "is_wet_race": false,
+          "next_corner_gap_m": 103.5,
+          "category": "STRUCTURAL_SEQUENTIAL_CORNER_OVERLAP",
+          "reason": "Next corner sits 103.5m downstream (<145m); [cdist+25, cdist+130]m exit window samples braking for Turn 4. Stable across seasons (dev=0.0 km/h)."
+        },
+        {
+          "record_id": "2025-03_suzuka_T15",
+          "season": 2025,
+          "round_number": 3,
+          "circuit_id": "suzuka",
+          "corner_number": 15,
+          "mcd_d2": 24.952,
+          "fdr_q_value": 0.010474,
+          "entry_speed_p50": 306.0,
+          "min_speed_p50": 304.0,
+          "exit_speed_p50": 301.0,
+          "braking_peak_g": 0.06,
+          "is_wet_race": false,
+          "next_corner_gap_m": 383.5,
+          "category": "BASELINE_NORM_ARTIFACT_STATIC_CORNER_EXTREME",
+          "reason": "Within-race demeaning compared an extreme-profile corner (e.g., high-g braking or flat 130R) to race mean; deviates only 0.0 km/h from its own multi-year corner median."
+        },
+        {
+          "record_id": "2023-08_villeneuve_T6",
+          "season": 2023,
+          "round_number": 8,
+          "circuit_id": "villeneuve",
+          "corner_number": 6,
+          "mcd_d2": 23.425,
+          "fdr_q_value": 0.019686,
+          "entry_speed_p50": 227.0,
+          "min_speed_p50": 111.0,
+          "exit_speed_p50": 0.0,
+          "braking_peak_g": 2.06,
+          "is_wet_race": false,
+          "next_corner_gap_m": 91.9,
+          "category": "DATA_QUALITY_ZERO_EXIT_GRID_POLLUTION",
+          "reason": "Ungrouped median speed_kmh in exit window [cdist+25, cdist+130]m polluted by stationary pre-race/red-flag lap=1 cars at 0 km/h."
+        },
+        {
+          "record_id": "2024-04_suzuka_T1",
+          "season": 2024,
+          "round_number": 4,
+          "circuit_id": "suzuka",
+          "corner_number": 1,
+          "mcd_d2": 22.879,
+          "fdr_q_value": 0.024379,
+          "entry_speed_p50": 293.0,
+          "min_speed_p50": 262.0,
+          "exit_speed_p50": 164.0,
+          "braking_peak_g": 0.9,
+          "is_wet_race": false,
+          "next_corner_gap_m": 165.2,
+          "category": "BASELINE_NORM_ARTIFACT_STATIC_CORNER_EXTREME",
+          "reason": "Within-race demeaning compared an extreme-profile corner (e.g., high-g braking or flat 130R) to race mean; deviates only 4.5 km/h from its own multi-year corner median."
+        }
+      ],
+      "figure": "/Users/sarthakkanodia/.gemini/antigravity/scratch/apex-intelligence/reports/figures/fig_p1_anomaly_taxonomy.png"
+    },
+    "P2_overtaking_science": {
+      "dev_encounters_total": 10632,
+      "dev_converted_total": 2486,
+      "dev_defended_total": 6361,
+      "pit_interrupted_encounters": 1785,
+      "resolved_only_defended_rate": 0.719,
+      "dev_conversion_rate": 0.2338,
+      "dev_genuine_overtakes_total": 3360,
+      "corpus_reference_note": "Global registry reports 13,737 encounters & 4,499 genuine passes across 115 races; 3,105 encounters & 1,139 passes reside in the 25 quarantined races and remain strictly excluded.",
+      "multivariate_cr1_logit": {
+        "n_obs": 10554,
+        "n_races_clustered": 90,
+        "pseudo_r2": 0.3854,
+        "factors": [
+          {
+            "factor": "Intercept",
+            "log_odds_beta": -0.7666,
+            "odds_ratio": 0.4646,
+            "cluster_se": 0.3919,
+            "z_stat": -1.96,
+            "p_value": 0.050467
+          },
+          {
+            "factor": "Entry Gap (s, per +0.5s)",
+            "log_odds_beta": -1.031,
+            "odds_ratio": 0.3567,
+            "cluster_se": 0.0516,
+            "z_stat": -19.97,
+            "p_value": 0.0
+          },
+          {
+            "factor": "Closing Rate (s/s, per +0.1)",
+            "log_odds_beta": 0.7915,
+            "odds_ratio": 2.2066,
+            "cluster_se": 0.0414,
+            "z_stat": 19.13,
+            "p_value": 0.0
+          },
+          {
+            "factor": "Attacker Tyre Freshness (per +5 laps)",
+            "log_odds_beta": 0.3537,
+            "odds_ratio": 1.4243,
+            "cluster_se": 0.0346,
+            "z_stat": 10.21,
+            "p_value": 0.0
+          },
+          {
+            "factor": "Compound Softness Adv (+1 step)",
+            "log_odds_beta": 0.146,
+            "odds_ratio": 1.1572,
+            "cluster_se": 0.0727,
+            "z_stat": 2.01,
+            "p_value": 0.044665
+          },
+          {
+            "factor": "Car Pace Advantage (def-att, s/lap)",
+            "log_odds_beta": 1.0112,
+            "odds_ratio": 2.7489,
+            "cluster_se": 0.0964,
+            "z_stat": 10.49,
+            "p_value": 0.0
+          },
+          {
+            "factor": "Circuit LORO Conversion Rate (per +0.1)",
+            "log_odds_beta": 0.4375,
+            "odds_ratio": 1.5489,
+            "cluster_se": 0.1616,
+            "z_stat": 2.71,
+            "p_value": 0.006797
+          }
+        ]
+      },
+      "sequential_propagation": {
+        "overtakes_with_both_corners": 2709,
+        "upstream_origin_fraction": 0.8387,
+        "corner_lag_distribution": {
+          "0": 437,
+          "1": 845,
+          "2": 382,
+          "3": 553,
+          "4": 283,
+          "5": 118,
+          "6": 54,
+          "7": 10
+        }
+      },
+      "top_conversion_corners_per_1k_passages": [
+        {
+          "circuit_id": "spa",
+          "corner_number": 5,
+          "passages": 3304,
+          "passes_per_1k": 16.646489104116224,
+          "creations_per_1k": 2.723970944309927,
+          "enc_conversion_pct": 93.22033898305085
+        },
+        {
+          "circuit_id": "yas_marina",
+          "corner_number": 6,
+          "passages": 3307,
+          "passes_per_1k": 15.119443604475356,
+          "creations_per_1k": 42.93921983671001,
+          "enc_conversion_pct": 21.367521367521366
+        },
+        {
+          "circuit_id": "rodriguez",
+          "corner_number": 1,
+          "passages": 5138,
+          "passes_per_1k": 14.79174776177501,
+          "creations_per_1k": 2.7247956403269753,
+          "enc_conversion_pct": 85.3932584269663
+        },
+        {
+          "circuit_id": "catalunya",
+          "corner_number": 1,
+          "passages": 5049,
+          "passes_per_1k": 14.656367597544069,
+          "creations_per_1k": 2.3767082590612003,
+          "enc_conversion_pct": 63.24786324786325
+        },
+        {
+          "circuit_id": "hungaroring",
+          "corner_number": 1,
+          "passages": 5357,
+          "passes_per_1k": 13.06701512040321,
+          "creations_per_1k": 26.13403024080642,
+          "enc_conversion_pct": 28.571428571428573
+        },
+        {
+          "circuit_id": "americas",
+          "corner_number": 12,
+          "passages": 4126,
+          "passes_per_1k": 12.118274357731458,
+          "creations_per_1k": 15.02666020358701,
+          "enc_conversion_pct": 38.16793893129771
+        },
+        {
+          "circuit_id": "americas",
+          "corner_number": 1,
+          "passages": 4127,
+          "passes_per_1k": 12.1153380179307,
+          "creations_per_1k": 13.811485340441,
+          "enc_conversion_pct": 47.61904761904762
+        },
+        {
+          "circuit_id": "vegas",
+          "corner_number": 14,
+          "passages": 2771,
+          "passes_per_1k": 11.54817755322988,
+          "creations_per_1k": 9.743774810537712,
+          "enc_conversion_pct": 17.112299465240643
+        },
+        {
+          "circuit_id": "spa",
+          "corner_number": 1,
+          "passages": 3185,
+          "passes_per_1k": 11.30298273155416,
+          "creations_per_1k": 35.79277864992151,
+          "enc_conversion_pct": 24.489795918367346
+        },
+        {
+          "circuit_id": "monza",
+          "corner_number": 1,
+          "passages": 3903,
+          "passes_per_1k": 11.273379451703818,
+          "creations_per_1k": 42.53138611324622,
+          "enc_conversion_pct": 19.730941704035875
+        }
+      ],
+      "top_origin_corners_per_1k_passages": [
+        {
+          "circuit_id": "vegas",
+          "corner_number": 13,
+          "passages": 2718,
+          "creations_per_1k": 61.81015452538632,
+          "passes_per_1k": 2.57542310522443
+        },
+        {
+          "circuit_id": "red_bull_ring",
+          "corner_number": 2,
+          "passages": 5069,
+          "creations_per_1k": 48.727559676464786,
+          "passes_per_1k": 4.734661668968238
+        },
+        {
+          "circuit_id": "shanghai",
+          "corner_number": 14,
+          "passages": 2094,
+          "creations_per_1k": 47.75549188156638,
+          "passes_per_1k": 6.685768863419293
+        },
+        {
+          "circuit_id": "jeddah",
+          "corner_number": 1,
+          "passages": 3563,
+          "creations_per_1k": 47.431939376929556,
+          "passes_per_1k": 7.297221442604546
+        },
+        {
+          "circuit_id": "yas_marina",
+          "corner_number": 6,
+          "passages": 3307,
+          "creations_per_1k": 42.93921983671001,
+          "passes_per_1k": 15.119443604475356
+        },
+        {
+          "circuit_id": "monza",
+          "corner_number": 1,
+          "passages": 3903,
+          "creations_per_1k": 42.53138611324622,
+          "passes_per_1k": 11.273379451703818
+        },
+        {
+          "circuit_id": "spa",
+          "corner_number": 1,
+          "passages": 3185,
+          "creations_per_1k": 35.79277864992151,
+          "passes_per_1k": 11.30298273155416
+        },
+        {
+          "circuit_id": "suzuka",
+          "corner_number": 8,
+          "passages": 3291,
+          "creations_per_1k": 34.94378608325737,
+          "passes_per_1k": 0.3038590094196293
+        },
+        {
+          "circuit_id": "bahrain",
+          "corner_number": 1,
+          "passages": 4424,
+          "creations_per_1k": 31.193490054249548,
+          "passes_per_1k": 9.49367088607595
+        },
+        {
+          "circuit_id": "spa",
+          "corner_number": 16,
+          "passages": 2784,
+          "creations_per_1k": 26.939655172413794,
+          "passes_per_1k": 0.0
+        }
+      ],
+      "empirical_bayes_attackers": {
+        "prior_alpha": 7.55,
+        "prior_beta": 24.75,
+        "top_10": [
+          {
+            "attacker": "VER",
+            "k": 134,
+            "n": 307,
+            "raw_pct": 43.65,
+            "eb_pct": 41.72,
+            "ci95_low_pct": 36.53,
+            "ci95_high_pct": 47.0
+          },
+          {
+            "attacker": "PER",
+            "k": 133,
+            "n": 336,
+            "raw_pct": 39.58,
+            "eb_pct": 38.16,
+            "ci95_low_pct": 33.27,
+            "ci95_high_pct": 43.17
+          },
+          {
+            "attacker": "HAM",
+            "k": 180,
+            "n": 515,
+            "raw_pct": 34.95,
+            "eb_pct": 34.27,
+            "ci95_low_pct": 30.35,
+            "ci95_high_pct": 38.29
+          },
+          {
+            "attacker": "LEC",
+            "k": 123,
+            "n": 395,
+            "raw_pct": 31.14,
+            "eb_pct": 30.55,
+            "ci95_low_pct": 26.28,
+            "ci95_high_pct": 35.0
+          },
+          {
+            "attacker": "SAI",
+            "k": 140,
+            "n": 461,
+            "raw_pct": 30.37,
+            "eb_pct": 29.91,
+            "ci95_low_pct": 25.95,
+            "ci95_high_pct": 34.02
+          },
+          {
+            "attacker": "RUS",
+            "k": 137,
+            "n": 465,
+            "raw_pct": 29.46,
+            "eb_pct": 29.07,
+            "ci95_low_pct": 25.16,
+            "ci95_high_pct": 33.13
+          },
+          {
+            "attacker": "PIA",
+            "k": 98,
+            "n": 339,
+            "raw_pct": 28.91,
+            "eb_pct": 28.43,
+            "ci95_low_pct": 23.96,
+            "ci95_high_pct": 33.12
+          },
+          {
+            "attacker": "ANT",
+            "k": 37,
+            "n": 126,
+            "raw_pct": 29.37,
+            "eb_pct": 28.14,
+            "ci95_low_pct": 21.43,
+            "ci95_high_pct": 35.37
+          },
+          {
+            "attacker": "BEA",
+            "k": 54,
+            "n": 192,
+            "raw_pct": 28.12,
+            "eb_pct": 27.44,
+            "ci95_low_pct": 21.81,
+            "ci95_high_pct": 33.45
+          },
+          {
+            "attacker": "NOR",
+            "k": 123,
+            "n": 462,
+            "raw_pct": 26.62,
+            "eb_pct": 26.41,
+            "ci95_low_pct": 22.62,
+            "ci95_high_pct": 30.38
+          }
+        ],
+        "yoy_residual_persistence": {
+          "n_driver_year_pairs": 56,
+          "pearson_r": 0.2464,
+          "pearson_p": 0.0671,
+          "spearman_rho": 0.2525,
+          "spearman_p": 0.0605,
+          "repeatable_above_noise": false
+        }
+      },
+      "empirical_bayes_disadvantaged_defenders": {
+        "prior_alpha": 22.63,
+        "prior_beta": 31.58,
+        "top_10": [
+          {
+            "defender": "VER",
+            "k": 85,
+            "n": 130,
+            "raw_pct": 65.38,
+            "eb_pct": 58.43,
+            "ci95_low_pct": 51.25,
+            "ci95_high_pct": 65.43
+          },
+          {
+            "defender": "BEA",
+            "k": 52,
+            "n": 83,
+            "raw_pct": 62.65,
+            "eb_pct": 54.39,
+            "ci95_low_pct": 46.04,
+            "ci95_high_pct": 62.62
+          },
+          {
+            "defender": "ANT",
+            "k": 31,
+            "n": 50,
+            "raw_pct": 62.0,
+            "eb_pct": 51.46,
+            "ci95_low_pct": 41.91,
+            "ci95_high_pct": 60.97
+          },
+          {
+            "defender": "LEC",
+            "k": 97,
+            "n": 181,
+            "raw_pct": 53.59,
+            "eb_pct": 50.86,
+            "ci95_low_pct": 44.48,
+            "ci95_high_pct": 57.22
+          },
+          {
+            "defender": "RUS",
+            "k": 97,
+            "n": 194,
+            "raw_pct": 50.0,
+            "eb_pct": 48.2,
+            "ci95_low_pct": 42.01,
+            "ci95_high_pct": 54.41
+          },
+          {
+            "defender": "HAM",
+            "k": 68,
+            "n": 136,
+            "raw_pct": 50.0,
+            "eb_pct": 47.65,
+            "ci95_low_pct": 40.6,
+            "ci95_high_pct": 54.74
+          },
+          {
+            "defender": "PIA",
+            "k": 40,
+            "n": 81,
+            "raw_pct": 49.38,
+            "eb_pct": 46.32,
+            "ci95_low_pct": 38.01,
+            "ci95_high_pct": 54.73
+          },
+          {
+            "defender": "ALB",
+            "k": 172,
+            "n": 368,
+            "raw_pct": 46.74,
+            "eb_pct": 46.1,
+            "ci95_low_pct": 41.37,
+            "ci95_high_pct": 50.86
+          },
+          {
+            "defender": "NOR",
+            "k": 64,
+            "n": 140,
+            "raw_pct": 45.71,
+            "eb_pct": 44.61,
+            "ci95_low_pct": 37.69,
+            "ci95_high_pct": 51.62
+          },
+          {
+            "defender": "HAD",
+            "k": 44,
+            "n": 102,
+            "raw_pct": 43.14,
+            "eb_pct": 42.65,
+            "ci95_low_pct": 35.02,
+            "ci95_high_pct": 50.46
+          }
+        ],
+        "yoy_residual_persistence": {
+          "n_driver_year_pairs": 55,
+          "pearson_r": -0.0605,
+          "pearson_p": 0.661,
+          "spearman_rho": -0.0421,
+          "spearman_p": 0.7604,
+          "repeatable_above_noise": false
+        }
+      },
+      "circuit_conversion_extremes": {
+        "highest_5": [
+          {
+            "circuit_id": "jeddah",
+            "encounters": 398,
+            "converted": 117,
+            "conv_pct": 29.4
+          },
+          {
+            "circuit_id": "catalunya",
+            "encounters": 532,
+            "converted": 148,
+            "conv_pct": 27.82
+          },
+          {
+            "circuit_id": "yas_marina",
+            "encounters": 443,
+            "converted": 123,
+            "conv_pct": 27.77
+          },
+          {
+            "circuit_id": "rodriguez",
+            "encounters": 502,
+            "converted": 138,
+            "conv_pct": 27.49
+          },
+          {
+            "circuit_id": "americas",
+            "encounters": 493,
+            "converted": 134,
+            "conv_pct": 27.18
+          }
+        ],
+        "lowest_5": [
+          {
+            "circuit_id": "villeneuve",
+            "encounters": 559,
+            "converted": 113,
+            "conv_pct": 20.21
+          },
+          {
+            "circuit_id": "albert_park",
+            "encounters": 450,
+            "converted": 89,
+            "conv_pct": 19.78
+          },
+          {
+            "circuit_id": "zandvoort",
+            "encounters": 599,
+            "converted": 117,
+            "conv_pct": 19.53
+          },
+          {
+            "circuit_id": "marina_bay",
+            "encounters": 414,
+            "converted": 73,
+            "conv_pct": 17.63
+          },
+          {
+            "circuit_id": "monaco",
+            "encounters": 328,
+            "converted": 33,
+            "conv_pct": 10.06
+          }
+        ]
+      },
+      "figure": "/Users/sarthakkanodia/.gemini/antigravity/scratch/apex-intelligence/reports/figures/fig_p2_overtaking_science.png"
+    },
+    "P3_driver_performance": {
+      "panel_rows": 1745,
+      "train_2022_2024": 1322,
+      "test_2025_r01_r22": 423,
+      "unseen_constructor_strings_in_2025_rows": 0,
+      "graph_diagnostics": {
+        "raw_constructor_id": {
+          "car_season_components": 2,
+          "team_lineage_components": 1
+        },
+        "canonical_team_lineage": {
+          "car_season_components": 2,
+          "team_lineage_components": 1
+        }
+      },
+      "out_of_sample_2025_diagnosis": {
+        "v5_akm_all_rmse_s": 2.1659,
+        "raw_driver_baseline_all_rmse_s": 2.0893,
+        "carry_2024_canonical_team_all_rmse_s": 2.0491,
+        "v5_akm_dry_only_rmse_s": 1.5809,
+        "raw_driver_dry_only_rmse_s": 1.3482,
+        "carry_2024_canonical_team_dry_rmse_s": 1.3307,
+        "top_5_excess_loss_circuits": [
+          {
+            "circuit_id": "hungaroring",
+            "n": 20,
+            "rmse_v5": 2.2223,
+            "rmse_base": 0.671,
+            "excess_mse": 4.4884,
+            "wet": false
+          },
+          {
+            "circuit_id": "vegas",
+            "n": 18,
+            "rmse_v5": 1.9847,
+            "rmse_base": 0.4602,
+            "excess_mse": 3.7272,
+            "wet": false
+          },
+          {
+            "circuit_id": "monaco",
+            "n": 20,
+            "rmse_v5": 1.9009,
+            "rmse_base": 1.1284,
+            "excess_mse": 2.3403,
+            "wet": false
+          },
+          {
+            "circuit_id": "villeneuve",
+            "n": 20,
+            "rmse_v5": 1.4924,
+            "rmse_base": 0.6323,
+            "excess_mse": 1.8274,
+            "wet": true
+          },
+          {
+            "circuit_id": "jeddah",
+            "n": 18,
+            "rmse_v5": 1.2852,
+            "rmse_base": 0.6685,
+            "excess_mse": 1.2048,
+            "wet": false
+          }
+        ],
+        "top_5_excess_loss_drivers": [
+          {
+            "driver_id": "COL",
+            "n": 15,
+            "rmse_v5": 2.4373,
+            "excess_mse": 5.6181
+          },
+          {
+            "driver_id": "GAS",
+            "n": 21,
+            "rmse_v5": 1.8799,
+            "excess_mse": 2.8655
+          },
+          {
+            "driver_id": "OCO",
+            "n": 22,
+            "rmse_v5": 1.5378,
+            "excess_mse": 2.0759
+          },
+          {
+            "driver_id": "DOO",
+            "n": 4,
+            "rmse_v5": 1.3957,
+            "excess_mse": 1.7065
+          },
+          {
+            "driver_id": "PIA",
+            "n": 21,
+            "rmse_v5": 1.5494,
+            "excess_mse": 1.5182
+          }
+        ]
+      },
+      "dry_variance_decomposition": {
+        "n_dry_driver_races": 1323,
+        "r2_car_season_only": 0.0961,
+        "incremental_r2_driver_within_car": 0.0077,
+        "residual_unexplained_share": 0.8962
+      },
+      "identified_teammate_contrasts": [
+        {
+          "canonical_team": "williams",
+          "season": 2022,
+          "driver_a": "ALB",
+          "driver_b": "LAT",
+          "dry_shared_races": 15,
+          "race_pace_delta_s": -0.6198,
+          "se_s": 0.1221,
+          "ci95_s": [
+            -0.8816,
+            -0.358
+          ],
+          "t_crit_95": 2.145,
+          "p_value": 0.00017,
+          "quali_delta_s": -1.1702,
+          "by_fdr_q": 0.02909
+        },
+        {
+          "canonical_team": "red_bull_lineage",
+          "season": 2025,
+          "driver_a": "TSU",
+          "driver_b": "VER",
+          "dry_shared_races": 13,
+          "race_pace_delta_s": 1.1152,
+          "se_s": 0.2319,
+          "ci95_s": [
+            0.6099,
+            1.6205
+          ],
+          "t_crit_95": 2.179,
+          "p_value": 0.00043,
+          "quali_delta_s": 1.2279,
+          "by_fdr_q": 0.0368
+        },
+        {
+          "canonical_team": "rb_lineage",
+          "season": 2023,
+          "driver_a": "DEV",
+          "driver_b": "TSU",
+          "dry_shared_races": 8,
+          "race_pace_delta_s": 0.6394,
+          "se_s": 0.1879,
+          "ci95_s": [
+            0.195,
+            1.0837
+          ],
+          "t_crit_95": 2.365,
+          "p_value": 0.01141,
+          "quali_delta_s": 1.7444,
+          "by_fdr_q": 0.57332
+        },
+        {
+          "canonical_team": "williams",
+          "season": 2024,
+          "driver_a": "ALB",
+          "driver_b": "SAR",
+          "dry_shared_races": 9,
+          "race_pace_delta_s": -0.3941,
+          "se_s": 0.1247,
+          "ci95_s": [
+            -0.6817,
+            -0.1065
+          ],
+          "t_crit_95": 2.306,
+          "p_value": 0.0134,
+          "quali_delta_s": -0.6655,
+          "by_fdr_q": 0.57332
+        },
+        {
+          "canonical_team": "aston_martin",
+          "season": 2023,
+          "driver_a": "ALO",
+          "driver_b": "STR",
+          "dry_shared_races": 16,
+          "race_pace_delta_s": -0.3776,
+          "se_s": 0.1418,
+          "ci95_s": [
+            -0.6798,
+            -0.0755
+          ],
+          "t_crit_95": 2.131,
+          "p_value": 0.01769,
+          "quali_delta_s": -1.1885,
+          "by_fdr_q": 0.6055
+        },
+        {
+          "canonical_team": "mercedes",
+          "season": 2025,
+          "driver_a": "ANT",
+          "driver_b": "RUS",
+          "dry_shared_races": 15,
+          "race_pace_delta_s": 0.2843,
+          "se_s": 0.1136,
+          "ci95_s": [
+            0.0408,
+            0.5279
+          ],
+          "t_crit_95": 2.145,
+          "p_value": 0.02529,
+          "quali_delta_s": 0.7331,
+          "by_fdr_q": 0.67173
+        },
+        {
+          "canonical_team": "red_bull_lineage",
+          "season": 2022,
+          "driver_a": "PER",
+          "driver_b": "VER",
+          "dry_shared_races": 16,
+          "race_pace_delta_s": 0.5097,
+          "se_s": 0.2088,
+          "ci95_s": [
+            0.0645,
+            0.9548
+          ],
+          "t_crit_95": 2.131,
+          "p_value": 0.02756,
+          "quali_delta_s": 0.8381,
+          "by_fdr_q": 0.67173
+        },
+        {
+          "canonical_team": "mclaren",
+          "season": 2024,
+          "driver_a": "NOR",
+          "driver_b": "PIA",
+          "dry_shared_races": 19,
+          "race_pace_delta_s": -0.3427,
+          "se_s": 0.1468,
+          "ci95_s": [
+            -0.6512,
+            -0.0342
+          ],
+          "t_crit_95": 2.101,
+          "p_value": 0.0314,
+          "quali_delta_s": -0.1768,
+          "by_fdr_q": 0.67173
+        },
+        {
+          "canonical_team": "haas_lineage",
+          "season": 2023,
+          "driver_a": "HUL",
+          "driver_b": "MAG",
+          "dry_shared_races": 17,
+          "race_pace_delta_s": -0.2049,
+          "se_s": 0.0964,
+          "ci95_s": [
+            -0.4093,
+            -0.0006
+          ],
+          "t_crit_95": 2.12,
+          "p_value": 0.04945,
+          "quali_delta_s": -0.265,
+          "by_fdr_q": 0.94033
+        },
+        {
+          "canonical_team": "williams",
+          "season": 2023,
+          "driver_a": "ALB",
+          "driver_b": "SAR",
+          "dry_shared_races": 17,
+          "race_pace_delta_s": -0.27,
+          "se_s": 0.1385,
+          "ci95_s": [
+            -0.5636,
+            0.0237
+          ],
+          "t_crit_95": 2.12,
+          "p_value": 0.06906,
+          "quali_delta_s": -1.1386,
+          "by_fdr_q": 1.0
+        },
+        {
+          "canonical_team": "haas_lineage",
+          "season": 2024,
+          "driver_a": "HUL",
+          "driver_b": "MAG",
+          "dry_shared_races": 17,
+          "race_pace_delta_s": -0.2436,
+          "se_s": 0.1341,
+          "ci95_s": [
+            -0.5279,
+            0.0407
+          ],
+          "t_crit_95": 2.12,
+          "p_value": 0.08807,
+          "quali_delta_s": -0.5023,
+          "by_fdr_q": 1.0
+        },
+        {
+          "canonical_team": "red_bull_lineage",
+          "season": 2024,
+          "driver_a": "PER",
+          "driver_b": "VER",
+          "dry_shared_races": 17,
+          "race_pace_delta_s": 0.374,
+          "se_s": 0.211,
+          "ci95_s": [
+            -0.0733,
+            0.8213
+          ],
+          "t_crit_95": 2.12,
+          "p_value": 0.09532,
+          "quali_delta_s": 1.2011,
+          "by_fdr_q": 1.0
+        },
+        {
+          "canonical_team": "mclaren",
+          "season": 2022,
+          "driver_a": "NOR",
+          "driver_b": "RIC",
+          "dry_shared_races": 15,
+          "race_pace_delta_s": -0.2258,
+          "se_s": 0.146,
+          "ci95_s": [
+            -0.5391,
+            0.0874
+          ],
+          "t_crit_95": 2.145,
+          "p_value": 0.14434,
+          "quali_delta_s": -0.263,
+          "by_fdr_q": 1.0
+        },
+        {
+          "canonical_team": "aston_martin",
+          "season": 2024,
+          "driver_a": "ALO",
+          "driver_b": "STR",
+          "dry_shared_races": 19,
+          "race_pace_delta_s": -0.4815,
+          "se_s": 0.3358,
+          "ci95_s": [
+            -1.187,
+            0.224
+          ],
+          "t_crit_95": 2.101,
+          "p_value": 0.16874,
+          "quali_delta_s": -0.2237,
+          "by_fdr_q": 1.0
+        },
+        {
+          "canonical_team": "red_bull_lineage",
+          "season": 2023,
+          "driver_a": "PER",
+          "driver_b": "VER",
+          "dry_shared_races": 17,
+          "race_pace_delta_s": 1.6275,
+          "se_s": 1.2474,
+          "ci95_s": [
+            -1.0169,
+            4.2719
+          ],
+          "t_crit_95": 2.12,
+          "p_value": 0.21045,
+          "quali_delta_s": 0.8454,
+          "by_fdr_q": 1.0
+        },
+        {
+          "canonical_team": "rb_lineage",
+          "season": 2025,
+          "driver_a": "HAD",
+          "driver_b": "LAW",
+          "dry_shared_races": 15,
+          "race_pace_delta_s": -0.8431,
+          "se_s": 0.6571,
+          "ci95_s": [
+            -2.2524,
+            0.5663
+          ],
+          "t_crit_95": 2.145,
+          "p_value": 0.22033,
+          "quali_delta_s": -0.3006,
+          "by_fdr_q": 1.0
+        },
+        {
+          "canonical_team": "sauber_lineage",
+          "season": 2022,
+          "driver_a": "BOT",
+          "driver_b": "ZHO",
+          "dry_shared_races": 15,
+          "race_pace_delta_s": -0.1709,
+          "se_s": 0.1419,
+          "ci95_s": [
+            -0.4753,
+            0.1335
+          ],
+          "t_crit_95": 2.145,
+          "p_value": 0.24855,
+          "quali_delta_s": -0.1059,
+          "by_fdr_q": 1.0
+        },
+        {
+          "canonical_team": "sauber_lineage",
+          "season": 2024,
+          "driver_a": "BOT",
+          "driver_b": "ZHO",
+          "dry_shared_races": 19,
+          "race_pace_delta_s": -0.4653,
+          "se_s": 0.405,
+          "ci95_s": [
+            -1.3162,
+            0.3855
+          ],
+          "t_crit_95": 2.101,
+          "p_value": 0.26558,
+          "quali_delta_s": -0.5978,
+          "by_fdr_q": 1.0
+        },
+        {
+          "canonical_team": "sauber_lineage",
+          "season": 2023,
+          "driver_a": "BOT",
+          "driver_b": "ZHO",
+          "dry_shared_races": 17,
+          "race_pace_delta_s": 1.4865,
+          "se_s": 1.3914,
+          "ci95_s": [
+            -1.4631,
+            4.4361
+          ],
+          "t_crit_95": 2.12,
+          "p_value": 0.3012,
+          "quali_delta_s": -0.6945,
+          "by_fdr_q": 1.0
+        },
+        {
+          "canonical_team": "mercedes",
+          "season": 2024,
+          "driver_a": "HAM",
+          "driver_b": "RUS",
+          "dry_shared_races": 19,
+          "race_pace_delta_s": 0.4786,
+          "se_s": 0.4656,
+          "ci95_s": [
+            -0.4995,
+            1.4568
+          ],
+          "t_crit_95": 2.101,
+          "p_value": 0.31755,
+          "quali_delta_s": 0.4681,
+          "by_fdr_q": 1.0
+        },
+        {
+          "canonical_team": "rb_lineage",
+          "season": 2024,
+          "driver_a": "RIC",
+          "driver_b": "TSU",
+          "dry_shared_races": 13,
+          "race_pace_delta_s": -0.3513,
+          "se_s": 0.3406,
+          "ci95_s": [
+            -1.0934,
+            0.3908
+          ],
+          "t_crit_95": 2.179,
+          "p_value": 0.32272,
+          "quali_delta_s": 0.1713,
+          "by_fdr_q": 1.0
+        },
+        {
+          "canonical_team": "mercedes",
+          "season": 2023,
+          "driver_a": "HAM",
+          "driver_b": "RUS",
+          "dry_shared_races": 16,
+          "race_pace_delta_s": -0.1201,
+          "se_s": 0.1207,
+          "ci95_s": [
+            -0.3773,
+            0.1371
+          ],
+          "t_crit_95": 2.131,
+          "p_value": 0.33545,
+          "quali_delta_s": 0.2723,
+          "by_fdr_q": 1.0
+        },
+        {
+          "canonical_team": "alpine",
+          "season": 2022,
+          "driver_a": "ALO",
+          "driver_b": "OCO",
+          "dry_shared_races": 16,
+          "race_pace_delta_s": 1.0626,
+          "se_s": 1.0985,
+          "ci95_s": [
+            -1.2787,
+            3.4039
+          ],
+          "t_crit_95": 2.131,
+          "p_value": 0.34872,
+          "quali_delta_s": -0.613,
+          "by_fdr_q": 1.0
+        },
+        {
+          "canonical_team": "ferrari",
+          "season": 2022,
+          "driver_a": "LEC",
+          "driver_b": "SAI",
+          "dry_shared_races": 14,
+          "race_pace_delta_s": -1.174,
+          "se_s": 1.2158,
+          "ci95_s": [
+            -3.8006,
+            1.4526
+          ],
+          "t_crit_95": 2.16,
+          "p_value": 0.35184,
+          "quali_delta_s": 0.361,
+          "by_fdr_q": 1.0
+        },
+        {
+          "canonical_team": "alpine",
+          "season": 2024,
+          "driver_a": "GAS",
+          "driver_b": "OCO",
+          "dry_shared_races": 16,
+          "race_pace_delta_s": 1.503,
+          "se_s": 1.6707,
+          "ci95_s": [
+            -2.0581,
+            5.0641
+          ],
+          "t_crit_95": 2.131,
+          "p_value": 0.38256,
+          "quali_delta_s": 0.2208,
+          "by_fdr_q": 1.0
+        },
+        {
+          "canonical_team": "mclaren",
+          "season": 2023,
+          "driver_a": "NOR",
+          "driver_b": "PIA",
+          "dry_shared_races": 17,
+          "race_pace_delta_s": 1.4299,
+          "se_s": 1.9655,
+          "ci95_s": [
+            -2.7367,
+            5.5966
+          ],
+          "t_crit_95": 2.12,
+          "p_value": 0.47741,
+          "quali_delta_s": -0.117,
+          "by_fdr_q": 1.0
+        },
+        {
+          "canonical_team": "williams",
+          "season": 2025,
+          "driver_a": "ALB",
+          "driver_b": "SAI",
+          "dry_shared_races": 15,
+          "race_pace_delta_s": -0.0828,
+          "se_s": 0.1445,
+          "ci95_s": [
+            -0.3927,
+            0.227
+          ],
+          "t_crit_95": 2.145,
+          "p_value": 0.57545,
+          "quali_delta_s": 0.5357,
+          "by_fdr_q": 1.0
+        },
+        {
+          "canonical_team": "ferrari",
+          "season": 2025,
+          "driver_a": "HAM",
+          "driver_b": "LEC",
+          "dry_shared_races": 16,
+          "race_pace_delta_s": -0.5384,
+          "se_s": 1.0454,
+          "ci95_s": [
+            -2.7665,
+            1.6897
+          ],
+          "t_crit_95": 2.131,
+          "p_value": 0.61405,
+          "quali_delta_s": 0.5378,
+          "by_fdr_q": 1.0
+        },
+        {
+          "canonical_team": "haas_lineage",
+          "season": 2022,
+          "driver_a": "MAG",
+          "driver_b": "MSC",
+          "dry_shared_races": 14,
+          "race_pace_delta_s": 0.0716,
+          "se_s": 0.1418,
+          "ci95_s": [
+            -0.2348,
+            0.3779
+          ],
+          "t_crit_95": 2.16,
+          "p_value": 0.62222,
+          "quali_delta_s": -0.5384,
+          "by_fdr_q": 1.0
+        },
+        {
+          "canonical_team": "alpine",
+          "season": 2023,
+          "driver_a": "GAS",
+          "driver_b": "OCO",
+          "dry_shared_races": 17,
+          "race_pace_delta_s": 0.6576,
+          "se_s": 1.3283,
+          "ci95_s": [
+            -2.1582,
+            3.4735
+          ],
+          "t_crit_95": 2.12,
+          "p_value": 0.62725,
+          "quali_delta_s": -0.0525,
+          "by_fdr_q": 1.0
+        },
+        {
+          "canonical_team": "ferrari",
+          "season": 2023,
+          "driver_a": "LEC",
+          "driver_b": "SAI",
+          "dry_shared_races": 15,
+          "race_pace_delta_s": -0.0414,
+          "se_s": 0.0918,
+          "ci95_s": [
+            -0.2382,
+            0.1555
+          ],
+          "t_crit_95": 2.145,
+          "p_value": 0.65905,
+          "quali_delta_s": -0.0823,
+          "by_fdr_q": 1.0
+        },
+        {
+          "canonical_team": "aston_martin",
+          "season": 2022,
+          "driver_a": "STR",
+          "driver_b": "VET",
+          "dry_shared_races": 14,
+          "race_pace_delta_s": 0.069,
+          "se_s": 0.1791,
+          "ci95_s": [
+            -0.3179,
+            0.4558
+          ],
+          "t_crit_95": 2.16,
+          "p_value": 0.70635,
+          "quali_delta_s": 0.2909,
+          "by_fdr_q": 1.0
+        },
+        {
+          "canonical_team": "ferrari",
+          "season": 2024,
+          "driver_a": "LEC",
+          "driver_b": "SAI",
+          "dry_shared_races": 18,
+          "race_pace_delta_s": -0.0247,
+          "se_s": 0.0645,
+          "ci95_s": [
+            -0.1607,
+            0.1114
+          ],
+          "t_crit_95": 2.11,
+          "p_value": 0.70686,
+          "quali_delta_s": -0.2211,
+          "by_fdr_q": 1.0
+        },
+        {
+          "canonical_team": "mclaren",
+          "season": 2025,
+          "driver_a": "NOR",
+          "driver_b": "PIA",
+          "dry_shared_races": 15,
+          "race_pace_delta_s": 0.0205,
+          "se_s": 0.0547,
+          "ci95_s": [
+            -0.0968,
+            0.1378
+          ],
+          "t_crit_95": 2.145,
+          "p_value": 0.71336,
+          "quali_delta_s": -0.0753,
+          "by_fdr_q": 1.0
+        },
+        {
+          "canonical_team": "rb_lineage",
+          "season": 2022,
+          "driver_a": "GAS",
+          "driver_b": "TSU",
+          "dry_shared_races": 15,
+          "race_pace_delta_s": -0.0368,
+          "se_s": 0.1204,
+          "ci95_s": [
+            -0.2949,
+            0.2214
+          ],
+          "t_crit_95": 2.145,
+          "p_value": 0.76453,
+          "quali_delta_s": -0.3506,
+          "by_fdr_q": 1.0
+        },
+        {
+          "canonical_team": "aston_martin",
+          "season": 2025,
+          "driver_a": "ALO",
+          "driver_b": "STR",
+          "dry_shared_races": 14,
+          "race_pace_delta_s": 0.1036,
+          "se_s": 0.3817,
+          "ci95_s": [
+            -0.721,
+            0.9282
+          ],
+          "t_crit_95": 2.16,
+          "p_value": 0.79039,
+          "quali_delta_s": -0.7308,
+          "by_fdr_q": 1.0
+        },
+        {
+          "canonical_team": "alpine",
+          "season": 2025,
+          "driver_a": "COL",
+          "driver_b": "GAS",
+          "dry_shared_races": 12,
+          "race_pace_delta_s": -0.0391,
+          "se_s": 0.1486,
+          "ci95_s": [
+            -0.3661,
+            0.288
+          ],
+          "t_crit_95": 2.201,
+          "p_value": 0.7974,
+          "quali_delta_s": 0.5068,
+          "by_fdr_q": 1.0
+        },
+        {
+          "canonical_team": "haas_lineage",
+          "season": 2025,
+          "driver_a": "BEA",
+          "driver_b": "OCO",
+          "dry_shared_races": 16,
+          "race_pace_delta_s": -0.0292,
+          "se_s": 0.1364,
+          "ci95_s": [
+            -0.3199,
+            0.2614
+          ],
+          "t_crit_95": 2.131,
+          "p_value": 0.83322,
+          "quali_delta_s": -0.1766,
+          "by_fdr_q": 1.0
+        },
+        {
+          "canonical_team": "mercedes",
+          "season": 2022,
+          "driver_a": "HAM",
+          "driver_b": "RUS",
+          "dry_shared_races": 15,
+          "race_pace_delta_s": 0.0071,
+          "se_s": 0.132,
+          "ci95_s": [
+            -0.276,
+            0.2902
+          ],
+          "t_crit_95": 2.145,
+          "p_value": 0.95786,
+          "quali_delta_s": -0.1551,
+          "by_fdr_q": 1.0
+        },
+        {
+          "canonical_team": "sauber_lineage",
+          "season": 2025,
+          "driver_a": "BOR",
+          "driver_b": "HUL",
+          "dry_shared_races": 13,
+          "race_pace_delta_s": 0.0024,
+          "se_s": 0.1299,
+          "ci95_s": [
+            -0.2806,
+            0.2855
+          ],
+          "t_crit_95": 2.179,
+          "p_value": 0.98543,
+          "quali_delta_s": 0.23,
+          "by_fdr_q": 1.0
+        }
+      ],
+      "identifiability_limits_statement": "Public lap/timing data cannot separately identify engine deployment vs aero efficiency, fuel-load trajectories, non-random driver-team matching, or unobserved team upgrades across seasons.",
+      "figure": "/Users/sarthakkanodia/.gemini/antigravity/scratch/apex-intelligence/reports/figures/fig_p3_driver_separability.png"
+    },
+    "P4_strategy_intelligence": {
+      "clean_stint_laps_analyzed": 62381,
+      "race_clusters": 68,
+      "fuel_correction_assumed_s_per_lap": 0.032,
+      "within_stint_degradation_and_traffic": {
+        "age_soft": {
+          "beta": 0.1155,
+          "cluster_se": 0.024,
+          "p_value": 9e-06
+        },
+        "age_sq_soft": {
+          "beta": -0.1592,
+          "cluster_se": 0.0665,
+          "p_value": 0.019439
+        },
+        "age_med": {
+          "beta": 0.0653,
+          "cluster_se": 0.0094,
+          "p_value": 0.0
+        },
+        "age_sq_med": {
+          "beta": -0.1021,
+          "cluster_se": 0.0145,
+          "p_value": 0.0
+        },
+        "age_hard": {
+          "beta": 0.0382,
+          "cluster_se": 0.0076,
+          "p_value": 4e-06
+        },
+        "age_sq_hard": {
+          "beta": -0.0544,
+          "cluster_se": 0.0134,
+          "p_value": 0.000138
+        },
+        "close_dirty_15": {
+          "beta": 0.3563,
+          "cluster_se": 0.0283,
+          "p_value": 0.0
+        },
+        "mid_dirty_15_25": {
+          "beta": 0.1173,
+          "cluster_se": 0.0177,
+          "p_value": 0.0
+        }
+      },
+      "undercut_analysis": {
+        "matched_green_pit_battles": 204,
+        "overall_undercut_win_rate": 0.4216,
+        "gap_le_1_8s_win_rate": 0.604,
+        "gap_le_1_8s_n": 101,
+        "gap_gt_1_8s_win_rate": 0.2427,
+        "gap_gt_1_8s_n": 103,
+        "clean_reentry_win_rate": 0.4,
+        "clean_reentry_n": 145,
+        "traffic_reentry_win_rate": 0.4746,
+        "traffic_reentry_n": 59
+      },
+      "circuit_pit_loss_extremes": {
+        "fastest_5": [
+          {
+            "circuit_id": "monaco",
+            "n": 39,
+            "p50_s": 19.06,
+            "p10_s": 16.07,
+            "p90_s": 21.54
+          },
+          {
+            "circuit_id": "spa",
+            "n": 70,
+            "p50_s": 19.55,
+            "p10_s": 16.63,
+            "p90_s": 21.83
+          },
+          {
+            "circuit_id": "silverstone",
+            "n": 10,
+            "p50_s": 19.83,
+            "p10_s": 18.29,
+            "p90_s": 24.05
+          },
+          {
+            "circuit_id": "villeneuve",
+            "n": 30,
+            "p50_s": 20.03,
+            "p10_s": 18.57,
+            "p90_s": 24.55
+          },
+          {
+            "circuit_id": "jeddah",
+            "n": 24,
+            "p50_s": 20.7,
+            "p10_s": 18.12,
+            "p90_s": 24.42
+          }
+        ],
+        "slowest_5": [
+          {
+            "circuit_id": "monza",
+            "n": 89,
+            "p50_s": 25.71,
+            "p10_s": 23.39,
+            "p90_s": 28.52
+          },
+          {
+            "circuit_id": "imola",
+            "n": 39,
+            "p50_s": 28.2,
+            "p10_s": 26.73,
+            "p90_s": 29.96
+          },
+          {
+            "circuit_id": "losail",
+            "n": 54,
+            "p50_s": 28.96,
+            "p10_s": 25.2,
+            "p90_s": 31.73
+          },
+          {
+            "circuit_id": "ricard",
+            "n": 7,
+            "p50_s": 29.19,
+            "p10_s": 26.77,
+            "p90_s": 32.91
+          },
+          {
+            "circuit_id": "marina_bay",
+            "n": 25,
+            "p50_s": 30.18,
+            "p10_s": 27.17,
+            "p90_s": 32.58
+          }
+        ]
+      },
+      "counterfactual_58lap_medium_hard_frontier": [
+        {
+          "pit_lap": 14,
+          "medium_fresh_offset_used_s": 0.174,
+          "clean_air_deg_cost_s": 30.1,
+          "expected_traffic_cost_s": 1.78,
+          "total_relative_cost_s": 31.88
+        },
+        {
+          "pit_lap": 16,
+          "medium_fresh_offset_used_s": 0.174,
+          "clean_air_deg_cost_s": 30.71,
+          "expected_traffic_cost_s": 1.78,
+          "total_relative_cost_s": 32.5
+        },
+        {
+          "pit_lap": 18,
+          "medium_fresh_offset_used_s": 0.174,
+          "clean_air_deg_cost_s": 31.42,
+          "expected_traffic_cost_s": 1.78,
+          "total_relative_cost_s": 33.21
+        },
+        {
+          "pit_lap": 20,
+          "medium_fresh_offset_used_s": 0.174,
+          "clean_air_deg_cost_s": 32.22,
+          "expected_traffic_cost_s": 0.71,
+          "total_relative_cost_s": 32.94
+        },
+        {
+          "pit_lap": 22,
+          "medium_fresh_offset_used_s": 0.174,
+          "clean_air_deg_cost_s": 33.1,
+          "expected_traffic_cost_s": 0.71,
+          "total_relative_cost_s": 33.81
+        },
+        {
+          "pit_lap": 24,
+          "medium_fresh_offset_used_s": 0.174,
+          "clean_air_deg_cost_s": 34.05,
+          "expected_traffic_cost_s": 0.0,
+          "total_relative_cost_s": 34.05
+        },
+        {
+          "pit_lap": 26,
+          "medium_fresh_offset_used_s": 0.174,
+          "clean_air_deg_cost_s": 35.06,
+          "expected_traffic_cost_s": 0.0,
+          "total_relative_cost_s": 35.06
+        },
+        {
+          "pit_lap": 28,
+          "medium_fresh_offset_used_s": 0.174,
+          "clean_air_deg_cost_s": 36.13,
+          "expected_traffic_cost_s": 0.0,
+          "total_relative_cost_s": 36.13
+        },
+        {
+          "pit_lap": 30,
+          "medium_fresh_offset_used_s": 0.174,
+          "clean_air_deg_cost_s": 37.24,
+          "expected_traffic_cost_s": 0.0,
+          "total_relative_cost_s": 37.24
+        },
+        {
+          "pit_lap": 32,
+          "medium_fresh_offset_used_s": 0.174,
+          "clean_air_deg_cost_s": 38.4,
+          "expected_traffic_cost_s": 0.0,
+          "total_relative_cost_s": 38.4
+        }
+      ],
+      "causal_caveats": "Empirical undercut rates and within-stint curves reflect observational selection (faster cars or teams expecting clean air choose earlier stops; undocumented lift-and-coast, battery harvesting, and latent Safety Car probabilities remain unobserved confounders).",
+      "figure": "/Users/sarthakkanodia/.gemini/antigravity/scratch/apex-intelligence/reports/figures/fig_p4_strategy_counterfactuals.png"
+    },
+    "P5_predictive_failure_analysis": {
+      "evaluation_reuse_policy": "Strict read-only inspection of archived validation outputs + 2022-2024 train-partition structural diagnostics; zero repeated test-set querying.",
+      "m5_kalman_vs_persistence": {
+        "archived_2025_benchmark": {
+          "eval_laps": 13483,
+          "conformal_calibrated": true,
+          "pi90_multiplier_used": 3.8342,
+          "kalman_state_space_mae_s": 0.5131,
+          "persistence_baseline_mae_s": 0.451,
+          "expanding_ols_linear_mae_s": 0.7037,
+          "kalman_pi90_empirical_coverage": 0.8929,
+          "pi90_calibration_status": "WITHIN_84_95_TARGET_BAND",
+          "meets_pi90_acceptance_band": true,
+          "beats_persistence": false,
+          "beats_expanding_ols": true
+        },
+        "train_2022_2024_clean_diffs_n": 57574,
+        "train_acf_lag1_diff": -0.1803,
+        "train_acf_lag2_diff": -0.0079,
+        "train_diff_variance_s2": 0.5828,
+        "train_diff_excess_kurtosis": 15.34,
+        "kalman_assumed_obs_var_R": 0.045,
+        "steady_state_kalman_gains": {
+          "K_level": 0.5082,
+          "K_slope": 0.1145
+        },
+        "train_default_kalman_mae_s": 0.4406,
+        "train_persistence_mae_s": 0.4039,
+        "diagnosis": "Negative lag-1 diff ACF (-0.180) confirms transient lap-to-lap measurement/traffic noise, yet extreme heavy tails (kurtosis=15.3, emp_var=0.583 >> R=0.045) + step-changes exceed Kalman process noise Q=[0.008, 0.0012]. With steady-state gain K_level=0.51, Kalman lags step traffic shifts."
+      },
+      "v5_separation_failure": {
+        "archived_defects": [
+          "INV-M7-BIPARTITE",
+          "ADV-12A_raw_driver_mean",
+          "ADV-12A_car_season_only_mean",
+          "ADV-06_CIRCUIT_ID",
+          "ADV-06_DRIVER_ID"
+        ],
+        "v5_rmse_s": 2.1661,
+        "skill_vs_raw_driver_pct": -7.48,
+        "diagnosis": "Failed ADV-12A baselines due to cross-season car@2025 reset to zero, noisy car@circuit priors on hungaroring/vegas/monaco, and unmodeled race outliers; ADV-06 identified silverstone & BOR as protective groups where V5 outperformed the baseline."
+      },
+      "v5_aero_ggv_failure": {
+        "archived_k_down": 0.0,
+        "archived_beats_baseline": false,
+        "openf1_median_sampling_hz": 1.92,
+        "fastf1_2022_median_sampling_hz": 7.69,
+        "diagnosis": "OpenF1 1.92 Hz median sampling blurs peak corner-apex lateral acceleration derivatives while tyre saturation & lift-and-coast erase quadratic v^2 separation."
+      },
+      "ovt_hgb_success_contrast": {
+        "roc_auc": 0.896,
+        "brier": 0.0583,
+        "brier_skill_vs_climatology_pct": 29.73,
+        "why_it_succeeded": "Encounter outcome depends strongly on directly observed causal state gaps (interval_s, pace_delta, tyre_age_delta) rather than noisy unmeasured fuel/ERS internals."
+      },
+      "figure": "/Users/sarthakkanodia/.gemini/antigravity/scratch/apex-intelligence/reports/figures/fig_p5_predictive_failure_diagnostics.png"
+    },
+    "P6_regulation_transfer": {
+      "split_sizes": {
+        "source_2022_2023": 22568,
+        "target_train": 12500,
+        "target_cal": 6484,
+        "target_test": 6250,
+        "test_races_count": 11
+      },
+      "paired_race_level_transfer_vs_target_only": {
+        "unweighted_race_mean_brier_gain": 2.3e-05,
+        "observation_weighted_brier_gain": 0.000207,
+        "race_se": 0.000356,
+        "bootstrap_95_ci": [
+          -0.000676,
+          0.000658
+        ],
+        "ci_includes_zero": true,
+        "paired_t_stat": 0.065,
+        "paired_t_p_value": 0.9494,
+        "wilcoxon_p_value": 0.9658,
+        "races_transfer_beats_target_only": "6 / 11",
+        "races_required_for_80pct_power_unweighted": 20397,
+        "races_required_for_80pct_power_obs_weighted": 256,
+        "practical_significance_verdict": "NOT_STATISTICALLY_OR_PRACTICALLY_SIGNIFICANT"
+      },
+      "transfer_vs_source_only": {
+        "mean_brier_gain": 0.00239,
+        "paired_t_p_value": 0.167,
+        "wilcoxon_p_value": 0.2783
+      },
+      "fitted_weight_comparison": [
+        {
+          "feature": "Intercept",
+          "w_source_22_23": -2.6559,
+          "w_target_24_25": -2.7481,
+          "w_transfer": -2.8932
+        },
+        {
+          "feature": "gap_s",
+          "w_source_22_23": -1.2115,
+          "w_target_24_25": -0.7407,
+          "w_transfer": -1.1834
+        },
+        {
+          "feature": "closing_rate_mps",
+          "w_source_22_23": 0.1026,
+          "w_target_24_25": 0.133,
+          "w_transfer": 0.1179
+        },
+        {
+          "feature": "tyre_age_delta",
+          "w_source_22_23": 0.8123,
+          "w_target_24_25": 0.7633,
+          "w_transfer": 0.7879
+        },
+        {
+          "feature": "overtaking_aid_eligible",
+          "w_source_22_23": 0.0132,
+          "w_target_24_25": 0.2029,
+          "w_transfer": -0.0459
+        },
+        {
+          "feature": "traffic_ahead_flag",
+          "w_source_22_23": 0.0187,
+          "w_target_24_25": 0.0786,
+          "w_transfer": 0.0383
+        }
+      ],
+      "intra_era_covariate_psi": [
+        {
+          "transition": "2022->2023",
+          "gap_s": 0.0041,
+          "closing_rate_mps": 0.0026,
+          "tyre_age_delta": 0.008,
+          "overtaking_aid_eligible": 0.0004,
+          "traffic_ahead_flag": 0.0035
+        },
+        {
+          "transition": "2023->2024",
+          "gap_s": 0.0064,
+          "closing_rate_mps": 0.0009,
+          "tyre_age_delta": 0.0236,
+          "overtaking_aid_eligible": 0.0036,
+          "traffic_ahead_flag": 0.0034
+        },
+        {
+          "transition": "2024->2025",
+          "gap_s": 0.0026,
+          "closing_rate_mps": 0.01,
+          "tyre_age_delta": 0.0273,
+          "overtaking_aid_eligible": 0.002,
+          "traffic_ahead_flag": 0.0019
+        }
+      ],
+      "per_race_test_brier": [
+        {
+          "race_id": "2025-12",
+          "n": 307,
+          "b_trans": 0.10483,
+          "b_tgt": 0.1028,
+          "b_src": 0.10125,
+          "d_brier_vs_tgt": -0.00203,
+          "d_ll_vs_tgt": -0.01745
+        },
+        {
+          "race_id": "2025-13",
+          "n": 461,
+          "b_trans": 0.0796,
+          "b_tgt": 0.07972,
+          "b_src": 0.07886,
+          "d_brier_vs_tgt": 0.00012,
+          "d_ll_vs_tgt": -0.00015
+        },
+        {
+          "race_id": "2025-14",
+          "n": 785,
+          "b_trans": 0.05141,
+          "b_tgt": 0.05316,
+          "b_src": 0.05844,
+          "d_brier_vs_tgt": 0.00174,
+          "d_ll_vs_tgt": 0.00759
+        },
+        {
+          "race_id": "2025-15",
+          "n": 838,
+          "b_trans": 0.04657,
+          "b_tgt": 0.04749,
+          "b_src": 0.05513,
+          "d_brier_vs_tgt": 0.00092,
+          "d_ll_vs_tgt": 0.00791
+        },
+        {
+          "race_id": "2025-16",
+          "n": 509,
+          "b_trans": 0.05969,
+          "b_tgt": 0.06123,
+          "b_src": 0.06183,
+          "d_brier_vs_tgt": 0.00153,
+          "d_ll_vs_tgt": 0.00847
+        },
+        {
+          "race_id": "2025-17",
+          "n": 496,
+          "b_trans": 0.07123,
+          "b_tgt": 0.07023,
+          "b_src": 0.07951,
+          "d_brier_vs_tgt": -0.001,
+          "d_ll_vs_tgt": -0.00443
+        },
+        {
+          "race_id": "2025-18",
+          "n": 676,
+          "b_trans": 0.05764,
+          "b_tgt": 0.05635,
+          "b_src": 0.06793,
+          "d_brier_vs_tgt": -0.00128,
+          "d_ll_vs_tgt": 0.00105
+        },
+        {
+          "race_id": "2025-19",
+          "n": 546,
+          "b_trans": 0.0778,
+          "b_tgt": 0.07776,
+          "b_src": 0.07339,
+          "d_brier_vs_tgt": -4e-05,
+          "d_ll_vs_tgt": 0.00172
+        },
+        {
+          "race_id": "2025-20",
+          "n": 626,
+          "b_trans": 0.06731,
+          "b_tgt": 0.06768,
+          "b_src": 0.06423,
+          "d_brier_vs_tgt": 0.00037,
+          "d_ll_vs_tgt": 0.00105
+        },
+        {
+          "race_id": "2025-21",
+          "n": 612,
+          "b_trans": 0.08337,
+          "b_tgt": 0.08394,
+          "b_src": 0.08452,
+          "d_brier_vs_tgt": 0.00057,
+          "d_ll_vs_tgt": 0.00368
+        },
+        {
+          "race_id": "2025-22",
+          "n": 394,
+          "b_trans": 0.07833,
+          "b_tgt": 0.07767,
+          "b_src": 0.07898,
+          "d_brier_vs_tgt": -0.00066,
+          "d_ll_vs_tgt": 0.0013
+        }
+      ],
+      "era_extrapolation_warning": "All 2022-2025 races share the identical Ground-Effect DRS regulatory framework (PSI <= 0.03). Observed Brier reduction vs target-only is +0.000207 pooled (+0.000023 unweighted across 11 races, p_wilcoxon=0.9658)\u2014statistically indistinguishable from zero and requiring ~256 to 20,397 races for 80% power; it provides ZERO empirical proof of transfer across the 2026 Active-Aero / MOM / 50-50 PU structural shift.",
+      "figure": "/Users/sarthakkanodia/.gemini/antigravity/scratch/apex-intelligence/reports/figures/fig_p6_regulation_transfer_audit.png"
+    }
+  }
+}

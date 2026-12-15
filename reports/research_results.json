@@ -1,10 +1,12 @@
 {
-  "generated_at_utc": "2026-12-15T15:52:55.256900+00:00",
+  "generated_at_utc": "2026-12-15T22:48:58.529547+00:00",
   "branch": "research/motorsport-science",
   "base_checkpoint": "a48432104892a91ea26df20aaef97aaa9f5ddd9e",
-  "data_boundary": "STRICT_READ_ONLY_90_DEV_RACES (2022-01..2025-22)",
+  "phase1_remediation_base": "bdac65da7b9ebd4ddfa119489ce86a3a97d63a24",
+  "data_boundary": "STRICT_PHYSICALLY_ISOLATED_READ_ONLY_90_DEV_RACES (2022-01..2025-22)",
   "sealed_holdout_accessed": false,
   "quarantined_holdout_count": 25,
+  "p6_repeated_evaluation_blocked": true,
   "programmes": {
     "P1_autonomous_discovery": {
       "total_dev_corners": 1503,
@@ -999,73 +1001,86 @@
       "resolved_only_defended_rate": 0.719,
       "dev_conversion_rate": 0.2338,
       "dev_genuine_overtakes_total": 3360,
+      "dev_all_position_changes_total": 15481,
+      "position_change_taxonomy": {
+        "PIT_CYCLE": 10795,
+        "GENUINE_ON_TRACK": 3360,
+        "OPENING_LAP": 712,
+        "SC_VSC_EXCHANGE": 442,
+        "RETIREMENT": 89,
+        "TEMPORARY_EXCHANGE": 52,
+        "POSITION_RETURNED": 31
+      },
       "corpus_reference_note": "Global registry reports 13,737 encounters & 4,499 genuine passes across 115 races; 3,105 encounters & 1,139 passes reside in the 25 quarantined races and remain strictly excluded.",
       "multivariate_cr1_logit": {
-        "n_obs": 10554,
+        "specification": "STRICTLY_PRE_ENCOUNTER_CONTROLS",
+        "n_obs": 10342,
         "n_races_clustered": 90,
-        "pseudo_r2": 0.3854,
+        "pseudo_r2": 0.3557,
         "factors": [
           {
             "factor": "Intercept",
-            "log_odds_beta": -0.7666,
-            "odds_ratio": 0.4646,
-            "cluster_se": 0.3919,
-            "z_stat": -1.96,
-            "p_value": 0.050467
+            "log_odds_beta": -0.485,
+            "odds_ratio": 0.6157,
+            "cluster_se": 0.3781,
+            "z_stat": -1.28,
+            "p_value": 0.199666
           },
           {
             "factor": "Entry Gap (s, per +0.5s)",
-            "log_odds_beta": -1.031,
-            "odds_ratio": 0.3567,
-            "cluster_se": 0.0516,
-            "z_stat": -19.97,
+            "log_odds_beta": -1.0971,
+            "odds_ratio": 0.3338,
+            "cluster_se": 0.0545,
+            "z_stat": -20.13,
             "p_value": 0.0
           },
           {
             "factor": "Closing Rate (s/s, per +0.1)",
-            "log_odds_beta": 0.7915,
-            "odds_ratio": 2.2066,
-            "cluster_se": 0.0414,
-            "z_stat": 19.13,
+            "log_odds_beta": 0.8555,
+            "odds_ratio": 2.3526,
+            "cluster_se": 0.0433,
+            "z_stat": 19.75,
             "p_value": 0.0
           },
           {
             "factor": "Attacker Tyre Freshness (per +5 laps)",
-            "log_odds_beta": 0.3537,
-            "odds_ratio": 1.4243,
-            "cluster_se": 0.0346,
-            "z_stat": 10.21,
+            "log_odds_beta": 0.4033,
+            "odds_ratio": 1.4967,
+            "cluster_se": 0.036,
+            "z_stat": 11.19,
             "p_value": 0.0
           },
           {
             "factor": "Compound Softness Adv (+1 step)",
-            "log_odds_beta": 0.146,
-            "odds_ratio": 1.1572,
-            "cluster_se": 0.0727,
-            "z_stat": 2.01,
-            "p_value": 0.044665
+            "log_odds_beta": 0.0663,
+            "odds_ratio": 1.0685,
+            "cluster_se": 0.0779,
+            "z_stat": 0.85,
+            "p_value": 0.394719
           },
           {
-            "factor": "Car Pace Advantage (def-att, s/lap)",
-            "log_odds_beta": 1.0112,
-            "odds_ratio": 2.7489,
-            "cluster_se": 0.0964,
-            "z_stat": 10.49,
-            "p_value": 0.0
+            "factor": "Pre-Race Car Pace Adv (Qualifying def-att, s/lap)",
+            "log_odds_beta": 0.2583,
+            "odds_ratio": 1.2948,
+            "cluster_se": 0.0775,
+            "z_stat": 3.33,
+            "p_value": 0.00086
           },
           {
             "factor": "Circuit LORO Conversion Rate (per +0.1)",
-            "log_odds_beta": 0.4375,
-            "odds_ratio": 1.5489,
-            "cluster_se": 0.1616,
-            "z_stat": 2.71,
-            "p_value": 0.006797
+            "log_odds_beta": 0.4041,
+            "odds_ratio": 1.498,
+            "cluster_se": 0.155,
+            "z_stat": 2.61,
+            "p_value": 0.00913
           }
         ]
       },
       "sequential_propagation": {
+        "corner_count_source": "RACE_VERSIONED_SQLITE_CIRCUITS_REGISTRY",
         "overtakes_with_both_corners": 2709,
         "upstream_origin_fraction": 0.8387,
+        "upstream_lag_ge2_fraction": 0.5268,
         "corner_lag_distribution": {
           "0": 437,
           "1": 845,
@@ -1075,6 +1090,109 @@
           "5": 118,
           "6": 54,
           "7": 10
+        }
+      },
+      "repeated_attacks_and_sustained_pressure": {
+        "distinct_attacker_defender_race_pairs": 7220,
+        "single_bout_pairs": 5021,
+        "single_bout_pair_conversion_rate": 0.3294,
+        "multi_bout_pairs_ge2": 2199,
+        "multi_bout_pair_eventual_conversion_rate": 0.3197,
+        "sustained_pressure_ge3_pairs": 773,
+        "sustained_pressure_ge3_eventual_conversion_rate": 0.295,
+        "median_duration_converted_s": 168.9,
+        "median_duration_defended_s": 188.8
+      },
+      "sensitivity_analyses": {
+        "car_pace_control_comparison": {
+          "primary_causal_source": "pre_race_qualifying_median_with_prior_round_fallback",
+          "primary_source_counts": {
+            "qualifying": 4572,
+            "prior_round_fallback": 5847,
+            "missing": 213
+          },
+          "primary_pseudo_r2": 0.3557,
+          "primary_car_pace_beta": 0.2583,
+          "retrospective_full_race_pseudo_r2": 0.3854,
+          "retrospective_full_race_car_pace_beta": 1.0112,
+          "retrospective_note": "Retrospective full-race constructor median is retained solely as sensitivity comparator; primary inference uses pre-race Qualifying/prior-round pace."
+        },
+        "corner_geometry_and_lag_sensitivity": {
+          "versioned_layout_resolution_counts": {
+            "2022.v1": 691,
+            "nearest_2025.mv1": 695,
+            "nearest_2022.v1": 454,
+            "nearest_2024.mv1": 150,
+            "2023.mv1": 128,
+            "unavailable_default_1": 71,
+            "2024.mv1": 130,
+            "nearest_2023.mv1": 165,
+            "2025.mv1": 225
+          },
+          "upstream_lag_ge1_fraction": 0.8387,
+          "upstream_lag_ge2_fraction": 0.5268,
+          "by_season_corner_mapping_coverage": {
+            "2022": {
+              "genuine_overtakes": 748,
+              "both_corners_mapped": 691,
+              "corner_mapping_coverage": 0.9238
+            },
+            "2023": {
+              "genuine_overtakes": 995,
+              "both_corners_mapped": 785,
+              "corner_mapping_coverage": 0.7889
+            },
+            "2024": {
+              "genuine_overtakes": 926,
+              "both_corners_mapped": 722,
+              "corner_mapping_coverage": 0.7797
+            },
+            "2025": {
+              "genuine_overtakes": 691,
+              "both_corners_mapped": 511,
+              "corner_mapping_coverage": 0.7395
+            }
+          }
+        },
+        "encounter_missing_telemetry_sensitivity": {
+          "closing_rate_observed_n": 10632,
+          "closing_rate_observed_conv_rate": 0.2338,
+          "closing_rate_missing_n": 0,
+          "closing_rate_missing_conv_rate": null
+        }
+      },
+      "human_annotation_protocol": {
+        "protocol_version": "APEX-OVT-ANNO-v1.0",
+        "purpose": "Independent double-blind human adjudication of on-track passes, defended bouts, and misleading swaps on dev partition (2022-01..2025-22).",
+        "target_sample_size": 300,
+        "stratification": {
+          "genuine_on_track_passes": 100,
+          "defended_encounters_unconverted": 80,
+          "pit_cycle_and_interrupted_pit": 45,
+          "sc_vsc_and_opening_lap_exchanges": 45,
+          "temporary_exchanges_and_position_returned": 30
+        },
+        "blinded_evidence_bundle": [
+          "lap_by_lap_positions_t_minus_2_to_t_plus_2",
+          "timing_intervals_and_gap_to_leader",
+          "pit_in_out_flags_and_stint_compound_age",
+          "fia_race_control_messages_in_window",
+          "mapped_origin_and_completion_corner_coords"
+        ],
+        "adjudication_labels": [
+          "GENUINE_ON_TRACK_PASS",
+          "SUCCESSFUL_DEFENCE",
+          "PIT_CYCLE_CHANGE",
+          "OPENING_LAP_CHANGE",
+          "SC_VSC_OR_PENALTY_CHANGE",
+          "TEMPORARY_EXCHANGE_REVERSED",
+          "UNRESOLVED_INSUFFICIENT_EVIDENCE"
+        ],
+        "quality_gates": {
+          "dual_annotator_cohen_kappa_min": 0.85,
+          "tie_breaker": "Independent third senior motorsport reviewer on all discordant cases.",
+          "pipeline_promotion_precision_min": 0.9,
+          "pipeline_promotion_recall_min": 0.85
         }
       },
       "top_conversion_corners_per_1k_passages": [
@@ -1328,114 +1446,114 @@
         ],
         "yoy_residual_persistence": {
           "n_driver_year_pairs": 56,
-          "pearson_r": 0.2464,
-          "pearson_p": 0.0671,
-          "spearman_rho": 0.2525,
-          "spearman_p": 0.0605,
-          "repeatable_above_noise": false
+          "pearson_r": 0.4333,
+          "pearson_p": 0.0009,
+          "spearman_rho": 0.4688,
+          "spearman_p": 0.0003,
+          "repeatable_above_noise": true
         }
       },
       "empirical_bayes_disadvantaged_defenders": {
-        "prior_alpha": 22.63,
-        "prior_beta": 31.58,
+        "prior_alpha": 19.7,
+        "prior_beta": 23.57,
         "top_10": [
           {
-            "defender": "VER",
-            "k": 85,
-            "n": 130,
-            "raw_pct": 65.38,
-            "eb_pct": 58.43,
-            "ci95_low_pct": 51.25,
-            "ci95_high_pct": 65.43
-          },
-          {
             "defender": "BEA",
-            "k": 52,
-            "n": 83,
-            "raw_pct": 62.65,
-            "eb_pct": 54.39,
-            "ci95_low_pct": 46.04,
-            "ci95_high_pct": 62.62
+            "k": 72,
+            "n": 104,
+            "raw_pct": 69.23,
+            "eb_pct": 62.27,
+            "ci95_low_pct": 54.32,
+            "ci95_high_pct": 69.9
           },
           {
             "defender": "ANT",
-            "k": 31,
-            "n": 50,
-            "raw_pct": 62.0,
-            "eb_pct": 51.46,
-            "ci95_low_pct": 41.91,
-            "ci95_high_pct": 60.97
+            "k": 32,
+            "n": 44,
+            "raw_pct": 72.73,
+            "eb_pct": 59.24,
+            "ci95_low_pct": 48.82,
+            "ci95_high_pct": 69.26
           },
           {
-            "defender": "LEC",
-            "k": 97,
-            "n": 181,
-            "raw_pct": 53.59,
-            "eb_pct": 50.86,
-            "ci95_low_pct": 44.48,
-            "ci95_high_pct": 57.22
+            "defender": "VER",
+            "k": 67,
+            "n": 105,
+            "raw_pct": 63.81,
+            "eb_pct": 58.48,
+            "ci95_low_pct": 50.47,
+            "ci95_high_pct": 66.26
           },
           {
             "defender": "RUS",
-            "k": 97,
-            "n": 194,
-            "raw_pct": 50.0,
-            "eb_pct": 48.2,
-            "ci95_low_pct": 42.01,
-            "ci95_high_pct": 54.41
+            "k": 133,
+            "n": 225,
+            "raw_pct": 59.11,
+            "eb_pct": 56.92,
+            "ci95_low_pct": 50.96,
+            "ci95_high_pct": 62.78
+          },
+          {
+            "defender": "LEC",
+            "k": 98,
+            "n": 176,
+            "raw_pct": 55.68,
+            "eb_pct": 53.68,
+            "ci95_low_pct": 47.07,
+            "ci95_high_pct": 60.22
           },
           {
             "defender": "HAM",
-            "k": 68,
-            "n": 136,
-            "raw_pct": 50.0,
-            "eb_pct": 47.65,
-            "ci95_low_pct": 40.6,
-            "ci95_high_pct": 54.74
+            "k": 84,
+            "n": 159,
+            "raw_pct": 52.83,
+            "eb_pct": 51.27,
+            "ci95_low_pct": 44.39,
+            "ci95_high_pct": 58.12
+          },
+          {
+            "defender": "ALO",
+            "k": 172,
+            "n": 331,
+            "raw_pct": 51.96,
+            "eb_pct": 51.22,
+            "ci95_low_pct": 46.16,
+            "ci95_high_pct": 56.27
           },
           {
             "defender": "PIA",
-            "k": 40,
-            "n": 81,
-            "raw_pct": 49.38,
-            "eb_pct": 46.32,
-            "ci95_low_pct": 38.01,
-            "ci95_high_pct": 54.73
-          },
-          {
-            "defender": "ALB",
-            "k": 172,
-            "n": 368,
-            "raw_pct": 46.74,
-            "eb_pct": 46.1,
-            "ci95_low_pct": 41.37,
-            "ci95_high_pct": 50.86
+            "k": 44,
+            "n": 87,
+            "raw_pct": 50.57,
+            "eb_pct": 48.9,
+            "ci95_low_pct": 40.38,
+            "ci95_high_pct": 57.45
           },
           {
             "defender": "NOR",
-            "k": 64,
-            "n": 140,
-            "raw_pct": 45.71,
-            "eb_pct": 44.61,
-            "ci95_low_pct": 37.69,
-            "ci95_high_pct": 51.62
+            "k": 63,
+            "n": 130,
+            "raw_pct": 48.46,
+            "eb_pct": 47.73,
+            "ci95_low_pct": 40.35,
+            "ci95_high_pct": 55.16
           },
           {
-            "defender": "HAD",
-            "k": 44,
-            "n": 102,
-            "raw_pct": 43.14,
-            "eb_pct": 42.65,
-            "ci95_low_pct": 35.02,
-            "ci95_high_pct": 50.46
+            "defender": "GAS",
+            "k": 183,
+            "n": 385,
+            "raw_pct": 47.53,
+            "eb_pct": 47.33,
+            "ci95_low_pct": 42.62,
+            "ci95_high_pct": 52.06
           }
         ],
         "yoy_residual_persistence": {
           "n_driver_year_pairs": 55,
-          "pearson_r": -0.0605,
-          "pearson_p": 0.661,
-          "spearman_rho": -0.0421,
-          "spearman_p": 0.7604,
+          "pearson_r": -0.0939,
+          "pearson_p": 0.4954,
+          "spearman_rho": -0.1369,
+          "spearman_p": 0.319,
           "repeatable_above_noise": false
         }
       },
@@ -2296,84 +2414,133 @@
       "figure": "/Users/sarthakkanodia/.gemini/antigravity/scratch/apex-intelligence/reports/figures/fig_p3_driver_separability.png"
     },
     "P4_strategy_intelligence": {
-      "clean_stint_laps_analyzed": 62381,
+      "clean_stint_laps_analyzed": 61658,
       "race_clusters": 68,
       "fuel_correction_assumed_s_per_lap": 0.032,
-      "within_stint_degradation_and_traffic": {
-        "age_soft": {
-          "beta": 0.1155,
-          "cluster_se": 0.024,
-          "p_value": 9e-06
-        },
-        "age_sq_soft": {
-          "beta": -0.1592,
-          "cluster_se": 0.0665,
-          "p_value": 0.019439
-        },
-        "age_med": {
-          "beta": 0.0653,
-          "cluster_se": 0.0094,
+      "interval_integrity_audit": {
+        "missing_interval_or_position_excluded": 813,
+        "leader_zero_interval_reclassified_to_clean_air": 3497,
+        "followers_only_sensitivity_n_laps": 58078,
+        "followers_only_close_dirty_15": {
+          "beta": 0.3588,
+          "cluster_se": 0.038,
           "p_value": 0.0
         },
-        "age_sq_med": {
-          "beta": -0.1021,
-          "cluster_se": 0.0145,
-          "p_value": 0.0
-        },
-        "age_hard": {
-          "beta": 0.0382,
-          "cluster_se": 0.0076,
-          "p_value": 4e-06
-        },
-        "age_sq_hard": {
-          "beta": -0.0544,
-          "cluster_se": 0.0134,
-          "p_value": 0.000138
-        },
-        "close_dirty_15": {
-          "beta": 0.3563,
-          "cluster_se": 0.0283,
-          "p_value": 0.0
-        },
-        "mid_dirty_15_25": {
-          "beta": 0.1173,
-          "cluster_se": 0.0177,
+        "followers_only_mid_dirty_15_25": {
+          "beta": 0.1177,
+          "cluster_se": 0.021,
           "p_value": 0.0
         }
       },
+      "within_stint_degradation_and_traffic": {
+        "age_soft": {
+          "beta": 0.1125,
+          "cluster_se": 0.0245,
+          "p_value": 2e-05
+        },
+        "age_sq_soft": {
+          "beta": -0.1485,
+          "cluster_se": 0.0671,
+          "p_value": 0.03043
+        },
+        "age_med": {
+          "beta": 0.0492,
+          "cluster_se": 0.0173,
+          "p_value": 0.00582
+        },
+        "age_sq_med": {
+          "beta": -0.0763,
+          "cluster_se": 0.0303,
+          "p_value": 0.014257
+        },
+        "age_hard": {
+          "beta": 0.0297,
+          "cluster_se": 0.0093,
+          "p_value": 0.002105
+        },
+        "age_sq_hard": {
+          "beta": -0.0415,
+          "cluster_se": 0.0168,
+          "p_value": 0.016065
+        },
+        "close_dirty_15": {
+          "beta": 0.3574,
+          "cluster_se": 0.0379,
+          "p_value": 0.0
+        },
+        "mid_dirty_15_25": {
+          "beta": 0.1168,
+          "cluster_se": 0.0211,
+          "p_value": 1e-06
+        }
+      },
       "undercut_analysis": {
-        "matched_green_pit_battles": 204,
-        "overall_undercut_win_rate": 0.4216,
+        "matched_green_pit_battles": 203,
+        "rejected_non_green_intervening_battles": 18,
+        "all_intervening_laps_verified_green": true,
+        "overall_undercut_win_rate": 0.4236,
         "gap_le_1_8s_win_rate": 0.604,
         "gap_le_1_8s_n": 101,
-        "gap_gt_1_8s_win_rate": 0.2427,
-        "gap_gt_1_8s_n": 103,
-        "clean_reentry_win_rate": 0.4,
-        "clean_reentry_n": 145,
+        "gap_gt_1_8s_win_rate": 0.2451,
+        "gap_gt_1_8s_n": 102,
+        "clean_reentry_win_rate": 0.4028,
+        "clean_reentry_n": 144,
         "traffic_reentry_win_rate": 0.4746,
-        "traffic_reentry_n": 59
+        "traffic_reentry_n": 59,
+        "threshold_sensitivity": {
+          "le_1.2s": {
+            "n_le": 66,
+            "win_rate_le": 0.7121,
+            "n_gt": 137,
+            "win_rate_gt": 0.2847
+          },
+          "le_1.5s": {
+            "n_le": 84,
+            "win_rate_le": 0.631,
+            "n_gt": 119,
+            "win_rate_gt": 0.2773
+          },
+          "le_1.8s": {
+            "n_le": 101,
+            "win_rate_le": 0.604,
+            "n_gt": 102,
+            "win_rate_gt": 0.2451
+          },
+          "le_2.2s": {
+            "n_le": 131,
+            "win_rate_le": 0.5496,
+            "n_gt": 72,
+            "win_rate_gt": 0.1944
+          },
+          "le_2.5s": {
+            "n_le": 148,
+            "win_rate_le": 0.5068,
+            "n_gt": 55,
+            "win_rate_gt": 0.2
+          }
+        }
       },
       "circuit_pit_loss_extremes": {
         "fastest_5": [
           {
             "circuit_id": "monaco",
             "n": 39,
-            "p50_s": 19.06,
-            "p10_s": 16.07,
+            "p50_s": 18.94,
+            "p10_s": 16.06,
             "p90_s": 21.54
           },
           {
             "circuit_id": "spa",
             "n": 70,
             "p50_s": 19.55,
-            "p10_s": 16.63,
-            "p90_s": 21.83
+            "p10_s": 16.68,
+            "p90_s": 21.91
           },
           {
             "circuit_id": "silverstone",
             "n": 10,
             "p50_s": 19.83,
-            "p10_s": 18.29,
+            "p10_s": 18.3,
             "p90_s": 24.05
           },
           {
@@ -2388,30 +2555,30 @@
             "n": 24,
             "p50_s": 20.7,
             "p10_s": 18.12,
-            "p90_s": 24.42
+            "p90_s": 24.17
           }
         ],
         "slowest_5": [
           {
             "circuit_id": "monza",
             "n": 89,
-            "p50_s": 25.71,
+            "p50_s": 25.69,
             "p10_s": 23.39,
-            "p90_s": 28.52
+            "p90_s": 28.51
           },
           {
             "circuit_id": "imola",
-            "n": 39,
+            "n": 38,
             "p50_s": 28.2,
-            "p10_s": 26.73,
-            "p90_s": 29.96
+            "p10_s": 26.71,
+            "p90_s": 29.8
           },
           {
             "circuit_id": "losail",
             "n": 54,
             "p50_s": 28.96,
             "p10_s": 25.2,
-            "p90_s": 31.73
+            "p90_s": 31.7
           },
           {
             "circuit_id": "ricard",
@@ -2424,81 +2591,81 @@
             "circuit_id": "marina_bay",
             "n": 25,
             "p50_s": 30.18,
-            "p10_s": 27.17,
-            "p90_s": 32.58
+            "p10_s": 27.18,
+            "p90_s": 32.56
           }
         ]
       },
       "counterfactual_58lap_medium_hard_frontier": [
         {
           "pit_lap": 14,
-          "medium_fresh_offset_used_s": 0.174,
-          "clean_air_deg_cost_s": 30.1,
-          "expected_traffic_cost_s": 1.78,
-          "total_relative_cost_s": 31.88
+          "medium_fresh_offset_used_s": 0.181,
+          "clean_air_deg_cost_s": 24.13,
+          "expected_traffic_cost_s": 1.79,
+          "total_relative_cost_s": 25.92
         },
         {
           "pit_lap": 16,
-          "medium_fresh_offset_used_s": 0.174,
-          "clean_air_deg_cost_s": 30.71,
-          "expected_traffic_cost_s": 1.78,
-          "total_relative_cost_s": 32.5
+          "medium_fresh_offset_used_s": 0.181,
+          "clean_air_deg_cost_s": 24.64,
+          "expected_traffic_cost_s": 1.79,
+          "total_relative_cost_s": 26.43
         },
         {
           "pit_lap": 18,
-          "medium_fresh_offset_used_s": 0.174,
-          "clean_air_deg_cost_s": 31.42,
-          "expected_traffic_cost_s": 1.78,
-          "total_relative_cost_s": 33.21
+          "medium_fresh_offset_used_s": 0.181,
+          "clean_air_deg_cost_s": 25.22,
+          "expected_traffic_cost_s": 1.79,
+          "total_relative_cost_s": 27.01
         },
         {
           "pit_lap": 20,
-          "medium_fresh_offset_used_s": 0.174,
-          "clean_air_deg_cost_s": 32.22,
+          "medium_fresh_offset_used_s": 0.181,
+          "clean_air_deg_cost_s": 25.87,
           "expected_traffic_cost_s": 0.71,
-          "total_relative_cost_s": 32.94
+          "total_relative_cost_s": 26.58
         },
         {
           "pit_lap": 22,
-          "medium_fresh_offset_used_s": 0.174,
-          "clean_air_deg_cost_s": 33.1,
+          "medium_fresh_offset_used_s": 0.181,
+          "clean_air_deg_cost_s": 26.58,
           "expected_traffic_cost_s": 0.71,
-          "total_relative_cost_s": 33.81
+          "total_relative_cost_s": 27.29
         },
         {
           "pit_lap": 24,
-          "medium_fresh_offset_used_s": 0.174,
-          "clean_air_deg_cost_s": 34.05,
+          "medium_fresh_offset_used_s": 0.181,
+          "clean_air_deg_cost_s": 27.35,
           "expected_traffic_cost_s": 0.0,
-          "total_relative_cost_s": 34.05
+          "total_relative_cost_s": 27.35
         },
         {
           "pit_lap": 26,
-          "medium_fresh_offset_used_s": 0.174,
-          "clean_air_deg_cost_s": 35.06,
+          "medium_fresh_offset_used_s": 0.181,
+          "clean_air_deg_cost_s": 28.16,
           "expected_traffic_cost_s": 0.0,
-          "total_relative_cost_s": 35.06
+          "total_relative_cost_s": 28.16
         },
         {
           "pit_lap": 28,
-          "medium_fresh_offset_used_s": 0.174,
-          "clean_air_deg_cost_s": 36.13,
+          "medium_fresh_offset_used_s": 0.181,
+          "clean_air_deg_cost_s": 29.03,
           "expected_traffic_cost_s": 0.0,
-          "total_relative_cost_s": 36.13
+          "total_relative_cost_s": 29.03
         },
         {
           "pit_lap": 30,
-          "medium_fresh_offset_used_s": 0.174,
-          "clean_air_deg_cost_s": 37.24,
+          "medium_fresh_offset_used_s": 0.181,
+          "clean_air_deg_cost_s": 29.94,
           "expected_traffic_cost_s": 0.0,
-          "total_relative_cost_s": 37.24
+          "total_relative_cost_s": 29.94
         },
         {
           "pit_lap": 32,
-          "medium_fresh_offset_used_s": 0.174,
-          "clean_air_deg_cost_s": 38.4,
+          "medium_fresh_offset_used_s": 0.181,
+          "clean_air_deg_cost_s": 30.88,
           "expected_traffic_cost_s": 0.0,
-          "total_relative_cost_s": 38.4
+          "total_relative_cost_s": 30.88
         }
       ],
       "causal_caveats": "Empirical undercut rates and within-stint curves reflect observational selection (faster cars or teams expecting clean air choose earlier stops; undocumented lift-and-coast, battery harvesting, and latent Safety Car probabilities remain unobserved confounders).",
@@ -2557,7 +2724,15 @@
         "roc_auc": 0.896,
         "brier": 0.0583,
         "brier_skill_vs_climatology_pct": 29.73,
-        "why_it_succeeded": "Encounter outcome depends strongly on directly observed causal state gaps (interval_s, pace_delta, tyre_age_delta) rather than noisy unmeasured fuel/ERS internals."
+        "sqlite_pre_reconciliation_stage": "OPERATIONAL",
+        "reconciled_release_candidate_state": "RESEARCH_ONLY",
+        "reconciled_independent_approval": "NOT_GRANTED",
+        "reconciled_calibration_ece_model_vs_baseline": {
+          "ece_model": 0.03211,
+          "ece_baseline": 0.02679
+        },
+        "operational_approval_disclosure": "Local sqlite model_registry staged ovt-hgb-v1 as OPERATIONAL pre-reconciliation, but backend_release_candidate.json sets overtake_3laps.recommended_state=RESEARCH_ONLY and independent_approval=NOT_GRANTED (ece_model=0.0321 > ece_baseline=0.0268).",
+        "why_it_succeeded": "Encounter outcome depends strongly on directly observed causal state gaps (interval_s, pace_delta, tyre_age_delta) rather than noisy unmeasured fuel/ERS internals, yet ECE remains slightly worse than base-rate climatology."
       },
       "figure": "/Users/sarthakkanodia/.gemini/antigravity/scratch/apex-intelligence/reports/figures/fig_p5_predictive_failure_diagnostics.png"
     },
@@ -2757,7 +2932,9 @@
         }
       ],
       "era_extrapolation_warning": "All 2022-2025 races share the identical Ground-Effect DRS regulatory framework (PSI <= 0.03). Observed Brier reduction vs target-only is +0.000207 pooled (+0.000023 unweighted across 11 races, p_wilcoxon=0.9658)\u2014statistically indistinguishable from zero and requiring ~256 to 20,397 races for 80% power; it provides ZERO empirical proof of transfer across the 2026 Active-Aero / MOM / 50-50 PU structural shift.",
-      "figure": "/Users/sarthakkanodia/.gemini/antigravity/scratch/apex-intelligence/reports/figures/fig_p6_regulation_transfer_audit.png"
+      "figure": "/Users/sarthakkanodia/.gemini/antigravity/scratch/apex-intelligence/reports/figures/fig_p6_regulation_transfer_audit.png",
+      "evaluation_policy": "ARCHIVED_NO_REPEAT_EXPOSURE_FROM_bdac65d",
+      "anti_exposure_note": "Reused verbatim from commit bdac65d without re-querying or re-evaluating the previously exposed 2025-12..2025-22 dev test partition (see exposure_ledger.json)."
     }
   }
 }
