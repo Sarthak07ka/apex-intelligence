@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-15T10:46:32.583895+00:00",
+  "generated_at_utc": "2026-12-15T10:46:42.894101+00:00",
   "checkpoint_kind": "BACKEND_RELEASE_CANDIDATE_FOR_INDEPENDENT_REVIEW",
   "independent_approval": "NOT_GRANTED",
   "final_audit_holdout": "SEALED_NOT_QUERIED_BY_DEVELOPMENT_EXPORT",
@@ -198,13 +198,13 @@
   },
   "openapi_path_count": 49,
   "api_benchmark_ms": {
-    "api_overview_ms": 90.66,
-    "api_races_ms": 18.6,
-    "api_replay_300s_ms": 738.9,
-    "api_telemetry_compare_ms": 47.05,
-    "strategy_sim_200mc_ms": 69.51,
-    "api_backtest_cold_ms": 323.41,
-    "api_backtest_warm_ms": 199.1,
+    "api_overview_ms": 91.34,
+    "api_races_ms": 17.31,
+    "api_replay_300s_ms": 737.36,
+    "api_telemetry_compare_ms": 49.51,
+    "strategy_sim_200mc_ms": 72.27,
+    "api_backtest_cold_ms": 260.26,
+    "api_backtest_warm_ms": 229.27,
     "sqlite_duckdb_mb": 22.57,
     "parquet_telemetry_mb": 698.55
   },
