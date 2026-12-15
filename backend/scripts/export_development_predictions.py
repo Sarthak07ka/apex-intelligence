@@ -126,6 +126,13 @@ def main() -> None:
         if previous.get('input_sha256')==input_hashes:
             print(json.dumps({'status':'unchanged_inputs','recommended_states':{k:v.get('recommended_state') or v.get('status') for k,v in previous['models'].items()}}))
             return
+        ledger_path=OUT/'holdout_exposure.sqlite'
+        if ledger_path.exists():
+            import sqlite3
+            with sqlite3.connect(str(ledger_path)) as ledger:
+                touches=ledger.execute('SELECT COUNT(*) FROM holdout_touch_ledger').fetchone()[0]
+            if touches>=3:
+                raise RuntimeError('Development holdout touch cap exhausted; changed inputs require a new preregistered evaluation set')
     lap=build_laptime_dataset(laps,races,mode='unconditional')
     ovt=build_overtake_dataset(laps,results,races)
     outcome=build_outcome_dataset(laps,results,races)
