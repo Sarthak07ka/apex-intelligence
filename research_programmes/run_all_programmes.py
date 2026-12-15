@@ -35,7 +35,7 @@ def _load_archived_p6() -> Dict[str, Any]:
     p6["evaluation_policy"] = "ARCHIVED_NO_REPEAT_EXPOSURE_FROM_bdac65d"
     p6["anti_exposure_note"] = (
         "Reused verbatim from commit bdac65d without re-querying or re-evaluating the previously exposed "
-        "2025-12..2025-22 dev test partition (see exposure_ledger.json)."
+        "2025-12..2025-22 dev test partition (see registry/holdout_evaluation_audit.sqlite & PHASE1_REMEDIATION_LEDGER.md)."
     )
     return p6
 

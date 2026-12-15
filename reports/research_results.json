@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-15T22:48:58.529547+00:00",
+  "generated_at_utc": "2026-12-15T22:51:35.807795+00:00",
   "branch": "research/motorsport-science",
   "base_checkpoint": "a48432104892a91ea26df20aaef97aaa9f5ddd9e",
   "phase1_remediation_base": "bdac65da7b9ebd4ddfa119489ce86a3a97d63a24",
@@ -2934,7 +2934,7 @@
       "era_extrapolation_warning": "All 2022-2025 races share the identical Ground-Effect DRS regulatory framework (PSI <= 0.03). Observed Brier reduction vs target-only is +0.000207 pooled (+0.000023 unweighted across 11 races, p_wilcoxon=0.9658)\u2014statistically indistinguishable from zero and requiring ~256 to 20,397 races for 80% power; it provides ZERO empirical proof of transfer across the 2026 Active-Aero / MOM / 50-50 PU structural shift.",
       "figure": "/Users/sarthakkanodia/.gemini/antigravity/scratch/apex-intelligence/reports/figures/fig_p6_regulation_transfer_audit.png",
       "evaluation_policy": "ARCHIVED_NO_REPEAT_EXPOSURE_FROM_bdac65d",
-      "anti_exposure_note": "Reused verbatim from commit bdac65d without re-querying or re-evaluating the previously exposed 2025-12..2025-22 dev test partition (see exposure_ledger.json)."
+      "anti_exposure_note": "Reused verbatim from commit bdac65d without re-querying or re-evaluating the previously exposed 2025-12..2025-22 dev test partition (see registry/holdout_evaluation_audit.sqlite & PHASE1_REMEDIATION_LEDGER.md)."
     }
   }
 }

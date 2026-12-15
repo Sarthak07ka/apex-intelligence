@@ -21,7 +21,7 @@
 ## 2. Independent Subagent Review (`4d0824d9`) & Exposure Discipline
 
 - Prior independent audit (`4d0824d9`) caught absorbed-FE DoF inflation (`p4`), BY-FDR across `47` teammate contrasts (`p3`), Kleinman shrinkage weights + `1,785` pit-interruption disclosure (`p2`), LOO Student-$t$ multiplicity (`p1`), and `ADV-06` protective groups (`p3`). All remain active in Phase 1.
-- Exposure Ledger (`reports/exposure_ledger.json`) preserves original exposure timestamps; sealed holdout (`2025-23..2026-23`, `25` races) remains `0` accesses.
+- Exposure records live in `registry/holdout_evaluation_audit.sqlite`, `registry/codex_audit_holdout.json`, and `reports/research_results_bdac65d_original.json`; sealed holdout (`2025-23..2026-23`, `25` races) remains `0` accesses.
 
 ## 3. Unresolved Codex / External Dependencies & Postponed Scope
 
