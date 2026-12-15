@@ -31,16 +31,16 @@
       "evidence": "0.0 max delta across 730 longitudinal rows and same_lap_peer_independence=True"
     },
     "quarantined_codex_holdout_integrity": {
-      "passed": true,
-      "evidence": "25 holdout races (2025-23..2026-23) excluded from dev splits, SHA-256 recorded in registry/codex_audit_holdout.json and model .pkl provenance"
+      "passed": false,
+      "evidence": "25 races excluded from model training; previous V4.1/V5 script and tournament drift nevertheless read audit rows. Independent blindness not certified."
     },
     "historical_telemetry_completeness": {
       "passed": true,
-      "evidence": "115/115 Grands Prix (2022-2026) with complete results, laps, race control, weather, car+location Parquet telemetry (52,226,219 rows), and corner metrics (1,893 rows across 115 races)"
+      "evidence": "115 race sessions with nonzero records; channel-level independent observation and non-race sessions not established."
     },
     "adjudicated_overtake_validation": {
-      "passed": true,
-      "evidence": "backend/scripts/validate_overtakes.py precision=1.0, recall=1.0, f1=1.0 (10/10 cases)"
+      "passed": false,
+      "evidence": "10 synthetic fixture cases (3 positive, 7 negative), not independent historical adjudication."
     },
     "frontend_compatibility_and_build": {
       "passed": true,
@@ -49,7 +49,12 @@
     "gemini_v4_quarantine_respected": {
       "passed": true,
       "evidence": "Original V4 modules strictly excluded; superseded by integrated Gemini V4.1 (research_v4) and Gemini V5 (science_v5)"
+    },
+    "model_readiness_independent_approval": {
+      "passed": false,
+      "evidence": "No predictive model independently approved; see registry/model_readiness.json."
     }
   },
-  "all_gates_passed": true
+  "all_gates_passed": false,
+  "reconciliation_note": "Corrected unsupported release claims; original audit evidence retained in Git history."
 }

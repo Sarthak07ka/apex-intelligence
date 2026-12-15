@@ -332,6 +332,12 @@ class SQLiteStore:
                 ("drs_zones_json", "drs_zones"),
             ]:
                 d[target] = json.loads(d.pop(col) or "[]")
+            d["geometry_validation_status"] = (
+                "UNVERIFIED_TELEMETRY_HEURISTIC"
+                if d.get("source") == "telemetry_sampled_racing_line"
+                else "SOURCE_REVIEW_REQUIRED"
+            )
+            d["corner_assignments_verified"] = False
             return d
 
     def register_model(self, model: Dict[str, Any]) -> None:

@@ -1,0 +1,23 @@
+{
+  "schema_version": "1.0",
+  "basis": "Codex release candidate development validation and reconciliation review; no independent release approval",
+  "independent_approval": "NOT_GRANTED",
+  "targets": {
+    "next_lap_conditional_green_ms": {
+      "status": "RESEARCH_ONLY",
+      "reason": "Conditional green-only target; independent promotion criteria not met."
+    },
+    "next_lap_unconditional_ms": {
+      "status": "FAILED_VALIDATION",
+      "reason": "Fourth development exposure exceeded frozen limit; prior race-clustered confidence interval did not clear baseline."
+    },
+    "overtake_3laps": {
+      "status": "RESEARCH_ONLY",
+      "reason": "Promising development comparison but no matching frozen independent acceptance schema."
+    },
+    "top10_finish": {
+      "status": "RESEARCH_ONLY",
+      "reason": "No matching frozen independent acceptance schema."
+    }
+  }
+}

@@ -49,6 +49,8 @@ def list_circuits(with_geometry_only: bool = False) -> dict:
                 "has_geometry": has_geom,
                 "overtaking_assistance_type": c["overtaking_assistance_type"],
                 "source": c["source"],
+                "geometry_validation_status": "UNVERIFIED_TELEMETRY_HEURISTIC" if c["source"] == "telemetry_sampled_racing_line" else "SOURCE_REVIEW_REQUIRED",
+                "corner_assignments_verified": False,
                 "stats": stats,
             }
         )

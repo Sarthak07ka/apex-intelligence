@@ -45,7 +45,15 @@ def _load_quarantined_races() -> set[str]:
     if not hp.exists():
         raise RuntimeError(f"Missing quarantined holdout manifest: {hp}")
     data = json.loads(hp.read_text(encoding="utf-8"))
-    return set(data.get("quarantined_races") or [])
+    races = set(data.get("quarantined_races") or [])
+    expected = {f"2025-{round_number:02d}" for round_number in (23, 24)} | {f"2026-{round_number:02d}" for round_number in range(1, 24)}
+    if races != expected:
+        raise RuntimeError("Holdout manifest does not match the frozen 25-race quarantine")
+    return races
+
+
+# Filter in SQL, before materialising rows in Python. Never pass audit outcomes to development code.
+DEV_RACE_SQL = "(season < 2025 OR (season = 2025 AND round_number <= 22))"
 
 
 def main() -> None:
@@ -56,7 +64,8 @@ def main() -> None:
     report: Dict[str, Any] = {
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
         "data_scope": "DEVELOPMENT_PARTITION_ONLY (2022-01..2025-22)",
-        "quarantined_codex_holdout_untouched": True,
+        "quarantined_codex_holdout_untouched": False,
+        "holdout_note": "Current SQL restricts reads to development races; earlier checkpoint queried audit rows before Python filtering, so historical non-access cannot be certified.",
         "quarantined_races_count": len(quarantined),
         "v4_1_real_data": {},
         "v5_real_data": {},
@@ -74,6 +83,7 @@ def main() -> None:
         FROM laps l
         JOIN races r ON l.season = r.season AND l.round_number = r.round_number
         WHERE l.session_code = 'R'
+          AND (l.season < 2025 OR (l.season = 2025 AND l.round_number <= 22))
           AND l.lap_time_ms IS NOT NULL
           AND l.lap_time_ms BETWEEN 55000 AND 160000
           AND NOT COALESCE(l.is_pit_in_lap, FALSE)
@@ -131,7 +141,8 @@ def main() -> None:
         SELECT season, round_number, circuit_id, corner_number,
                entry_speed_p50, min_speed_p50, exit_speed_p50, braking_peak_g
         FROM corner_metrics
-        WHERE entry_speed_p50 IS NOT NULL AND min_speed_p50 IS NOT NULL
+        WHERE (season < 2025 OR (season = 2025 AND round_number <= 22))
+          AND entry_speed_p50 IS NOT NULL AND min_speed_p50 IS NOT NULL
           AND exit_speed_p50 IS NOT NULL AND braking_peak_g IS NOT NULL
         ORDER BY season, round_number, corner_number
         """
@@ -163,16 +174,13 @@ def main() -> None:
     # ------------------------------------------------------------------
     # 3. V4.1 M9: RegulationTransferLearner (Dev Sub-Era 2022-23 -> 2024-25 R22)
     # ------------------------------------------------------------------
-    all_laps_raw = pd.DataFrame(duck.query("SELECT * FROM laps WHERE session_code='R'"))
-    all_res_raw = pd.DataFrame(duck.query("SELECT * FROM session_results WHERE session_code='R'"))
-    all_races_raw = pd.DataFrame(duck.query("SELECT * FROM races"))
-    dev_mask_l = ~all_laps_raw.apply(lambda r: f"{int(r['season'])}-{int(r['round_number']):02d}" in quarantined, axis=1)
-    dev_mask_r = ~all_res_raw.apply(lambda r: f"{int(r['season'])}-{int(r['round_number']):02d}" in quarantined, axis=1)
-    dev_mask_c = ~all_races_raw.apply(lambda r: f"{int(r['season'])}-{int(r['round_number']):02d}" in quarantined, axis=1)
+    all_laps_raw = pd.DataFrame(duck.query(f"SELECT * FROM laps WHERE session_code='R' AND {DEV_RACE_SQL}"))
+    all_res_raw = pd.DataFrame(duck.query(f"SELECT * FROM session_results WHERE session_code='R' AND {DEV_RACE_SQL}"))
+    all_races_raw = pd.DataFrame(duck.query(f"SELECT * FROM races WHERE {DEV_RACE_SQL}"))
     ov_feat_df = build_overtake_dataset(
-        all_laps_raw.loc[dev_mask_l].copy(),
-        all_res_raw.loc[dev_mask_r].copy(),
-        all_races_raw.loc[dev_mask_c].copy(),
+        all_laps_raw.copy(),
+        all_res_raw.copy(),
+        all_races_raw.copy(),
     )
     if not ov_feat_df.empty:
         ov_feat_df["race_id"] = ov_feat_df["race_key"]
@@ -279,6 +287,7 @@ def main() -> None:
         JOIN session_results sr ON l.season = sr.season AND l.round_number = sr.round_number
                                 AND sr.session_code = 'R' AND l.driver_code = sr.driver_code
         WHERE l.session_code = 'R'
+          AND (l.season < 2025 OR (l.season = 2025 AND l.round_number <= 22))
           AND l.lap_time_ms BETWEEN 55000 AND 150000
           AND NOT COALESCE(l.is_pit_in_lap, FALSE)
           AND NOT COALESCE(l.is_pit_out_lap, FALSE)

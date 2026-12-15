@@ -55,6 +55,12 @@ def list_models(target: Optional[str] = None) -> dict:
         provenance_by_name = {Path(row["file"]).name: row for row in provenance_rows}
     except (OSError, ValueError, KeyError, TypeError):
         provenance_by_name = {}
+    readiness_path = settings.apex_registry_dir / "model_readiness.json"
+    try:
+        readiness = json.loads(readiness_path.read_text(encoding="utf-8"))
+        readiness_by_target = readiness["targets"]
+    except (OSError, ValueError, KeyError, TypeError):
+        readiness_by_target = {}
     verified_models = []
     for m in models:
         entry = dict(m)
@@ -86,6 +92,16 @@ def list_models(target: Optional[str] = None) -> dict:
             entry["effective_stage"] = "UNVERIFIED_PROVENANCE"
         else:
             entry["effective_stage"] = entry.get("stage")
+        release_state = readiness_by_target.get(str(entry.get("target")), {}).get("status")
+        if release_state not in {"OPERATIONAL", "RESEARCH_ONLY", "FAILED_VALIDATION", "INSUFFICIENT_EVIDENCE"}:
+            release_state = "INSUFFICIENT_EVIDENCE"
+        entry["release_readiness"] = release_state
+        if entry.get("stage") != "BASELINE":
+            entry["effective_stage"] = (
+                "FAILED_VALIDATION" if release_state == "FAILED_VALIDATION"
+                else release_state if prov_ok
+                else "UNVERIFIED_PROVENANCE"
+            )
         verified_models.append(entry)
     return sanitize_nonfinite_json({"count": len(verified_models), "models": verified_models})
 

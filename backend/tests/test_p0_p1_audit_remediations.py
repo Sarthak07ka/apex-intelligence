@@ -504,7 +504,12 @@ def test_p1_hardening_censoring_bounds_conflict_abstention_and_json_finiteness(t
         assert by_id["m_bad"]["provenance_verified"] is False
         assert by_id["m_bad"]["effective_stage"] == "UNVERIFIED_PROVENANCE"
         assert by_id["m_good"]["provenance_verified"] is True
-        assert by_id["m_good"]["effective_stage"] == "OPERATIONAL"
+        assert by_id["m_good"]["effective_stage"] == "INSUFFICIENT_EVIDENCE"
+        assert by_id["m_good"]["release_readiness"] == "INSUFFICIENT_EVIDENCE"
+        (registry_dir / "model_readiness.json").write_text(json.dumps({"targets": {"overtake_3laps": {"status": "RESEARCH_ONLY"}}}))
+        reviewed = {m["model_id"]: m for m in client.get("/api/v1/predictive/models").json()["models"]}
+        assert reviewed["m_good"]["effective_stage"] == "RESEARCH_ONLY"
+        assert reviewed["m_bad"]["effective_stage"] == "UNVERIFIED_PROVENANCE"
     finally:
         deps._sqlite = orig_sql
         predictive_research.settings.apex_registry_dir = orig_registry
