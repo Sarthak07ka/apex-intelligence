@@ -68,6 +68,7 @@ def main() -> int:
     if a.train:
         steps.append(('train', ['backend/scripts/train_models.py']))
     steps += [
+        ('development_prediction_validation', ['backend/scripts/export_development_predictions.py']),
         ('coverage_and_integrity', ['backend/scripts/generate_audit_reports.py']),
         ('regression', ['-m', 'pytest', '-q', 'backend/tests']),
     ]

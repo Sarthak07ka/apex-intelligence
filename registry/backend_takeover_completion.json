@@ -1,5 +1,5 @@
 {
-  "updated_at_utc": "2026-12-15T09:26:25.813389+00:00",
+  "updated_at_utc": "2026-12-15T09:35:21.160571+00:00",
   "branch": "backend/development",
   "base_commit": "eff96db",
   "completed": [
@@ -8,22 +8,28 @@
     "P1 model provenance API guarded by SHA-256 metadata without request-time unpickling",
     "Persistent holdout ledger cumulative across model families with serialized writes",
     "Observed-data operational validation requires persistent ledger and registry via CLI",
-    "V5 observed lap-panel identifiability run"
+    "V5 observed lap-panel identifiability run",
+    "Development-only observed predictions exported for next-lap, three-lap overtake, and top-10 models; 2025 R23+ and 2026 excluded at SQL source",
+    "Gemini frozen next-lap acceptance evaluated with persistent holdout ledger and promotion registry",
+    "Race-clustered baseline comparisons and calibration recorded for all three development exports",
+    "API benchmark, OpenAPI and closed-form conformance checks completed",
+    "Release candidate finalizer prepared to run after acquisition pipeline completion"
   ],
   "pending": [
-    "Finish ongoing 2025 telemetry job, then remaining 2025 and 2026 telemetry through resumable pipeline",
-    "Reprocess historical analytics and refresh coverage after acquisition",
-    "Prepare genuine model prediction exports matching frozen criteria; run independent observed-data validation",
-    "Retrain only after acquisition and integrity verification; evaluate on sealed chronological holdout",
-    "Final backend release candidate independent audit"
+    "Acquisition and analytical processing pipeline completion",
+    "Final refreshed coverage, telemetry integrity and missingness checks",
+    "Final regression and review ZIP packaging after acquisition",
+    "Independent sealed holdout review remains separate"
   ],
   "tests": {
-    "full_backend_pytest": "95 passed, 0 failed",
+    "full_backend_pytest": "97 passed, 0 failed",
+    "closed_form_reference_checks": "9/9 passed",
     "v5_closed_form": "4/4 passed",
-    "observed_v5_panel": "2247 driver-race rows from 115 races; descriptive identifiability only"
+    "api_benchmark": "completed; see /tmp/apex_benchmark.json",
+    "live_processing_emulation": "covered by backend test suite; no authorized live production replay"
   },
   "historical_coverage": {
-    "last_committed_report": {
+    "last_generated_report": {
       "2022": {
         "races": 22,
         "results_races": 22,
@@ -80,30 +86,51 @@
         "holdout_races": 23
       }
     },
-    "current_local_telemetry_parquet_races": 81,
-    "current_local_telemetry_by_season": {
+    "live_telemetry_files": 86,
+    "live_telemetry_by_season": {
       "2022": 22,
       "2023": 22,
       "2024": 24,
-      "2025": 12,
+      "2025": 17,
       "2026": 1
     },
-    "note": "Telemetry file count is live and may increase; race coverage report is last generated snapshot."
+    "note": "Acquisition is active; final coverage and missingness will be refreshed by the pipeline."
   },
-  "model_validation_status": "No operational promotion from integrated Gemini packages. Package evidence synthetic; real observed panel analysis is descriptive, not predictive.",
+  "model_validation_status": {
+    "next_lap_time": {
+      "state": "RESEARCH_ONLY",
+      "development_test_rows": 10674,
+      "development_test_races": 11,
+      "reason": "Frozen next-lap gates failed race-clustered significance against both baselines",
+      "reasons": [
+        "ADV-12C_fuel_adjusted_persistence",
+        "ADV-12C_expanding_ols_linear"
+      ]
+    },
+    "overtake_3laps": {
+      "state": "RESEARCH_ONLY",
+      "development_test_rows": 6250,
+      "development_test_races": 11,
+      "reason": "No matching frozen Gemini acceptance schema for this single-target predictor; development split only."
+    },
+    "top10_finish": {
+      "state": "RESEARCH_ONLY",
+      "development_test_rows": 12086,
+      "development_test_races": 11,
+      "reason": "No matching frozen Gemini acceptance schema for this single-target predictor; development split only."
+    }
+  },
   "active_background_jobs": [
     {
-      "pid": 50088,
-      "command": "2025 telemetry acquisition, existing Antigravity job"
-    },
-    {
       "pid": 51232,
-      "command": "takeover_pipeline.py --wait-pid 50088; launchctl label com.apex.takeover.pipeline; then remaining 2025/2026 acquisition, processing, coverage, regression"
+      "command": "takeover_pipeline.py; current step acquire_2025, then 2026 acquisition, processing, coverage, regression"
     }
   ],
-  "latest_git_commit_before_checkpoint": "eff96db",
+  "latest_git_commit_before_checkpoint": "399bd7c1d76a27dd8f0913a878ed12e3734a3015",
   "blockers": [
-    "No frozen, independently scored observed prediction export yet for Gemini independent validation; do not treat model metadata or descriptive panel as proof of predictive skill."
+    "Full 2025/2026 telemetry acquisition still in progress.",
+    "Final sealed holdout must be evaluated by independent reviewer; no operational predictive approval claimed.",
+    "No frozen Gemini schema matches current single-target overtake or top-10 predictor outputs; research-only comparisons recorded."
   ],
   "latest_git_commit_at_registry_update": "293d5d1c4d01978edb01d3a3da4440eb4aeb385a"
 }
