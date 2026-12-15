@@ -1,5 +1,5 @@
 {
-  "updated_at_utc": "2026-12-15T12:26:28.143728+00:00",
+  "updated_at_utc": "2026-12-15T12:28:27.598423+00:00",
   "branch": "backend/development",
   "base_commit": "eff96db",
   "completed": [
@@ -14,6 +14,7 @@
     "Race-clustered baseline comparisons and calibration recorded for all three development exports",
     "API benchmark, OpenAPI and closed-form conformance checks completed",
     "Release candidate finalizer prepared to run after acquisition pipeline completion",
+    "Final acquisition, analytical processing, telemetry integrity, regression completed; review package generation queued",
     "Final acquisition, analytical processing, telemetry integrity, regression completed; review package generation queued",
     "Final acquisition, analytical processing, telemetry integrity, regression completed; review package generation queued",
     "Final acquisition, analytical processing, telemetry integrity, regression completed; review package generation queued",
@@ -669,7 +670,8 @@
   "blockers": [
     "Gemini frozen independent criteria directly applied only to next-lap family; single-target overtake and top-10 outputs have no matching frozen schema.",
     "No independent final-holdout review or operational predictive approval.",
-    "Provider provenance verified by local ingestion records, not independent FIA adjudication of each event."
+    "Provider provenance verified by local ingestion records, not independent FIA adjudication of each event.",
+    "Release automation repeated the development evaluation beyond the persistent three-touch cap; latest validation is FAILED_VALIDATION by ADV-02D. Earlier pre-cap next-lap assessment was RESEARCH_ONLY. Ledger retained; no holdout reset."
   ],
   "latest_git_commit_at_registry_update": "293d5d1c4d01978edb01d3a3da4440eb4aeb385a"
 }

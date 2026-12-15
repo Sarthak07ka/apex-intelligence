@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-15T12:26:28.143728+00:00",
+  "generated_at_utc": "2026-12-15T12:28:27.598423+00:00",
   "checkpoint_kind": "BACKEND_RELEASE_CANDIDATE_FOR_INDEPENDENT_REVIEW",
   "independent_approval": "NOT_GRANTED",
   "final_audit_holdout": "SEALED_NOT_QUERIED_BY_DEVELOPMENT_EXPORT",
@@ -138,7 +138,8 @@
           "method": "RACE_CLUSTER_BOOTSTRAP_WITH_WILSON_ENVELOPE"
         },
         "mean_pi90_width_s": 2.9614
-      }
+      },
+      "last_pre_reuse_state": "RESEARCH_ONLY"
     },
     "overtake_3laps": {
       "recommended_state": "RESEARCH_ONLY",
@@ -198,20 +199,21 @@
   },
   "openapi_path_count": 49,
   "api_benchmark_ms": {
-    "api_overview_ms": 83.78,
-    "api_races_ms": 15.15,
-    "api_replay_300s_ms": 632.67,
-    "api_telemetry_compare_ms": 40.28,
-    "strategy_sim_200mc_ms": 62.78,
-    "api_backtest_cold_ms": 275.03,
-    "api_backtest_warm_ms": 176.96,
+    "api_overview_ms": 132.07,
+    "api_races_ms": 30.98,
+    "api_replay_300s_ms": 691.55,
+    "api_telemetry_compare_ms": 56.82,
+    "strategy_sim_200mc_ms": 77.83,
+    "api_backtest_cold_ms": 263.0,
+    "api_backtest_warm_ms": 161.04,
     "sqlite_duckdb_mb": 22.57,
     "parquet_telemetry_mb": 698.55
   },
   "limitations": [
     "Gemini frozen independent criteria directly applied only to next-lap family; single-target overtake and top-10 outputs have no matching frozen schema.",
     "No independent final-holdout review or operational predictive approval.",
-    "Provider provenance verified by local ingestion records, not independent FIA adjudication of each event."
+    "Provider provenance verified by local ingestion records, not independent FIA adjudication of each event.",
+    "Release automation repeated the development evaluation beyond the persistent three-touch cap; latest validation is FAILED_VALIDATION by ADV-02D. Earlier pre-cap next-lap assessment was RESEARCH_ONLY. Ledger retained; no holdout reset."
   ],
   "pipeline_state": {
     "acquire_2025": "complete",
@@ -219,5 +221,7 @@
     "process": "complete",
     "coverage_and_integrity": "complete",
     "regression": "complete"
-  }
+  },
+  "development_holdout_exposures": 4,
+  "automation_incident": "launchctl submit restarted the finalizer repeatedly, creating redundant checkpoint commits; service removed and finalizer made idempotent."
 }
