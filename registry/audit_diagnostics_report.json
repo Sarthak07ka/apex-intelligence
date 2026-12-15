@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-15T08:57:21.910254+00:00",
+  "generated_at_utc": "2026-12-15T10:44:35.795943+00:00",
   "season_summary": {
     "2022": {
       "races": 22,
@@ -38,29 +38,29 @@
       "races": 24,
       "results_races": 24,
       "lap_races": 24,
-      "telemetry_races": 3,
+      "telemetry_races": 24,
       "rc_races": 24,
       "wx_races": 24,
       "total_laps": 26265,
-      "total_telemetry_rows": 1031340,
+      "total_telemetry_rows": 8188978,
       "holdout_races": 2
     },
     "2026": {
       "races": 23,
       "results_races": 23,
       "lap_races": 23,
-      "telemetry_races": 1,
+      "telemetry_races": 23,
       "rc_races": 23,
       "wx_races": 23,
       "total_laps": 26907,
-      "total_telemetry_rows": 342870,
+      "total_telemetry_rows": 9190992,
       "holdout_races": 23
     }
   },
   "telemetry_missingness_summary": {
-    "telemetry_races_measured": 72,
+    "telemetry_races_measured": 115,
     "mean_speed_nan_pct": 0.0,
-    "mean_xy_nan_pct": 0.003,
+    "mean_xy_nan_pct": 0.734,
     "mean_brake_nan_pct": 0.0,
     "per_race": [
       {
@@ -774,9 +774,439 @@
         "dist_nan_pct": 0.0
       },
       {
+        "season": 2025,
+        "round_number": 4,
+        "rows": 350940,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.06,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2025,
+        "round_number": 5,
+        "rows": 314480,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.0,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2025,
+        "round_number": 6,
+        "rows": 330400,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.0,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2025,
+        "round_number": 7,
+        "rows": 330860,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.0,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2025,
+        "round_number": 8,
+        "rows": 350140,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.0,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2025,
+        "round_number": 9,
+        "rows": 316502,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.01,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2025,
+        "round_number": 10,
+        "rows": 348180,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.0,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2025,
+        "round_number": 11,
+        "rows": 356700,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.03,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2025,
+        "round_number": 12,
+        "rows": 341860,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.0,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2025,
+        "round_number": 13,
+        "rows": 481120,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.0,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2025,
+        "round_number": 14,
+        "rows": 303280,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.01,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2025,
+        "round_number": 15,
+        "rows": 344980,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.0,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2025,
+        "round_number": 16,
+        "rows": 296120,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.0,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2025,
+        "round_number": 17,
+        "rows": 349900,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.19,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2025,
+        "round_number": 18,
+        "rows": 343040,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.0,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2025,
+        "round_number": 19,
+        "rows": 336920,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.0,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2025,
+        "round_number": 20,
+        "rows": 355180,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.01,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2025,
+        "round_number": 21,
+        "rows": 335800,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.0,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2025,
+        "round_number": 22,
+        "rows": 313596,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.02,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2025,
+        "round_number": 23,
+        "rows": 321100,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.0,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2025,
+        "round_number": 24,
+        "rows": 336540,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.0,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
         "season": 2026,
         "round_number": 1,
         "rows": 342870,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.0,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2026,
+        "round_number": 2,
+        "rows": 371778,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.0,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2026,
+        "round_number": 3,
+        "rows": 382030,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.01,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2026,
+        "round_number": 4,
+        "rows": 374946,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.0,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2026,
+        "round_number": 5,
+        "rows": 379236,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.0,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2026,
+        "round_number": 6,
+        "rows": 491964,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 82.73,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2026,
+        "round_number": 7,
+        "rows": 364936,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.31,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2026,
+        "round_number": 8,
+        "rows": 357016,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.54,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2026,
+        "round_number": 9,
+        "rows": 368214,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.01,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2026,
+        "round_number": 10,
+        "rows": 353854,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.02,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2026,
+        "round_number": 11,
+        "rows": 382624,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.05,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2026,
+        "round_number": 12,
+        "rows": 470602,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.0,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2026,
+        "round_number": 13,
+        "rows": 424072,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.01,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2026,
+        "round_number": 14,
+        "rows": 388568,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.07,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2026,
+        "round_number": 15,
+        "rows": 396770,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.04,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2026,
+        "round_number": 16,
+        "rows": 617496,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.0,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2026,
+        "round_number": 17,
+        "rows": 399542,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.01,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2026,
+        "round_number": 18,
+        "rows": 383636,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.0,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2026,
+        "round_number": 19,
+        "rows": 476080,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.01,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2026,
+        "round_number": 20,
+        "rows": 397274,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.01,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2026,
+        "round_number": 21,
+        "rows": 354024,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.02,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2026,
+        "round_number": 22,
+        "rows": 346390,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.0,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2026,
+        "round_number": 23,
+        "rows": 367070,
         "speed_nan_pct": 0.0,
         "xy_nan_pct": 0.0,
         "brake_nan_pct": 0.0,

@@ -46,6 +46,13 @@ def main() -> None:
     ap.add_argument('--push', action='store_true')
     args = ap.parse_args()
     wait_pipeline(args.wait_pid)
+    receipt_path=DATA/'release_candidate_receipt.json'
+    archive=DATA/'APEX_BACKEND_RELEASE_CANDIDATE.zip'
+    if receipt_path.exists() and archive.exists():
+        receipt=json.loads(receipt_path.read_text())
+        if receipt.get('status')=='REVIEW_READY_NOT_APPROVED' and hashlib.sha256(archive.read_bytes()).hexdigest()==receipt.get('archive_sha256'):
+            print(json.dumps({'status':'ALREADY_FINALIZED','commit':receipt.get('commit'),'archive':str(archive)}))
+            return
     state = json.loads((DATA/'takeover_pipeline_state.json').read_text())
     required = ['acquire_2025','acquire_2026','process','coverage_and_integrity','regression']
     unfinished = {k:state.get('steps',{}).get(k,{}).get('status','not_started') for k in required if state.get('steps',{}).get(k,{}).get('status')!='complete'}
@@ -100,6 +107,16 @@ def main() -> None:
         'openapi_path_count':len(openapi.get('paths',{})),'api_benchmark_ms':benchmark,
         'limitations':['Gemini frozen independent criteria directly applied only to next-lap family; single-target overtake and top-10 outputs have no matching frozen schema.','No independent final-holdout review or operational predictive approval.','Provider provenance verified by local ingestion records, not independent FIA adjudication of each event.'],
         'pipeline_state':{k:state['steps'][k]['status'] for k in required}}
+    with sqlite3.connect(str(DATA/'development_validation/holdout_exposure.sqlite')) as ledger:
+        report['development_holdout_exposures']=ledger.execute('SELECT COUNT(*) FROM holdout_touch_ledger').fetchone()[0]
+    with sqlite3.connect(str(DATA/'development_validation/promotion_registry.sqlite')) as registry_db:
+        prior=registry_db.execute("SELECT promotion_state, report_json FROM model_validation_registry WHERE model_id='dev-lap-hgb-v1' ORDER BY rowid").fetchall()
+    clean=[(state,json.loads(payload)) for state,payload in prior if not any(d['defect_id']=='ADV-02D' for d in json.loads(payload)['defects'])]
+    if clean:
+        report['model_validation']['next_lap_time']['last_pre_reuse_state']=clean[-1][0]
+    if report['development_holdout_exposures']>3:
+        report['limitations'].append('Release automation repeated the development evaluation beyond the persistent three-touch cap; latest validation is FAILED_VALIDATION by ADV-02D. Earlier pre-cap next-lap assessment was RESEARCH_ONLY. Ledger retained; no holdout reset.')
+    report['automation_incident']='launchctl submit restarted the finalizer repeatedly, creating redundant checkpoint commits; service removed and finalizer made idempotent.'
     out=REGISTRY/'backend_release_candidate.json'
     out.write_text(json.dumps(report,indent=2,default=str)+'\n')
     completion_path=REGISTRY/'backend_takeover_completion.json'
@@ -121,7 +138,6 @@ def main() -> None:
         run('git','commit','-m','Record final backend development validation and coverage')
         run('git','push','origin','backend/development')
     report['source_commit']=run('git','rev-parse','HEAD').strip()
-    archive=DATA/'APEX_BACKEND_RELEASE_CANDIDATE.zip'
     names=run('git','ls-files','backend','docs','registry','scripts','README.md','pytest.ini').splitlines()
     with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED,compresslevel=9) as z:
         for name in names:
@@ -132,7 +148,9 @@ def main() -> None:
     with zipfile.ZipFile(archive) as z:
         bad=z.testzip()
         if bad:raise RuntimeError(f'ZIP integrity failure: {bad}')
-    print(json.dumps({'status':'REVIEW_READY_NOT_APPROVED','commit':report['source_commit'],'archive':str(archive),'archive_sha256':hashlib.sha256(archive.read_bytes()).hexdigest(),'telemetry_races':sum(races_by_season.values()),'models':{k:v['recommended_state'] for k,v in report['model_validation'].items()}},default=str))
+    receipt={'status':'REVIEW_READY_NOT_APPROVED','commit':report['source_commit'],'archive':str(archive),'archive_sha256':hashlib.sha256(archive.read_bytes()).hexdigest(),'telemetry_races':sum(races_by_season.values()),'models':{k:v['recommended_state'] for k,v in report['model_validation'].items()}}
+    receipt_path.write_text(json.dumps(receipt,indent=2)+'\n')
+    print(json.dumps(receipt,default=str))
 
 if __name__=='__main__':
     raise SystemExit(main())
