@@ -102,10 +102,21 @@ def main() -> None:
         'pipeline_state':{k:state['steps'][k]['status'] for k in required}}
     out=REGISTRY/'backend_release_candidate.json'
     out.write_text(json.dumps(report,indent=2,default=str)+'\n')
+    completion_path=REGISTRY/'backend_takeover_completion.json'
+    completion=json.loads(completion_path.read_text())
+    completion['updated_at_utc']=report['generated_at_utc']
+    completion['completed'].append('Final acquisition, analytical processing, telemetry integrity, regression completed; review package generation queued')
+    completion['pending']=['Independent review of sealed final holdout and release approval']
+    completion['historical_coverage']={'final':coverage['season_summary'],'telemetry_races_by_season':races_by_season,'telemetry_rows_by_season':rows_by_season,'telemetry_missingness':report['telemetry_missingness']}
+    completion['tests']['final_backend_pytest']=f"{report['regression']['passed']} passed"
+    completion['model_validation_status']={k:{'state':v['recommended_state'],'development_test_rows':v['test_rows'],'development_test_races':v['test_races']} for k,v in report['model_validation'].items()}
+    completion['active_background_jobs']=[]
+    completion['blockers']=report['limitations']
+    completion_path.write_text(json.dumps(completion,indent=2,default=str)+'\n')
     if args.push:
         branch=run('git','branch','--show-current').strip()
         if branch!='backend/development':raise RuntimeError(f'Wrong branch: {branch}')
-        run('git','add','registry/backend_release_candidate.json','registry/historical_coverage_report.json')
+        run('git','add','registry/backend_release_candidate.json','registry/backend_takeover_completion.json','registry/historical_coverage_report.json')
         run('git','diff','--cached','--check')
         run('git','commit','-m','Record final backend development validation and coverage')
         run('git','push','origin','backend/development')
