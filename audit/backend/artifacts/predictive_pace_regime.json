@@ -1,0 +1,580 @@
+{
+  "version": "regime-guarded-next-lap-v1",
+  "status": "research_backtest_only",
+  "target": "Next recorded lap time in seconds",
+  "decision_time": "Previous provider lap start plus recorded duration",
+  "development": [
+    {
+      "race": {
+        "season": 2023,
+        "round": 1,
+        "session": 7953,
+        "built_at": "2026-12-14T17:12:52.743445+00:00"
+      },
+      "source_provenance": {
+        "laps": [
+          {
+            "url": "https://api.openf1.org/v1/laps?session_key=7953",
+            "sha256": "ba9375b76773e1b027cdc5add34b7645390faff54b11c65bd64a64df9c24ca63",
+            "fetched_at": "2026-12-14T16:14:44.098236+00:00",
+            "retrieval_status": "downloaded"
+          }
+        ],
+        "race_control": [
+          {
+            "url": "https://api.openf1.org/v1/race_control?session_key=7953",
+            "sha256": "d0f645ec59001b39cc583ef64a10afe31bd08b351621a11f6bad7e507f4b49e6",
+            "fetched_at": "2026-12-14T16:14:58.125277+00:00",
+            "retrieval_status": "downloaded"
+          }
+        ]
+      },
+      "models": {
+        "last": {
+          "issued": 1038,
+          "scored": 1035,
+          "censored": 3,
+          "interventions": 46,
+          "mae_s": 3.2333082125603863,
+          "median_absolute_error_s": 0.2510000000000048,
+          "rmse_s": 8.195403317484253
+        },
+        "guarded": {
+          "issued": 1038,
+          "scored": 1035,
+          "censored": 3,
+          "interventions": 46,
+          "mae_s": 2.384610144927536,
+          "median_absolute_error_s": 0.2510000000000048,
+          "rmse_s": 6.6949413266939395
+        }
+      }
+    },
+    {
+      "race": {
+        "season": 2023,
+        "round": 2,
+        "session": 7779,
+        "built_at": "2026-12-14T17:28:02.564926+00:00"
+      },
+      "source_provenance": {
+        "laps": [
+          {
+            "url": "https://api.openf1.org/v1/laps?session_key=7779",
+            "sha256": "0e8d5eba483fe2f1af43887cec72c9547a4eaeff813e38d0e8185757be115ac2",
+            "fetched_at": "2026-12-14T16:15:15.297864+00:00",
+            "retrieval_status": "downloaded"
+          }
+        ],
+        "race_control": [
+          {
+            "url": "https://api.openf1.org/v1/race_control?session_key=7779",
+            "sha256": "ee8efe39adf9d0feca8056e87ee912587995589819f8815456ab6e453ccbac44",
+            "fetched_at": "2026-12-14T16:15:29.578563+00:00",
+            "retrieval_status": "downloaded"
+          }
+        ]
+      },
+      "models": {
+        "last": {
+          "issued": 924,
+          "scored": 922,
+          "censored": 2,
+          "interventions": 7,
+          "mae_s": 3.570488069414317,
+          "median_absolute_error_s": 0.3164999999999978,
+          "rmse_s": 10.662908027301862
+        },
+        "guarded": {
+          "issued": 924,
+          "scored": 922,
+          "censored": 2,
+          "interventions": 7,
+          "mae_s": 3.452276030368764,
+          "median_absolute_error_s": 0.3164999999999978,
+          "rmse_s": 10.556658961054431
+        }
+      }
+    },
+    {
+      "race": {
+        "season": 2023,
+        "round": 3,
+        "session": 7787,
+        "built_at": "2026-12-14T17:28:40.200227+00:00"
+      },
+      "source_provenance": {
+        "laps": [
+          {
+            "url": "https://api.openf1.org/v1/laps?session_key=7787",
+            "sha256": "1a64ea4683dfe0f9fc2e4688ee5ab798d8cf6c0c91a7d20266587eb64bc780a1",
+            "fetched_at": "2026-12-14T16:15:46.303739+00:00",
+            "retrieval_status": "downloaded"
+          }
+        ],
+        "race_control": [
+          {
+            "url": "https://api.openf1.org/v1/race_control?session_key=7787",
+            "sha256": "3fbbd0b4ec05b3c65e2db13f17c66e183a4e9c1aed2373a590aed380f0c62a9a",
+            "fetched_at": "2026-12-14T16:16:03.994436+00:00",
+            "retrieval_status": "downloaded"
+          }
+        ]
+      },
+      "models": {
+        "last": {
+          "issued": 981,
+          "scored": 974,
+          "censored": 7,
+          "interventions": 40,
+          "mae_s": 106.77998357289528,
+          "median_absolute_error_s": 0.447499999999998,
+          "rmse_s": 358.0090182636531
+        },
+        "guarded": {
+          "issued": 981,
+          "scored": 974,
+          "censored": 7,
+          "interventions": 40,
+          "mae_s": 80.87483008213552,
+          "median_absolute_error_s": 0.447499999999998,
+          "rmse_s": 300.59451355937995
+        }
+      }
+    },
+    {
+      "race": {
+        "season": 2023,
+        "round": 4,
+        "session": 9070,
+        "built_at": "2026-12-14T17:30:50.843577+00:00"
+      },
+      "source_provenance": {
+        "laps": [
+          {
+            "url": "https://api.openf1.org/v1/laps?session_key=9070",
+            "sha256": "c5fea403ec9af45ec59cb4562dc2b1fbd7fe01e88d5c23ed4f52990a3d755835",
+            "fetched_at": "2026-12-14T16:16:22.907972+00:00",
+            "retrieval_status": "downloaded"
+          }
+        ],
+        "race_control": [
+          {
+            "url": "https://api.openf1.org/v1/race_control?session_key=9070",
+            "sha256": "c33b48d934a3b01b6d537ce4caa186e0f308ba0537abc4e2694b9c17673f1a31",
+            "fetched_at": "2026-12-14T16:16:37.373316+00:00",
+            "retrieval_status": "downloaded"
+          }
+        ]
+      },
+      "models": {
+        "last": {
+          "issued": 941,
+          "scored": 939,
+          "censored": 2,
+          "interventions": 12,
+          "mae_s": 3.0232097976570818,
+          "median_absolute_error_s": 0.2809999999999917,
+          "rmse_s": 9.221594946239108
+        },
+        "guarded": {
+          "issued": 941,
+          "scored": 939,
+          "censored": 2,
+          "interventions": 12,
+          "mae_s": 3.0218423855165066,
+          "median_absolute_error_s": 0.2809999999999917,
+          "rmse_s": 9.243485595528295
+        }
+      }
+    }
+  ],
+  "calibration": [
+    {
+      "race": {
+        "season": 2023,
+        "round": 5,
+        "session": 9078,
+        "built_at": "2026-12-14T17:35:05.528387+00:00"
+      },
+      "source_provenance": {
+        "laps": [
+          {
+            "url": "https://api.openf1.org/v1/laps?session_key=9078",
+            "sha256": "1c4464d2957b69ff324b3e3598ca0aad1c50a5985e9f2c1c195aa4f0e12dbc5b",
+            "fetched_at": "2026-12-14T16:16:54.936459+00:00",
+            "retrieval_status": "downloaded"
+          }
+        ],
+        "race_control": [
+          {
+            "url": "https://api.openf1.org/v1/race_control?session_key=9078",
+            "sha256": "89bd146d012b709dbd765412139288870d43c6598682d77e3822da190a005710",
+            "fetched_at": "2026-12-14T16:17:09.145415+00:00",
+            "retrieval_status": "downloaded"
+          }
+        ]
+      }
+    }
+  ],
+  "holdout": [
+    {
+      "race": {
+        "season": 2023,
+        "round": 6,
+        "session": 9094,
+        "built_at": "2026-12-14T17:42:07.298979+00:00"
+      },
+      "source_provenance": {
+        "laps": [
+          {
+            "url": "https://api.openf1.org/v1/laps?session_key=9094",
+            "sha256": "6ce59300c52c334d2ad0c658d5e90b55ad5a8355eef23f9adcf181c1ee44ba02",
+            "fetched_at": "2026-12-14T16:17:25.678126+00:00",
+            "retrieval_status": "downloaded"
+          }
+        ],
+        "race_control": [
+          {
+            "url": "https://api.openf1.org/v1/race_control?session_key=9094",
+            "sha256": "2ae2ce8e91aaab73c77c4cc3830752755cf3881a0ce6c846ee1b367df16bf395",
+            "fetched_at": "2026-12-14T16:17:40.038204+00:00",
+            "retrieval_status": "downloaded"
+          }
+        ]
+      },
+      "models": {
+        "last": {
+          "issued": 1495,
+          "scored": 1493,
+          "censored": 2,
+          "interventions": 459,
+          "mae_s": 2.349503683858004,
+          "median_absolute_error_s": 0.472999999999999,
+          "rmse_s": 6.65389264789607,
+          "interval_width_s": 2.6740000000000066,
+          "interval_coverage": 0.7414601473543202
+        },
+        "guarded": {
+          "issued": 1495,
+          "scored": 1493,
+          "censored": 2,
+          "interventions": 459,
+          "mae_s": 6.783689886135298,
+          "median_absolute_error_s": 0.563999999999993,
+          "rmse_s": 12.697463195423301,
+          "interval_width_s": 2.468999999999994,
+          "interval_coverage": 0.608841259209645
+        }
+      },
+      "issue_time_phase": {
+        "running": {
+          "last": {
+            "issued": 1495,
+            "scored": 1493,
+            "censored": 2,
+            "interventions": 459,
+            "mae_s": 2.349503683858004,
+            "median_absolute_error_s": 0.472999999999999,
+            "rmse_s": 6.65389264789607,
+            "interval_width_s": 2.6740000000000066,
+            "interval_coverage": 0.7414601473543202
+          },
+          "guarded": {
+            "issued": 1495,
+            "scored": 1493,
+            "censored": 2,
+            "interventions": 459,
+            "mae_s": 6.783689886135298,
+            "median_absolute_error_s": 0.563999999999993,
+            "rmse_s": 12.697463195423301,
+            "interval_width_s": 2.468999999999994,
+            "interval_coverage": 0.608841259209645
+          }
+        },
+        "neutralized": {
+          "last": {
+            "issued": 0,
+            "scored": 0,
+            "censored": 0,
+            "interventions": 0,
+            "mae_s": null,
+            "median_absolute_error_s": null,
+            "rmse_s": null,
+            "interval_width_s": 2.6740000000000066,
+            "interval_coverage": null
+          },
+          "guarded": {
+            "issued": 0,
+            "scored": 0,
+            "censored": 0,
+            "interventions": 0,
+            "mae_s": null,
+            "median_absolute_error_s": null,
+            "rmse_s": null,
+            "interval_width_s": 2.468999999999994,
+            "interval_coverage": null
+          }
+        },
+        "unknown": {
+          "last": {
+            "issued": 0,
+            "scored": 0,
+            "censored": 0,
+            "interventions": 0,
+            "mae_s": null,
+            "median_absolute_error_s": null,
+            "rmse_s": null,
+            "interval_width_s": 2.6740000000000066,
+            "interval_coverage": null
+          },
+          "guarded": {
+            "issued": 0,
+            "scored": 0,
+            "censored": 0,
+            "interventions": 0,
+            "mae_s": null,
+            "median_absolute_error_s": null,
+            "rmse_s": null,
+            "interval_width_s": 2.468999999999994,
+            "interval_coverage": null
+          }
+        }
+      },
+      "intervened_slice": {
+        "last": {
+          "issued": 459,
+          "scored": 457,
+          "censored": 2,
+          "interventions": 459,
+          "mae_s": 5.199702407002188,
+          "median_absolute_error_s": 1.6400000000000006,
+          "rmse_s": 10.736798609489886
+        },
+        "guarded": {
+          "issued": 459,
+          "scored": 457,
+          "censored": 2,
+          "interventions": 459,
+          "mae_s": 19.686004376367617,
+          "median_absolute_error_s": 19.566000000000003,
+          "rmse_s": 22.301431067332533
+        }
+      },
+      "timing_audit": {
+        "already_started": 750,
+        "unknown_start": 0,
+        "strict_before_nominal_start": {
+          "last": {
+            "issued": 745,
+            "scored": 743,
+            "censored": 2,
+            "interventions": 231,
+            "mae_s": 2.2035302826379537,
+            "median_absolute_error_s": 0.4369999999999976,
+            "rmse_s": 6.597425835642017,
+            "interval_width_s": 2.6740000000000066,
+            "interval_coverage": 0.7537012113055181
+          },
+          "guarded": {
+            "issued": 745,
+            "scored": 743,
+            "censored": 2,
+            "interventions": 231,
+            "mae_s": 6.379745625841184,
+            "median_absolute_error_s": 0.5379999999999967,
+            "rmse_s": 12.161028196390514,
+            "interval_width_s": 2.468999999999994,
+            "interval_coverage": 0.6191117092866757
+          }
+        },
+        "meaning": "Post-hoc provider timing diagnostic, not an eligibility filter."
+      }
+    },
+    {
+      "race": {
+        "season": 2023,
+        "round": 7,
+        "session": 9102,
+        "built_at": "2026-12-14T17:50:13.292982+00:00"
+      },
+      "source_provenance": {
+        "laps": [
+          {
+            "url": "https://api.openf1.org/v1/laps?session_key=9102",
+            "sha256": "8538754af73d1c90245cd6adbac673d5ebe582ccce0bd6d56739182b003b3379",
+            "fetched_at": "2026-12-14T16:17:59.935946+00:00",
+            "retrieval_status": "downloaded"
+          }
+        ],
+        "race_control": [
+          {
+            "url": "https://api.openf1.org/v1/race_control?session_key=9102",
+            "sha256": "80a759ed343e8ea45bc349db53047a3132e56f3be2ac1256bb348070f4641a0b",
+            "fetched_at": "2026-12-14T16:18:05.430780+00:00",
+            "retrieval_status": "downloaded"
+          }
+        ]
+      },
+      "models": {
+        "last": {
+          "issued": 1290,
+          "scored": 1290,
+          "censored": 0,
+          "interventions": 64,
+          "mae_s": 1.733710852713178,
+          "median_absolute_error_s": 0.2535000000000025,
+          "rmse_s": 4.82041064600559,
+          "interval_width_s": 2.6740000000000066,
+          "interval_coverage": 0.8364341085271317
+        },
+        "guarded": {
+          "issued": 1290,
+          "scored": 1290,
+          "censored": 0,
+          "interventions": 64,
+          "mae_s": 1.2072899224806197,
+          "median_absolute_error_s": 0.2535000000000025,
+          "rmse_s": 3.5546218767713826,
+          "interval_width_s": 2.468999999999994,
+          "interval_coverage": 0.8403100775193798
+        }
+      },
+      "issue_time_phase": {
+        "running": {
+          "last": {
+            "issued": 1290,
+            "scored": 1290,
+            "censored": 0,
+            "interventions": 64,
+            "mae_s": 1.733710852713178,
+            "median_absolute_error_s": 0.2535000000000025,
+            "rmse_s": 4.82041064600559,
+            "interval_width_s": 2.6740000000000066,
+            "interval_coverage": 0.8364341085271317
+          },
+          "guarded": {
+            "issued": 1290,
+            "scored": 1290,
+            "censored": 0,
+            "interventions": 64,
+            "mae_s": 1.2072899224806197,
+            "median_absolute_error_s": 0.2535000000000025,
+            "rmse_s": 3.5546218767713826,
+            "interval_width_s": 2.468999999999994,
+            "interval_coverage": 0.8403100775193798
+          }
+        },
+        "neutralized": {
+          "last": {
+            "issued": 0,
+            "scored": 0,
+            "censored": 0,
+            "interventions": 0,
+            "mae_s": null,
+            "median_absolute_error_s": null,
+            "rmse_s": null,
+            "interval_width_s": 2.6740000000000066,
+            "interval_coverage": null
+          },
+          "guarded": {
+            "issued": 0,
+            "scored": 0,
+            "censored": 0,
+            "interventions": 0,
+            "mae_s": null,
+            "median_absolute_error_s": null,
+            "rmse_s": null,
+            "interval_width_s": 2.468999999999994,
+            "interval_coverage": null
+          }
+        },
+        "unknown": {
+          "last": {
+            "issued": 0,
+            "scored": 0,
+            "censored": 0,
+            "interventions": 0,
+            "mae_s": null,
+            "median_absolute_error_s": null,
+            "rmse_s": null,
+            "interval_width_s": 2.6740000000000066,
+            "interval_coverage": null
+          },
+          "guarded": {
+            "issued": 0,
+            "scored": 0,
+            "censored": 0,
+            "interventions": 0,
+            "mae_s": null,
+            "median_absolute_error_s": null,
+            "rmse_s": null,
+            "interval_width_s": 2.468999999999994,
+            "interval_coverage": null
+          }
+        }
+      },
+      "intervened_slice": {
+        "last": {
+          "issued": 64,
+          "scored": 64,
+          "censored": 0,
+          "interventions": 64,
+          "mae_s": 18.079203125,
+          "median_absolute_error_s": 19.1385,
+          "rmse_s": 18.335777860936933
+        },
+        "guarded": {
+          "issued": 64,
+          "scored": 64,
+          "censored": 0,
+          "interventions": 64,
+          "mae_s": 7.46853125,
+          "median_absolute_error_s": 2.0942500000000095,
+          "rmse_s": 11.06905135388756
+        }
+      },
+      "timing_audit": {
+        "already_started": 636,
+        "unknown_start": 0,
+        "strict_before_nominal_start": {
+          "last": {
+            "issued": 654,
+            "scored": 654,
+            "censored": 0,
+            "interventions": 34,
+            "mae_s": 1.7356773700305808,
+            "median_absolute_error_s": 0.24399999999999977,
+            "rmse_s": 4.889281882725333,
+            "interval_width_s": 2.6740000000000066,
+            "interval_coverage": 0.8379204892966361
+          },
+          "guarded": {
+            "issued": 654,
+            "scored": 654,
+            "censored": 0,
+            "interventions": 34,
+            "mae_s": 1.0555336391437307,
+            "median_absolute_error_s": 0.24399999999999977,
+            "rmse_s": 3.1030756776648203,
+            "interval_width_s": 2.468999999999994,
+            "interval_coverage": 0.8394495412844036
+          }
+        },
+        "meaning": "Post-hoc provider timing diagnostic, not an eligibility filter."
+      }
+    }
+  ],
+  "nominal_interval_coverage": 0.9,
+  "calibration_radii_s": {
+    "last": 1.3370000000000033,
+    "guarded": 1.234499999999997
+  },
+  "gate": "Use prior robust pace if issue-time state is running, three prior references exist, and last lap is a pit-out lap or differs by more than four seconds",
+  "limitations": [
+    "Phase is the latest recognized race-control state at issue, not actual track-wide green running or the future target lap phase.",
+    "Provider observation timestamps are a receipt-time proxy. Some estimated lap completions can overlap the following lap start.",
+    "No causal tyre or strategy conclusions. Missing labels remain censored.",
+    "Two race holdouts cannot establish broad coverage or reliability. Calibration on one race gives no generalisation guarantee."
+  ]
+}

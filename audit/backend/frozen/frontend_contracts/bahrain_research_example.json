@@ -1,0 +1,26 @@
+{
+  "race_id": "2023-1",
+  "session_key": 7953,
+  "example_kind": "derived research summary with no raw telemetry",
+  "coverage": {
+    "drivers_with_car_and_location_streams": 20,
+    "car_observations": 721300,
+    "location_observations": 737200
+  },
+  "adjudication": {
+    "provider_candidates": 394,
+    "corroborated_sustained_passes": 7,
+    "adjudicated_exclusions": 6,
+    "unresolved_candidates": 207,
+    "reference_sampling": "Purposive review; precision and recall unavailable"
+  },
+  "pit_window_proxy": {
+    "evidence": "observational_proxy",
+    "source": "Jolpica F1; CC BY-NC-SA 4.0",
+    "stops": 50,
+    "included": 49,
+    "median_s": 24.944,
+    "p25_s": 23.992,
+    "p75_s": 32.234
+  }
+}

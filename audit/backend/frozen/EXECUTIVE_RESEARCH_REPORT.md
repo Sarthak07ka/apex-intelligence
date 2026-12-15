@@ -1,0 +1,4 @@
+# Executive research report
+The strongest verified result is acquisition feasibility: public OpenF1 historical endpoints supply a genuine Monaco 2024 race investigation slice despite current FastF1 live-timing authentication failure. Measured records: 1,237 laps, 43 stints, 20 drivers and 299 fastest-lap locations. This establishes a reproducible foundation, not a novel motorsport causal finding.
+
+21 stints support descriptive filtered pace trends under the documented minimum sample rule. These slopes combine tyre effects, fuel burn, traffic and track evolution. No team-strategy recommendation follows from the slopes alone. No independently validated causal discovery or predictive performance result is reported. Practical next step: validate representative events against primary evidence and expand source coverage with measured quality gates.

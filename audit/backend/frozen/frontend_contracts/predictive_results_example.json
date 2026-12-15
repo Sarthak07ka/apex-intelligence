@@ -1,0 +1,7 @@
+{
+  "evidence": "aggregate historical research backtest, not live prediction",
+  "promotion": "research_only",
+  "close_gap": {"holdout": "2024-8", "scored": 2752, "persistence_brier": 0.03951, "logistic_brier": 0.05007},
+  "next_lap": {"holdout": "2024-8", "scored": 1201, "last_mae_s": 1.689, "rolling_median_mae_s": 2.066},
+  "pit_cost": {"holdout_races": 4, "scored_stops": 141, "historical_median_mae_s": 13.59, "shrinkage_mae_s": 13.62, "calibration_radius_s": 120.04}
+}

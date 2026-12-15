@@ -1,0 +1,75 @@
+{
+  "captured_at": "2026-12-14T16:23:22+00:00",
+  "circuits": 27,
+  "jolpica": {
+    "seasons": [
+      {
+        "season": 2022,
+        "races": 22,
+        "results": 440,
+        "lap_records": 1939,
+        "pit_stops": 58
+      },
+      {
+        "season": 2023,
+        "races": 22,
+        "results": 440,
+        "lap_records": 0,
+        "pit_stops": 0
+      },
+      {
+        "season": 2024,
+        "races": 24,
+        "results": 479,
+        "lap_records": 1129,
+        "pit_stops": 43
+      },
+      {
+        "season": 2025,
+        "races": 24,
+        "results": 479,
+        "lap_records": 0,
+        "pit_stops": 0
+      },
+      {
+        "season": 2026,
+        "races": 23,
+        "results": 506,
+        "lap_records": 0,
+        "pit_stops": 0
+      }
+    ],
+    "totals": {
+      "races": 115,
+      "results": 2344,
+      "lap_records": 3068,
+      "pit_stops": 101
+    },
+    "limitations": [
+      "Jolpica lap positions are not validated overtakes.",
+      "Telemetry, tyres, weather, incidents and circuit geometry require additional sources.",
+      "Counts describe ingested source records, not independently verified historical completeness.",
+      "2026 availability follows source coverage; no future records are fabricated."
+    ]
+  },
+  "openf1": {
+    "status": {
+      "ready": 241,
+      "failed": 26
+    },
+    "source_rows": {
+      "drivers": 419,
+      "laps": 23608,
+      "overtakes": 5330,
+      "race_control": 1876,
+      "session_result": 419,
+      "stints": 1285,
+      "weather": 3555,
+      "pit": 648,
+      "car_data": 907080,
+      "intervals": 23976,
+      "location": 930760,
+      "position": 127
+    }
+  }
+}

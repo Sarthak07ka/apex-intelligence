@@ -1,0 +1,4 @@
+# Known issues and limitations
+This is an incremental research foundation; the complete five-year professional research programme is not finished. Full digital twins, corner assignment validation, manually corroborated incidents/passes, autopsy causality, race replay across all drivers, counterfactual strategy engine, trained predictors and out-of-sample evaluations remain incomplete.
+
+FastF1 current live timing ingestion requires unavailable credentials. Public OpenF1 history supplies one genuine telemetry slice, with no bypass. Monaco geometry is source-coordinate sampled racing line, not an official surveyed track map. Stint slopes are confounded. No meaningful overtake false-positive/negative rates can be claimed without labelled truth. Production auth, quotas, deployment hardening, legal redistribution review and broad browser accessibility/performance audits are not completed.

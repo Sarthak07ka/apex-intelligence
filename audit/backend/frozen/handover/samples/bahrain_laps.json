@@ -1,0 +1,118 @@
+{
+  "source": "Jolpica F1",
+  "license": "CC BY-NC-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+  "source_terms": "https://github.com/jolpica/jolpica-f1/blob/main/TERMS.md",
+  "selection": "First two timing records from each of first three lap containers",
+  "season": 2024,
+  "round": 1,
+  "laps": [
+    {
+      "number": "1",
+      "Timings": [
+        {
+          "driverId": "max_verstappen",
+          "time": "1:37.284",
+          "position": "1"
+        },
+        {
+          "driverId": "leclerc",
+          "time": "1:38.271",
+          "position": "2"
+        }
+      ]
+    },
+    {
+      "number": "2",
+      "Timings": [
+        {
+          "driverId": "max_verstappen",
+          "time": "1:36.296",
+          "position": "1"
+        },
+        {
+          "driverId": "leclerc",
+          "time": "1:36.862",
+          "position": "2"
+        }
+      ]
+    },
+    {
+      "number": "3",
+      "Timings": [
+        {
+          "driverId": "max_verstappen",
+          "time": "1:36.753",
+          "position": "1"
+        },
+        {
+          "driverId": "russell",
+          "time": "1:36.406",
+          "position": "2"
+        }
+      ]
+    }
+  ],
+  "provenance": [
+    {
+      "url": "https://api.jolpi.ca/ergast/f1/2024/1/laps.json?limit=100&offset=0",
+      "fetched_at": "2026-12-14T08:14:17.016800+00:00",
+      "classification": "observed source record"
+    },
+    {
+      "url": "https://api.jolpi.ca/ergast/f1/2024/1/laps.json?limit=100&offset=100",
+      "fetched_at": "2026-12-14T08:14:20.587694+00:00",
+      "classification": "observed source record"
+    },
+    {
+      "url": "https://api.jolpi.ca/ergast/f1/2024/1/laps.json?limit=100&offset=200",
+      "fetched_at": "2026-12-14T08:14:22.115104+00:00",
+      "classification": "observed source record"
+    },
+    {
+      "url": "https://api.jolpi.ca/ergast/f1/2024/1/laps.json?limit=100&offset=300",
+      "fetched_at": "2026-12-14T08:14:23.192218+00:00",
+      "classification": "observed source record"
+    },
+    {
+      "url": "https://api.jolpi.ca/ergast/f1/2024/1/laps.json?limit=100&offset=400",
+      "fetched_at": "2026-12-14T08:14:27.085775+00:00",
+      "classification": "observed source record"
+    },
+    {
+      "url": "https://api.jolpi.ca/ergast/f1/2024/1/laps.json?limit=100&offset=500",
+      "fetched_at": "2026-12-14T08:14:33.244450+00:00",
+      "classification": "observed source record"
+    },
+    {
+      "url": "https://api.jolpi.ca/ergast/f1/2024/1/laps.json?limit=100&offset=600",
+      "fetched_at": "2026-12-14T08:14:36.241216+00:00",
+      "classification": "observed source record"
+    },
+    {
+      "url": "https://api.jolpi.ca/ergast/f1/2024/1/laps.json?limit=100&offset=700",
+      "fetched_at": "2026-12-14T08:14:38.066104+00:00",
+      "classification": "observed source record"
+    },
+    {
+      "url": "https://api.jolpi.ca/ergast/f1/2024/1/laps.json?limit=100&offset=800",
+      "fetched_at": "2026-12-14T08:14:41.526002+00:00",
+      "classification": "observed source record"
+    },
+    {
+      "url": "https://api.jolpi.ca/ergast/f1/2024/1/laps.json?limit=100&offset=900",
+      "fetched_at": "2026-12-14T08:14:46.659234+00:00",
+      "classification": "observed source record"
+    },
+    {
+      "url": "https://api.jolpi.ca/ergast/f1/2024/1/laps.json?limit=100&offset=1000",
+      "fetched_at": "2026-12-14T08:14:48.449127+00:00",
+      "classification": "observed source record"
+    },
+    {
+      "url": "https://api.jolpi.ca/ergast/f1/2024/1/laps.json?limit=100&offset=1100",
+      "fetched_at": "2026-12-14T08:14:49.712988+00:00",
+      "classification": "observed source record"
+    }
+  ]
+}

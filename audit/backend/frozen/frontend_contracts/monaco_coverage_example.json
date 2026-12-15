@@ -1,0 +1,17 @@
+{
+  "race_id": "2024-8",
+  "session_key": 9523,
+  "example_kind": "derived investigation coverage, not a raw endpoint response",
+  "source_counts": {
+    "drivers_with_car_and_location_streams": 20,
+    "car_observations": 907080,
+    "location_observations": 930760,
+    "provider_overtake_candidates": 47
+  },
+  "analytical_counts": {
+    "independently_corroborated_selected_passes": 3,
+    "independently_corroborated_selected_incidents": 3,
+    "official_corner_numbers": 19,
+    "verified_coordinate_assignments": 0
+  }
+}

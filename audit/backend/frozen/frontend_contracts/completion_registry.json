@@ -1,0 +1,609 @@
+{
+  "version": 1,
+  "audited_checkpoint": "483ff29",
+  "status_vocabulary": [
+    "COMPLETE AND VALIDATED",
+    "IMPLEMENTED BUT NOT FULLY VALIDATED",
+    "PARTIALLY IMPLEMENTED",
+    "NOT IMPLEMENTED",
+    "BLOCKED BY EXTERNAL LIMITATIONS"
+  ],
+  "measurement_scope": "Baseline audit by BRIEF section and additional phase gates. Case adjudication and synthetic tests do not establish population validity. ChatGPT Work owns frontend redesign.",
+  "priorities": [
+    "Harvest and reconcile acquisition coverage",
+    "Establish encounter exposures and blinded adjudication",
+    "Expand reproducible race processing and statistical validation",
+    "Run full independent completion gate"
+  ],
+  "requirements": [
+    {
+      "id": "brief-01",
+      "source": "BRIEF.md \u00a71",
+      "requirement": "OVERALL MISSION",
+      "status": "PARTIALLY IMPLEMENTED",
+      "current": "Local research workstation with two evidence-linked race investigations",
+      "next": "Full professional acceptance remains open",
+      "evidence": [
+        "PHASE_4_SUMMARY.md"
+      ]
+    },
+    {
+      "id": "brief-02",
+      "source": "BRIEF.md \u00a72",
+      "requirement": "EXECUTION AUTONOMY",
+      "status": "IMPLEMENTED BUT NOT FULLY VALIDATED",
+      "current": "Standalone workers and persistent checkpoints run independently",
+      "next": "No end-to-end unattended processing of all research stages",
+      "evidence": [
+        "research/archive.py"
+      ]
+    },
+    {
+      "id": "brief-03",
+      "source": "BRIEF.md \u00a73",
+      "requirement": "PERSISTENT PROJECT MANAGEMENT",
+      "status": "IMPLEMENTED BUT NOT FULLY VALIDATED",
+      "current": "Git, coverage, case findings and validation documents exist",
+      "next": "Maintain registry on each checkpoint",
+      "evidence": [
+        "TASK_REGISTRY.md"
+      ]
+    },
+    {
+      "id": "brief-04",
+      "source": "BRIEF.md \u00a74",
+      "requirement": "HISTORICAL RESEARCH SCOPE",
+      "status": "PARTIALLY IMPLEMENTED",
+      "current": "115 Grand Prix records, five seasons, 27 venue IDs",
+      "next": "Independent calendar completeness, sprint archive and 2022 timing channels outstanding",
+      "evidence": [
+        "PHASE_4_SUMMARY.md"
+      ]
+    },
+    {
+      "id": "brief-05",
+      "source": "BRIEF.md \u00a75",
+      "requirement": "REAL DATA ACQUISITION",
+      "status": "PARTIALLY IMPLEMENTED",
+      "current": "Jolpica and OpenF1 adapters, provenance, rate budgets, resumable caches and quality audits",
+      "next": "Full telemetry backfill, licensed 2022 telemetry, historical identities and channel reconciliation",
+      "evidence": [
+        "DATA_SOURCES.md"
+      ]
+    },
+    {
+      "id": "brief-06",
+      "source": "BRIEF.md \u00a76",
+      "requirement": "CIRCUIT DIGITAL TWIN AND CORNER INTELLIGENCE",
+      "status": "PARTIALLY IMPLEMENTED",
+      "current": "Jeddah sampled line and FIA numbering added; 403 on marker metadata leaves anchor coordinates unavailable.",
+      "next": "Surveyed geometry, pit lane, timing sectors, versioned layouts and broad validation",
+      "evidence": [
+        "research/TRACK_METHODOLOGY.md"
+      ]
+    },
+    {
+      "id": "brief-07",
+      "source": "BRIEF.md \u00a77",
+      "requirement": "OVERTAKING DETECTION ENGINE",
+      "status": "PARTIALLY IMPLEMENTED",
+      "current": "Selected Jeddah pass and pit cases extend external corroboration to three races; population detection remains unvalidated.",
+      "next": "Adjudicate whole-race positives/negatives and measure precision/recall",
+      "evidence": [
+        "research/EVENT_RECONSTRUCTION.md",
+        "research/events_jeddah.py"
+      ]
+    },
+    {
+      "id": "brief-08",
+      "source": "BRIEF.md \u00a78",
+      "requirement": "OVERTAKE AUTOPSY",
+      "status": "PARTIALLY IMPLEMENTED",
+      "current": "Timestamp-aligned windows and observed speed/tyre context",
+      "next": "Quantify origin corner, closing progress and counterfactual mechanism",
+      "evidence": [
+        "research/events.py"
+      ]
+    },
+    {
+      "id": "brief-09",
+      "source": "BRIEF.md \u00a79",
+      "requirement": "OVERTAKING CONTRIBUTING FACTOR ANALYSIS",
+      "status": "PARTIALLY IMPLEMENTED",
+      "current": "Selected-case tyre ages and source-supported circumstance notes",
+      "next": "Build encounter denominators, confounder controls and uncertainty",
+      "evidence": [
+        "research/EVENT_RECONSTRUCTION.md"
+      ]
+    },
+    {
+      "id": "brief-10",
+      "source": "BRIEF.md \u00a710",
+      "requirement": "CORNER-BY-CORNER INCIDENT AND CRASH ATLAS",
+      "status": "PARTIALLY IMPLEMENTED",
+      "current": "Five source-supported cases across two races",
+      "next": "Generalized official evidence ingestion, deduplication and exposure atlas",
+      "evidence": [
+        "research/events.py"
+      ]
+    },
+    {
+      "id": "brief-11",
+      "source": "BRIEF.md \u00a711",
+      "requirement": "GLOBAL OVERTAKING OPPORTUNITY ATLAS",
+      "status": "NOT IMPLEMENTED",
+      "current": "Bahrain has supported close-follow exposure denominators at three thresholds, without opponent or corner assignment.",
+      "next": "Build encounter denominator before weighting or ranking",
+      "evidence": [
+        "PHASE_4_SUMMARY.md",
+        "research/encounters.py"
+      ]
+    },
+    {
+      "id": "brief-12",
+      "source": "BRIEF.md \u00a712",
+      "requirement": "TYRE INTELLIGENCE LAB",
+      "status": "PARTIALLY IMPLEMENTED",
+      "current": "Bahrain and Monaco teammate pace and tyre-age cohorts with uncertainty limits.",
+      "next": "Control fuel, traffic, evolution and serial dependence before causal degradation claims",
+      "evidence": [
+        "research/analytics.py",
+        "research/PACE_METHODOLOGY.md"
+      ]
+    },
+    {
+      "id": "brief-13",
+      "source": "BRIEF.md \u00a713",
+      "requirement": "DRIVER RACECRAFT PROFILER",
+      "status": "PARTIALLY IMPLEMENTED",
+      "current": "Race and season result comparisons",
+      "next": "Construct track-condition matched driver profiles and defend/attack rates",
+      "evidence": [
+        "backend/app.py"
+      ]
+    },
+    {
+      "id": "brief-14",
+      "source": "BRIEF.md \u00a714",
+      "requirement": "CONSTRUCTOR PERFORMANCE INTELLIGENCE",
+      "status": "PARTIALLY IMPLEMENTED",
+      "current": "Observed constructor GP totals and comparisons",
+      "next": "Estimate circuit and corner condition effects with driver confounding controls",
+      "evidence": [
+        "backend/app.py"
+      ]
+    },
+    {
+      "id": "brief-15",
+      "source": "BRIEF.md \u00a715",
+      "requirement": "STRATEGY FAILURE DETECTION",
+      "status": "PARTIALLY IMPLEMENTED",
+      "current": "Pit-window observation study and explicit scenario sensitivity",
+      "next": "Historical strategy counterfactuals, traffic rejoin and matched undercut analysis",
+      "evidence": [
+        "research/strategy.py"
+      ]
+    },
+    {
+      "id": "brief-16",
+      "source": "BRIEF.md \u00a716",
+      "requirement": "HISTORICAL RACE REPLAY STUDIO",
+      "status": "PARTIALLY IMPLEMENTED",
+      "current": "Local index worker adds replay-ready acquisition cohorts as dense partitions arrive.",
+      "next": "Continuously verify all-driver race progress and flag/pit timelines",
+      "evidence": [
+        "backend/analysis_api.py",
+        "research/PROCESSING.md"
+      ]
+    },
+    {
+      "id": "brief-17",
+      "source": "BRIEF.md \u00a717",
+      "requirement": "PREDICTIVE OVERTAKING ENGINE",
+      "status": "NOT IMPLEMENTED",
+      "current": "No released overtaking probability model",
+      "next": "Requires an independently adjudicated encounter cohort and chronological holdout",
+      "evidence": [
+        "PHASE_4_SUMMARY.md"
+      ]
+    },
+    {
+      "id": "brief-18",
+      "source": "BRIEF.md \u00a718",
+      "requirement": "VIRTUAL RACE STRATEGIST",
+      "status": "PARTIALLY IMPLEMENTED",
+      "current": "Deterministic clean-air pit-window calculations",
+      "next": "Calibrate stochastic strategy model, traffic, weather, neutralization and constraints",
+      "evidence": [
+        "research/strategy.py"
+      ]
+    },
+    {
+      "id": "brief-19",
+      "source": "BRIEF.md \u00a719",
+      "requirement": "NATURAL LANGUAGE RESEARCH TERMINAL",
+      "status": "PARTIALLY IMPLEMENTED",
+      "current": "Deterministic filtered search in legacy UI",
+      "next": "Typed query grammar, composable provenance-backed research responses",
+      "evidence": [
+        "frontend/src/main.jsx"
+      ]
+    },
+    {
+      "id": "brief-20",
+      "source": "BRIEF.md \u00a720",
+      "requirement": "ORIGINAL RESEARCH AND DISCOVERY ENGINE",
+      "status": "PARTIALLY IMPLEMENTED",
+      "current": "Selected-case tyre findings and Bahrain pit-window study",
+      "next": "Predefine cohorts and validation, then publish uncertainty and replication",
+      "evidence": [
+        "PHASE_4_SUMMARY.md"
+      ]
+    },
+    {
+      "id": "brief-21",
+      "source": "BRIEF.md \u00a721",
+      "requirement": "MULTIPLE DEDICATED DASHBOARDS",
+      "status": "PARTIALLY IMPLEMENTED",
+      "current": "Legacy result, research, coverage and observatory views",
+      "next": "ChatGPT Work owns redesign; backend contracts for dedicated investigations remain incremental",
+      "evidence": [
+        "frontend_contracts/README.md"
+      ]
+    },
+    {
+      "id": "brief-22",
+      "source": "BRIEF.md \u00a722",
+      "requirement": "GLOBAL FILTERING AND CROSS-WORKSPACE NAVIGATION",
+      "status": "PARTIALLY IMPLEMENTED",
+      "current": "Season, GP and driver filters in supported views",
+      "next": "Context-preserving cross-workspace routing and more filters require frontend integration",
+      "evidence": [
+        "frontend_contracts/README.md"
+      ]
+    },
+    {
+      "id": "brief-23",
+      "source": "BRIEF.md \u00a723",
+      "requirement": "PREMIUM UI/UX DESIGN",
+      "status": "PARTIALLY IMPLEMENTED",
+      "current": "Legacy visual baseline remains usable",
+      "next": "Frontend redesign is externally owned; no sign-off",
+      "evidence": [
+        "DESIGN_SYSTEM.md"
+      ]
+    },
+    {
+      "id": "brief-24",
+      "source": "BRIEF.md \u00a724",
+      "requirement": "PROGRESSIVE DISCLOSURE",
+      "status": "PARTIALLY IMPLEMENTED",
+      "current": "Basic views and scoped panels",
+      "next": "Frontend integration for progressive investigation depth",
+      "evidence": [
+        "frontend_contracts/README.md"
+      ]
+    },
+    {
+      "id": "brief-25",
+      "source": "BRIEF.md \u00a725",
+      "requirement": "FLAGSHIP CIRCUIT INTERACTION DESIGN",
+      "status": "PARTIALLY IMPLEMENTED",
+      "current": "Trajectory playback and approximate corner anchor data",
+      "next": "Verified interactive corner workspace and pit/track layers",
+      "evidence": [
+        "research/TRACK_METHODOLOGY.md"
+      ]
+    },
+    {
+      "id": "brief-26",
+      "source": "BRIEF.md \u00a726",
+      "requirement": "ADVANCED DATA VISUALISATION",
+      "status": "PARTIALLY IMPLEMENTED",
+      "current": "Legacy race, replay and stint views",
+      "next": "Advanced comparison workspaces require frontend integration",
+      "evidence": [
+        "frontend_contracts/README.md"
+      ]
+    },
+    {
+      "id": "brief-27",
+      "source": "BRIEF.md \u00a727",
+      "requirement": "ANIMATION AND INTERACTION QUALITY",
+      "status": "PARTIALLY IMPLEMENTED",
+      "current": "Sample trajectory animation",
+      "next": "Animation quality and reduced-motion sign-off belong to frontend integration",
+      "evidence": [
+        "frontend/src/main.jsx"
+      ]
+    },
+    {
+      "id": "brief-28",
+      "source": "BRIEF.md \u00a728",
+      "requirement": "LIVE RESEARCH OBSERVATORY",
+      "status": "PARTIALLY IMPLEMENTED",
+      "current": "Real historical ingestion history and persisted new worker heartbeats",
+      "next": "Legacy worker visibility, analysis-stage histories and event/error feeds",
+      "evidence": [
+        "PHASE_3_ARCHIVE.md"
+      ]
+    },
+    {
+      "id": "brief-29",
+      "source": "BRIEF.md \u00a729",
+      "requirement": "LIVE OBSERVATORY TECHNICAL INFRASTRUCTURE",
+      "status": "PARTIALLY IMPLEMENTED",
+      "current": "Index build heartbeats and persistence now exposed separately from acquisition jobs.",
+      "next": "Retries/cancel/pause and cross-process progress quality need further validation",
+      "evidence": [
+        "research/archive.py",
+        "research/PROCESSING.md"
+      ]
+    },
+    {
+      "id": "brief-30",
+      "source": "BRIEF.md \u00a730",
+      "requirement": "LIVE DISCOVERY FEED",
+      "status": "NOT IMPLEMENTED",
+      "current": "Case findings stored in local investigation artifacts",
+      "next": "Publish cross-race discovery endpoint and chronological feed",
+      "evidence": [
+        "research/events.py"
+      ]
+    },
+    {
+      "id": "brief-31",
+      "source": "BRIEF.md \u00a731",
+      "requirement": "PROGRESSIVE WEBSITE AVAILABILITY",
+      "status": "IMPLEMENTED BUT NOT FULLY VALIDATED",
+      "current": "Read-only local APIs and historical cache support incremental research availability",
+      "next": "Production deployment and automated health checks remain open",
+      "evidence": [
+        "backend/analysis_api.py"
+      ]
+    },
+    {
+      "id": "brief-32",
+      "source": "BRIEF.md \u00a732",
+      "requirement": "ADVANCED INVESTIGATION EXPERIENCE",
+      "status": "PARTIALLY IMPLEMENTED",
+      "current": "Stable event autopsy and replay endpoints",
+      "next": "Verified linked telemetry, track, timing, strategy and source integration",
+      "evidence": [
+        "frontend_contracts/README.md"
+      ]
+    },
+    {
+      "id": "brief-33",
+      "source": "BRIEF.md \u00a733",
+      "requirement": "TECHNICAL ARCHITECTURE",
+      "status": "IMPLEMENTED BUT NOT FULLY VALIDATED",
+      "current": "Separate frontend, local API and standalone Python/SQLite research tools",
+      "next": "Stress test whole-corpus storage and production service boundaries",
+      "evidence": [
+        "ARCHITECTURE.md"
+      ]
+    },
+    {
+      "id": "brief-34",
+      "source": "BRIEF.md \u00a734",
+      "requirement": "PERFORMANCE ENGINEERING",
+      "status": "PARTIALLY IMPLEMENTED",
+      "current": "Benchmarked window queries and compact payload storage",
+      "next": "Concurrent/cold-cache and full corpus load measurements",
+      "evidence": [
+        "PHASE_4_SUMMARY.md"
+      ]
+    },
+    {
+      "id": "brief-35",
+      "source": "BRIEF.md \u00a735",
+      "requirement": "RESPONSIVE DESIGN",
+      "status": "PARTIALLY IMPLEMENTED",
+      "current": "Legacy responsive UI",
+      "next": "External frontend redesign needs device and assistive-technology verification",
+      "evidence": [
+        "DESIGN_SYSTEM.md"
+      ]
+    },
+    {
+      "id": "brief-36",
+      "source": "BRIEF.md \u00a736",
+      "requirement": "ACCESSIBILITY AND SECURITY",
+      "status": "PARTIALLY IMPLEMENTED",
+      "current": "Local request validation and data exclusions",
+      "next": "Independent production security/accessibility audit outstanding",
+      "evidence": [
+        "KNOWN_ISSUES.md"
+      ]
+    },
+    {
+      "id": "brief-37",
+      "source": "BRIEF.md \u00a737",
+      "requirement": "INDEPENDENT REVIEW AND CONTINUOUS IMPROVEMENT",
+      "status": "PARTIALLY IMPLEMENTED",
+      "current": "Automated regression, selected historical corroboration and API smoke tests",
+      "next": "Broaden independent review and representative release validation",
+      "evidence": [
+        "VALIDATION_REPORT.md"
+      ]
+    },
+    {
+      "id": "brief-38",
+      "source": "BRIEF.md \u00a738",
+      "requirement": "PRODUCT ACCEPTANCE CRITERIA",
+      "status": "PARTIALLY IMPLEMENTED",
+      "current": "Partial research functionality accepted by local verification",
+      "next": "Run final product gate and report every unresolved dependency",
+      "evidence": [
+        "PHASE_4_SUMMARY.md"
+      ]
+    },
+    {
+      "id": "brief-39",
+      "source": "BRIEF.md \u00a739",
+      "requirement": "HANDOVER READINESS",
+      "status": "IMPLEMENTED BUT NOT FULLY VALIDATED",
+      "current": "Source exports, schema docs, API contracts and reconstruction commands",
+      "next": "Fresh environment restoration and external frontend integration need verification",
+      "evidence": [
+        "HANDOVER.md"
+      ]
+    },
+    {
+      "id": "brief-40",
+      "source": "BRIEF.md \u00a740",
+      "requirement": "USER VISIBILITY THROUGHOUT DEVELOPMENT",
+      "status": "IMPLEMENTED BUT NOT FULLY VALIDATED",
+      "current": "Persistent progress, checkpoint ZIPs and visible acquisition status",
+      "next": "Develop full processing lifecycle and reporting on legacy workers",
+      "evidence": [
+        "PROJECT_STATUS.md"
+      ]
+    },
+    {
+      "id": "brief-41",
+      "source": "BRIEF.md \u00a741",
+      "requirement": "FINAL DELIVERABLES",
+      "status": "PARTIALLY IMPLEMENTED",
+      "current": "Code, contracts, checkpoint reports and export automation",
+      "next": "Final analysis/validation deliverables remain incomplete",
+      "evidence": [
+        "export_apex.sh"
+      ]
+    },
+    {
+      "id": "brief-42",
+      "source": "BRIEF.md \u00a742",
+      "requirement": "DEFINITION OF DONE",
+      "status": "PARTIALLY IMPLEMENTED",
+      "current": "Functional selected race investigation flow",
+      "next": "Full archive, sources, events, models and final validation incomplete",
+      "evidence": [
+        "PHASE_4_SUMMARY.md"
+      ]
+    },
+    {
+      "id": "brief-43",
+      "source": "BRIEF.md \u00a743",
+      "requirement": "EXECUTION PRIORITIES",
+      "status": "IMPLEMENTED BUT NOT FULLY VALIDATED",
+      "current": "Standalone acquisition and research-first implementation maintained",
+      "next": "Continue milestone testing and prioritization",
+      "evidence": [
+        "PROJECT_STATUS.md"
+      ]
+    },
+    {
+      "id": "brief-44",
+      "source": "BRIEF.md \u00a744",
+      "requirement": "START IMMEDIATELY",
+      "status": "COMPLETE AND VALIDATED",
+      "current": "Local checkpoint resumed without replacing history or restarting acquisition",
+      "next": "No outstanding requirement for this execution step",
+      "evidence": [
+        "PHASE_4_SUMMARY.md"
+      ]
+    },
+    {
+      "id": "p2-acquisition",
+      "source": "Phase 2",
+      "requirement": "Race-by-driver telemetry archive",
+      "status": "PARTIALLY IMPLEMENTED",
+      "current": "Partition checkpoints, cache audit and observed source bounds exist",
+      "next": "Finish acquisition, reconcile source failures and index more completed races",
+      "evidence": [
+        "research/archive_quality.py"
+      ]
+    },
+    {
+      "id": "p3-synchronization",
+      "source": "Phase 3",
+      "requirement": "UTC, bounded telemetry and roster replay",
+      "status": "IMPLEMENTED BUT NOT FULLY VALIDATED",
+      "current": "Dense/empty window checks plus Monaco and Bahrain API smoke tests",
+      "next": "Validate cross-car progress and positions near lap/flag boundaries",
+      "evidence": [
+        "backend/analysis_api.py"
+      ]
+    },
+    {
+      "id": "p3-event-validation",
+      "source": "Phase 3",
+      "requirement": "Independent case validation",
+      "status": "PARTIALLY IMPLEMENTED",
+      "current": "Purposive labelled positives and exclusions exist",
+      "next": "Build independent sampled validation set for precision, recall and location error",
+      "evidence": [
+        "research/EVENT_RECONSTRUCTION.md"
+      ]
+    },
+    {
+      "id": "p4-registration",
+      "source": "Phase 4",
+      "requirement": "Corner geometry and performance",
+      "status": "PARTIALLY IMPLEMENTED",
+      "current": "Approximate, repeatable provider anchors for Bahrain and Monaco",
+      "next": "Survey accuracy, independent layouts and exposure normalization",
+      "evidence": [
+        "research/TRACK_METHODOLOGY.md"
+      ]
+    },
+    {
+      "id": "p4-strategy",
+      "source": "Phase 4",
+      "requirement": "Strategy and counterfactual foundations",
+      "status": "PARTIALLY IMPLEMENTED",
+      "current": "Two observed pit-window studies and explicit simulation assumptions",
+      "next": "Traffic/rejoin and prospective outcome validation",
+      "evidence": [
+        "research/strategy.py"
+      ]
+    },
+    {
+      "id": "p4-predictive",
+      "source": "Phase 4",
+      "requirement": "Chronologically validated predictive baselines",
+      "status": "NOT IMPLEMENTED",
+      "current": "No released predictions",
+      "next": "Build nonleaking labelled train/holdout cohort before modelling",
+      "evidence": [
+        "PHASE_4_SUMMARY.md"
+      ]
+    },
+    {
+      "id": "external-2022",
+      "source": "Phases 2\u20134",
+      "requirement": "2022 telemetry authority",
+      "status": "BLOCKED BY EXTERNAL LIMITATIONS",
+      "current": "Prior timing endpoint required external authentication; Jolpica laps are a separate source",
+      "next": "Acquire authorized telemetry source and document rights, quality and completeness",
+      "evidence": [
+        "DATA_SOURCES.md"
+      ]
+    },
+    {
+      "id": "handoff-contract",
+      "source": "Phases 3\u20134",
+      "requirement": "Frontend compatibility and fixtures",
+      "status": "IMPLEMENTED BUT NOT FULLY VALIDATED",
+      "current": "Versioned OpenAPI, result examples and existing route compatibility",
+      "next": "Exercise independent redesigned frontend against candidate and missing-data contracts",
+      "evidence": [
+        "frontend_contracts/openapi.json"
+      ]
+    },
+    {
+      "id": "finish-gate",
+      "source": "Autonomous brief",
+      "requirement": "Evidence-supported verification and archive",
+      "status": "PARTIALLY IMPLEMENTED",
+      "current": "Section-level registry and reproducible checkpoint export",
+      "next": "Repeat full gate after outstanding features and validation",
+      "evidence": [
+        "export_apex.sh"
+      ]
+    }
+  ],
+  "continuation_checkpoint": "AUTONOMOUS_CHECKPOINT.md"
+}

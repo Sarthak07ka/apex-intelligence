@@ -1,0 +1,9 @@
+test_compact_unknown_channels_preserved (__main__.StateSemantics.test_compact_unknown_channels_preserved) ... ok
+test_future_telemetry_cannot_enter_snapshot (__main__.StateSemantics.test_future_telemetry_cannot_enter_snapshot) ... ok
+test_overlapping_stints_abstain (__main__.StateSemantics.test_overlapping_stints_abstain) ... ok
+test_prior_lap_context_must_not_depend_on_final_future_duration (__main__.StateSemantics.test_prior_lap_context_must_not_depend_on_final_future_duration) ... expected failure
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.001s
+
+OK (expected failures=1)

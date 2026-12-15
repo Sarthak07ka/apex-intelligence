@@ -1,0 +1,8 @@
+{
+  "checks": 71,
+  "expected_failure_reproductions": 12,
+  "ordinary_passes": 59,
+  "warning": "Some ordinary tests assert unsafe observed behavior. Four checks test proposed guards, not the baseline.",
+  "active_backend_modified": false,
+  "frozen_hash_check": "all original baseline hashes match"
+}

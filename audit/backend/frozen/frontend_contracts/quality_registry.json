@@ -1,0 +1,461 @@
+{
+  "schema_version": 1,
+  "baseline_commit": "3f379ff",
+  "quality_standard": "Evidence gates not numeric self-scores",
+  "status_definition": {
+    "PARTIAL": "Some functionality or evidence exists; the listed release standard is unmet.",
+    "UNVALIDATED": "No verified release evidence for the claim at this baseline.",
+    "GATE_MET": "All release criteria independently supported."
+  },
+  "capabilities": [
+    {
+      "id": "data",
+      "capability": "Data infrastructure",
+      "status": "PARTIAL",
+      "current_functionality": "Hashed source partitions and atomic SQLite publication.",
+      "objective_quality_criteria": "Demonstrate intact recovery after interrupted, missing and corrupt partitions, with traceable source identity.",
+      "validation_method": "Inject cache mismatch and restart concurrent reader workloads.",
+      "measured_results": "Worker integration retained the previous usable index on required cache removal.",
+      "weaknesses": "Single-host retention and recovery are unmeasured.",
+      "remaining_improvements": "Exercise repeated crash-restart while maintaining live reads.",
+      "independent_review_evidence": {
+        "scope": "Repository evidence and implementation validation; no external quality sign-off",
+        "references": [
+          "research/tests/test_processing.py",
+          "research/session_index.py"
+        ]
+      },
+      "external_limitations": []
+    },
+    {
+      "id": "architecture",
+      "capability": "Backend architecture",
+      "status": "PARTIAL",
+      "current_functionality": "Threaded API over per-race indexes with separate acquisition and processing locks.",
+      "objective_quality_criteria": "Document and pass concurrent workloads with latency, error and memory budgets.",
+      "validation_method": "Run real-race replay, ingest and atomic index replacement simultaneously.",
+      "measured_results": "Integration coverage exists for publication and failure isolation.",
+      "weaknesses": "No independent multi-client workload measurement.",
+      "remaining_improvements": "Build realistic concurrent consumer benchmark.",
+      "independent_review_evidence": {
+        "scope": "Repository evidence and implementation validation; no external quality sign-off",
+        "references": [
+          "ARCHITECTURE.md",
+          "backend/analysis_api.py",
+          "research/PROCESSING.md"
+        ]
+      },
+      "external_limitations": []
+    },
+    {
+      "id": "coverage",
+      "capability": "Historical coverage",
+      "status": "PARTIAL",
+      "current_functionality": "Coverage measured separately for results, laps, pit and telemetry partitions.",
+      "objective_quality_criteria": "Match race denominator to authoritative calendars and measure valid channel time by driver and session.",
+      "validation_method": "Review missing and stale partitions and sample valid timestamps against official chronology.",
+      "measured_results": "Baseline audit observed 115 races, 2344 results, 19527 driver laps, 701 pit records and 1260 ready / 98 failed OpenF1 partitions.",
+      "weaknesses": "Ready source partitions do not establish complete on-track coverage.",
+      "remaining_improvements": "Publish versioned calendar and source-reconciled coverage denominators.",
+      "independent_review_evidence": {
+        "scope": "Repository evidence and implementation validation; no external quality sign-off",
+        "references": [
+          "DATA_COVERAGE.md",
+          "PHASE_4_SUMMARY.md",
+          "research/archive_quality.py"
+        ]
+      },
+      "external_limitations": [
+        "Authorised 2022 telemetry remains unresolved."
+      ]
+    },
+    {
+      "id": "processing",
+      "capability": "Autonomous processing",
+      "status": "PARTIAL",
+      "current_functionality": "Persistent watcher fingerprints manifests and publishes indexes atomically.",
+      "objective_quality_criteria": "Prove idempotent rebuilds, safe interruption, and preservation of previous usable index.",
+      "validation_method": "Run repeated unchanged, corrupt and repaired inputs and verify heartbeat transitions.",
+      "measured_results": "Six indexes were observed on disk at audit time; some predate the watcher. Integration verifies failed rebuild preservation.",
+      "weaknesses": "One host and manually started supervision; research adjudication happens separately.",
+      "remaining_improvements": "Drill operating-system restart and preserve queue state.",
+      "independent_review_evidence": {
+        "scope": "Repository evidence and implementation validation; no external quality sign-off",
+        "references": [
+          "research/PROCESSING.md",
+          "research/tests/test_processing.py"
+        ]
+      },
+      "external_limitations": []
+    },
+    {
+      "id": "circuit",
+      "capability": "Circuit intelligence",
+      "status": "PARTIAL",
+      "current_functionality": "Selected FIA references and observed racing trajectories.",
+      "objective_quality_criteria": "Validate version identity, reference hashes and spatial alignment against separately selected race laps.",
+      "validation_method": "Review official layout sources and independently compare known surveyed anchor positions.",
+      "measured_results": "19 approximate Monaco and 15 Bahrain anchors. Jeddah numbering is official but coordinates are unavailable.",
+      "weaknesses": "Agreement against other race trajectories does not independently validate absolute coordinates.",
+      "remaining_improvements": "Add independently georeferenced anchors and layout-era keys.",
+      "independent_review_evidence": {
+        "scope": "FIA numbering and cross-lap alignment; no independent survey validation",
+        "references": [
+          "research/TRACK_METHODOLOGY.md",
+          "research/track_registration.py",
+          "AUTONOMOUS_CHECKPOINT.md"
+        ]
+      },
+      "external_limitations": [
+        "Jeddah coordinate marker endpoint returned HTTP 403."
+      ]
+    },
+    {
+      "id": "corner",
+      "capability": "Corner intelligence",
+      "status": "PARTIAL",
+      "current_functionality": "Operational windows derive entry and exit speed proxies at registered corners.",
+      "objective_quality_criteria": "Externally verify corner and pit boundaries, uncertainty and corner assignment errors.",
+      "validation_method": "Blind adjudicators to analytical labels and compare on independently referenced track traces.",
+      "measured_results": "Normalized cross-lap marker differences near 0.24% Monaco and 0.25% Bahrain; no validated exposure rates.",
+      "weaknesses": "Approximate alignment is not evidence of surveyed apex or pit geometry.",
+      "remaining_improvements": "Add labelled trace benchmarks and paired physical track-distance windows.",
+      "independent_review_evidence": {
+        "scope": "Repository evidence and implementation validation; no external quality sign-off",
+        "references": [
+          "research/TRACK_METHODOLOGY.md",
+          "research/tests/test_track.py"
+        ]
+      },
+      "external_limitations": []
+    },
+    {
+      "id": "sync",
+      "capability": "Telemetry synchronisation",
+      "status": "PARTIAL",
+      "current_functionality": "Bounded as-of source observations, with gaps withheld.",
+      "objective_quality_criteria": "No future observations and no unsupported gaps rewritten as observed values.",
+      "validation_method": "Perturb timestamp order, offsets, duplicates and missing data; replay independently referenced laps.",
+      "measured_results": "Prior API tests and live replay smoke checks passed.",
+      "weaknesses": "Observation time does not establish historical signal delivery latency.",
+      "remaining_improvements": "Audit cross-channel latency and rejection rates by venue.",
+      "independent_review_evidence": {
+        "scope": "Repository evidence and implementation validation; no external quality sign-off",
+        "references": [
+          "backend/analysis_api.py",
+          "backend/test_analysis_api.py",
+          "AUTONOMOUS_CHECKPOINT.md"
+        ]
+      },
+      "external_limitations": [
+        "Release chronology is not independently recorded for many provider observations."
+      ]
+    },
+    {
+      "id": "reconstruction",
+      "capability": "Race reconstruction",
+      "status": "PARTIAL",
+      "current_functionality": "Indexed time windows, roster and replay state.",
+      "objective_quality_criteria": "Compare replay times and phase transitions against independent race timelines across interrupted and clean races.",
+      "validation_method": "Manually benchmark clean, pit, reset and restart windows in at least two racing cohorts.",
+      "measured_results": "Monaco, Bahrain and Jeddah case investigations are reproducible; Australia coverage smoke checked.",
+      "weaknesses": "No independent complete frame-level validation across race tracks.",
+      "remaining_improvements": "Report discrepancies with source and timeline granularity.",
+      "independent_review_evidence": {
+        "scope": "Repository evidence and implementation validation; no external quality sign-off",
+        "references": [
+          "AUTONOMOUS_CHECKPOINT.md",
+          "research/EVENT_RECONSTRUCTION.md"
+        ]
+      },
+      "external_limitations": []
+    },
+    {
+      "id": "overtake",
+      "capability": "Overtaking intelligence",
+      "status": "PARTIAL",
+      "current_functionality": "Provider candidates with case-level public-report corroboration in three races.",
+      "objective_quality_criteria": "Estimate precision, recall and location error using independently adjudicated positives and negatives.",
+      "validation_method": "Blind stratified race and window sampling including provider-negative windows; publish reviewer agreement.",
+      "measured_results": "Bahrain has seven selected sustained passes and six exclusions; Jeddah seven passes and two pit cycles. These counts cannot estimate accuracy.",
+      "weaknesses": "Purposive samples miss unrecorded and unsuccessful opportunities.",
+      "remaining_improvements": "Build a stratified opportunity cohort and freeze blind test races before training.",
+      "independent_review_evidence": {
+        "scope": "Contemporary race reports underpin selected corroboration, not population sensitivity",
+        "references": [
+          "research/EVENT_RECONSTRUCTION.md",
+          "research/events_bahrain.py",
+          "research/events_jeddah.py"
+        ]
+      },
+      "external_limitations": [
+        "Representative independent footage and timing review remain access-dependent."
+      ]
+    },
+    {
+      "id": "encounter",
+      "capability": "Competitive encounter analysis",
+      "status": "PARTIAL",
+      "current_functionality": "Supported interval exposure by driver and gap threshold.",
+      "objective_quality_criteria": "Identify both cars and independently verified race context before reporting conversions.",
+      "validation_method": "Compare pair identities and thresholds against independently reviewed competitive episodes.",
+      "measured_results": "Bahrain has 46395.397 eligible driver-seconds; 17.46% supported within one second.",
+      "weaknesses": "Gap to car ahead does not identify the defending driver or establish intent.",
+      "remaining_improvements": "Join calibrated track progress, pit status and confidence before computing pass conversion.",
+      "independent_review_evidence": {
+        "scope": "Repository evidence and implementation validation; no external quality sign-off",
+        "references": [
+          "research/encounters.py",
+          "research/tests/test_encounters.py"
+        ]
+      },
+      "external_limitations": []
+    },
+    {
+      "id": "incident",
+      "capability": "Incident intelligence",
+      "status": "PARTIAL",
+      "current_functionality": "Selected cases reference published FIA and race reporting.",
+      "objective_quality_criteria": "Measure completeness and duplicate rate against external incident registers before predicting risk.",
+      "validation_method": "Blind event linkage, audit rare false negatives and report reviewer agreement.",
+      "measured_results": "Jeddah Stroll retirement and safety car corroborated case-by-case.",
+      "weaknesses": "Sparse curated labels do not support incident rates or probabilities.",
+      "remaining_improvements": "Build race-phase and case provenance with representative negative exposure windows.",
+      "independent_review_evidence": {
+        "scope": "FIA and race reports corroborate selected cases",
+        "references": [
+          "research/EVENT_RECONSTRUCTION.md",
+          "research/events.py",
+          "AUTONOMOUS_CHECKPOINT.md"
+        ]
+      },
+      "external_limitations": [
+        "Contemporary incident coverage is selective."
+      ]
+    },
+    {
+      "id": "driver",
+      "capability": "Driver intelligence",
+      "status": "PARTIAL",
+      "current_functionality": "Results, replay state, driver exposure and paired pace summaries.",
+      "objective_quality_criteria": "Separate driver, constructor and traffic effects and report rank sensitivity to omitted races.",
+      "validation_method": "Group uncertainty by race and check held-out seasons.",
+      "measured_results": "196 matched Bahrain teammate pairs across eight teams; 332 Monaco pairs across six.",
+      "weaknesses": "Local pairs are not transferable driver quality estimates.",
+      "remaining_improvements": "Fit transparent grouped driver effects with abstention on insufficient cohorts.",
+      "independent_review_evidence": {
+        "scope": "Repository evidence and implementation validation; no external quality sign-off",
+        "references": [
+          "research/pace.py",
+          "research/PACE_METHODOLOGY.md"
+        ]
+      },
+      "external_limitations": []
+    },
+    {
+      "id": "constructor",
+      "capability": "Constructor intelligence",
+      "status": "PARTIAL",
+      "current_functionality": "Source race classifications and matched within-team pace cohorts.",
+      "objective_quality_criteria": "Measure constructor pace and outcomes across layouts and regulation eras with known sample sizes.",
+      "validation_method": "Hold out races and eras, accounting for driver line-up and retirements.",
+      "measured_results": "Within-team comparisons represent eight Bahrain and six Monaco teams, not constructor superiority.",
+      "weaknesses": "No verified multi-venue constructor effects.",
+      "remaining_improvements": "Define era and venue covariates; compare against simple race classifications.",
+      "independent_review_evidence": {
+        "scope": "Repository evidence and implementation validation; no external quality sign-off",
+        "references": [
+          "research/PACE_METHODOLOGY.md",
+          "AUTONOMOUS_CHECKPOINT.md"
+        ]
+      },
+      "external_limitations": []
+    },
+    {
+      "id": "tyre",
+      "capability": "Tyre intelligence",
+      "status": "PARTIAL",
+      "current_functionality": "Stint metadata, ages and descriptive matched same-compound contrasts.",
+      "objective_quality_criteria": "Forecast future pace using timestamped data and show interval quality by stint age, weather and compound.",
+      "validation_method": "Compare chronological forecasts to recent lap baselines by grouped race.",
+      "measured_results": "Separate age-gap cohorts include 44 Bahrain pairs across six teams and 48 Monaco pairs in one team.",
+      "weaknesses": "Fuel, traffic and driver effects are unmeasured confounders.",
+      "remaining_improvements": "Establish honest future stint targets and race-grouped driver controls.",
+      "independent_review_evidence": {
+        "scope": "Repository evidence and implementation validation; no external quality sign-off",
+        "references": [
+          "research/pace.py",
+          "research/PACE_METHODOLOGY.md"
+        ]
+      },
+      "external_limitations": []
+    },
+    {
+      "id": "strategy",
+      "capability": "Strategy simulation",
+      "status": "PARTIAL",
+      "current_functionality": "Deterministic pit-window comparisons with explicit pace and cost assumptions.",
+      "objective_quality_criteria": "Separate scenario deltas from observations and validate error and risk across historical pit windows.",
+      "validation_method": "Replay pit decisions as-of decision time and compare to simple cost baselines by context.",
+      "measured_results": "Historical pit-window study and deterministic simulation tests exist; no validated advantage.",
+      "weaknesses": "No reliable opponent traffic, safety-car probabilities or causal counterfactual validation.",
+      "remaining_improvements": "Fit race-grouped cost distributions and show risk interval performance.",
+      "independent_review_evidence": {
+        "scope": "Repository evidence and implementation validation; no external quality sign-off",
+        "references": [
+          "research/strategy.py",
+          "research/tests/test_strategy.py",
+          "PHASE_4_SUMMARY.md"
+        ]
+      },
+      "external_limitations": []
+    },
+    {
+      "id": "prediction",
+      "capability": "Predictive intelligence",
+      "status": "PARTIAL",
+      "current_functionality": "Three research-only chronological backtests for source interval state, next recorded lap and conditional pit-window cost.",
+      "objective_quality_criteria": "Declare decision timestamp, horizon and feature availability, preserve chronological race-grouped holdouts, and compare declared naive baselines.",
+      "validation_method": "Audit future-row perturbations and grouped train/calibration/test separation; report errors and interval coverage by race.",
+      "measured_results": "Monaco persistence Brier 0.03951 versus logistic 0.05007; next-lap persistence 1.689 s MAE versus rolling median 2.066 s. Four-race pit-cost holdout favours historical median; interval radius 120.04 s.",
+      "weaknesses": "One pace/gap holdout and four pit-cost holdouts; censored targets and unknown observation delivery latency. No adjudicated pass or defensive labels suitable for training.",
+      "remaining_improvements": "Preregister future races, stratify as-of neutralisations and quantify uncertainty with race-level replication; obtain representative pass and failed-opportunity adjudication.",
+      "independent_review_evidence": {
+        "scope": "Separate project review reproduced all three backtests and reran targeted tests. No external validation or quality sign-off.",
+        "references": [
+          "research/PREDICTIVE_QUALITY_REVIEW.md",
+          "research/PREDICTIVE_PACE.md",
+          "research/PREDICT_GAP.md",
+          "research/PIT_COST_BACKTEST.md",
+          "PREDICTIVE_CHECKPOINT.md",
+          "research/PREDICT_GAP.md",
+          "research/PREDICTIVE_PACE.md",
+          "research/PIT_COST_BACKTEST.md"
+        ]
+      },
+      "external_limitations": [
+        "Calibrated pass and incident forecasts require independent event evidence."
+      ]
+    },
+    {
+      "id": "research",
+      "capability": "Original research",
+      "status": "PARTIAL",
+      "current_functionality": "Reproducible exposure, stint and matched teammate studies.",
+      "objective_quality_criteria": "Publish selection, estimand, denominator and uncertainty; replicate across separate race cohorts.",
+      "validation_method": "Independent methodological audit and separate cohort replication.",
+      "measured_results": "Bahrain supported one-second exposure share is 17.46%; pace comparisons remain descriptive.",
+      "weaknesses": "Eligible observation selection and unmeasured confounding limit interpretation.",
+      "remaining_improvements": "Pre-register estimands and benchmark transfer across layout and weather.",
+      "independent_review_evidence": {
+        "scope": "Repository evidence and implementation validation; no external quality sign-off",
+        "references": [
+          "research/PACE_METHODOLOGY.md",
+          "AUTONOMOUS_CHECKPOINT.md"
+        ]
+      },
+      "external_limitations": []
+    },
+    {
+      "id": "api",
+      "capability": "API infrastructure",
+      "status": "PARTIAL",
+      "current_functionality": "Versioned backward-compatible paths with machine-readable OpenAPI documentation.",
+      "objective_quality_criteria": "Validate existing response shapes and missing-data states; exercise independently developed clients.",
+      "validation_method": "Contract tests for complete, unsupported and absent race artifacts.",
+      "measured_results": "Prior HTTP smoke checks exercised legacy, replay, quality and strategy paths.",
+      "weaknesses": "No independent redesigned frontend integration sign-off.",
+      "remaining_improvements": "Add producer/consumer conformance and document forecast version metadata.",
+      "independent_review_evidence": {
+        "scope": "Repository evidence and implementation validation; no external quality sign-off",
+        "references": [
+          "frontend_contracts/openapi.json",
+          "frontend_contracts/README.md",
+          "backend/test_analysis_api.py"
+        ]
+      },
+      "external_limitations": []
+    },
+    {
+      "id": "performance",
+      "capability": "Performance",
+      "status": "PARTIAL",
+      "current_functionality": "Per-race indexed and packed storage with bounded windows.",
+      "objective_quality_criteria": "Publish p50/p95, load, error, CPU and RAM under concurrent realistic workloads.",
+      "validation_method": "Compare cold and warm storage, time windows and simultaneous ingestion/replay.",
+      "measured_results": "Earlier Monaco benchmark showed 35% less storage with equivalent observations.",
+      "weaknesses": "One race and local workloads do not establish service SLOs.",
+      "remaining_improvements": "Benchmark replay paging and readers alongside sustained backfill and evaluation.",
+      "independent_review_evidence": {
+        "scope": "Repository evidence and implementation validation; no external quality sign-off",
+        "references": [
+          "research/session_index.py",
+          "PHASE_4_SUMMARY.md"
+        ]
+      },
+      "external_limitations": []
+    },
+    {
+      "id": "reliability",
+      "capability": "Reliability",
+      "status": "PARTIAL",
+      "current_functionality": "Worker state, checks, locks and heartbeat staleness semantics.",
+      "objective_quality_criteria": "Prove that failure, out-of-space and corruption never silently serve invalid replacements.",
+      "validation_method": "Process kill, resource exhaustion, cache repair and restart exercises.",
+      "measured_results": "The failed dense-cache replacement test retained the last good index; baseline suite ran 53 tests successfully.",
+      "weaknesses": "Independent host/recovery testing still open.",
+      "remaining_improvements": "Measure recovery windows and supervise worker resumption.",
+      "independent_review_evidence": {
+        "scope": "Repository evidence and implementation validation; no external quality sign-off",
+        "references": [
+          "research/PROCESSING.md",
+          "research/tests/test_processing.py"
+        ]
+      },
+      "external_limitations": []
+    },
+    {
+      "id": "integrity",
+      "capability": "Research integrity",
+      "status": "PARTIAL",
+      "current_functionality": "Separates observed, derived and simulated results with provenance and explicit missingness.",
+      "objective_quality_criteria": "Audit source rights, units, confidence and provenance across research artifacts and exports.",
+      "validation_method": "Trace sampled outputs to source, and compare archive contents to licence restrictions.",
+      "measured_results": "Selected cases reference contemporary reports and distinguish candidate from corroborated case.",
+      "weaknesses": "No external end-to-end licence and evidence review.",
+      "remaining_improvements": "Add provenance schema checks and independently sample rights/evidence before publication.",
+      "independent_review_evidence": {
+        "scope": "Repository evidence and implementation validation; no external quality sign-off",
+        "references": [
+          "DATA_SOURCES.md",
+          "research/EVENT_RECONSTRUCTION.md",
+          "export_apex.sh"
+        ]
+      },
+      "external_limitations": []
+    },
+    {
+      "id": "reproducibility",
+      "capability": "Reproducibility",
+      "status": "PARTIAL",
+      "current_functionality": "Documented commands and export checkpoints.",
+      "objective_quality_criteria": "Pin input hashes, feature and model definitions, dependencies and seeds; replay from authorised fresh workspace.",
+      "validation_method": "Recompute allowed artifacts against immutable input manifest.",
+      "measured_results": "Baseline audit reran 13 backend and 40 research tests successfully; six indexes observed on disk.",
+      "weaknesses": "Raw data are deliberately excluded and subject to source availability.",
+      "remaining_improvements": "Persist model manifests and independent reproduction checks for releases.",
+      "independent_review_evidence": {
+        "scope": "Repository evidence and implementation validation; no external quality sign-off",
+        "references": [
+          "HANDOVER.md",
+          "AUTONOMOUS_CHECKPOINT.md",
+          "export_apex.sh"
+        ]
+      },
+      "external_limitations": [
+        "Restricted raw telemetry are excluded from exported checkpoints."
+      ]
+    }
+  ],
+  "checkpoint_review": "research/PREDICTIVE_QUALITY_REVIEW.md"
+}

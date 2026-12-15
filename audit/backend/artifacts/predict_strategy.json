@@ -1,0 +1,439 @@
+{
+  "model_version": "pit-window-proxy-v1",
+  "evidence": "chronological_historical_backtest",
+  "prediction_cutoff": "After completion of lap n-1 for an assumed planned pit on lap n.",
+  "horizon": "End of lap n+1.",
+  "target": "Lap n plus lap n+1 minus twice the median of up to eight pre-stop laps.",
+  "scope": "Observed stops with available outcomes. Failed or alternate strategies have no inferred outcomes.",
+  "constraints": [
+    "Within-race weather, traffic, fuel and neutralisation are not modelled.",
+    "Jolpica stop-lap convention may shift the two-lap window.",
+    "Race-block coverage requires comparable calibration and future races.",
+    "No claim of net pit lane loss, causal value, or optimal pit timing."
+  ],
+  "eligible_races": 19,
+  "races": [
+    {
+      "race": "2022-1",
+      "date": "2022-03-20",
+      "circuit": "bahrain",
+      "stops": 58,
+      "excluded": {},
+      "included": 58
+    },
+    {
+      "race": "2022-2",
+      "date": "2022-03-27",
+      "circuit": "jeddah",
+      "stops": 19,
+      "excluded": {},
+      "included": 19
+    },
+    {
+      "race": "2022-3",
+      "date": "2022-04-10",
+      "circuit": "albert_park",
+      "stops": 22,
+      "excluded": {
+        "fewer_than_four_prior_reference_laps": 2
+      },
+      "included": 20
+    },
+    {
+      "race": "2022-4",
+      "date": "2022-04-24",
+      "circuit": "imola",
+      "stops": 25,
+      "excluded": {
+        "fewer_than_four_prior_reference_laps": 1
+      },
+      "included": 24
+    },
+    {
+      "race": "2022-5",
+      "date": "2022-05-08",
+      "circuit": "miami",
+      "stops": 25,
+      "excluded": {},
+      "included": 25
+    },
+    {
+      "race": "2022-6",
+      "date": "2022-05-22",
+      "circuit": "catalunya",
+      "stops": 53,
+      "excluded": {
+        "fewer_than_four_prior_reference_laps": 2
+      },
+      "included": 51
+    },
+    {
+      "race": "2022-7",
+      "date": "2022-05-29",
+      "circuit": "monaco",
+      "stops": 53,
+      "excluded": {
+        "fewer_than_four_prior_reference_laps": 6
+      },
+      "included": 47
+    },
+    {
+      "race": "2022-8",
+      "date": "2022-06-12",
+      "circuit": "baku",
+      "stops": 27,
+      "excluded": {
+        "fewer_than_four_prior_reference_laps": 1
+      },
+      "included": 26
+    },
+    {
+      "race": "2022-9",
+      "date": "2022-06-19",
+      "circuit": "villeneuve",
+      "stops": 32,
+      "excluded": {
+        "fewer_than_four_prior_reference_laps": 2,
+        "missing_outcome_laps": 1
+      },
+      "included": 29
+    },
+    {
+      "race": "2022-10",
+      "date": "2022-07-03",
+      "circuit": "silverstone",
+      "stops": 47,
+      "excluded": {
+        "fewer_than_four_prior_reference_laps": 19
+      },
+      "included": 28
+    },
+    {
+      "race": "2022-11",
+      "date": "2022-07-10",
+      "circuit": "red_bull_ring",
+      "stops": 42,
+      "excluded": {
+        "next_lap_second_stop": 1,
+        "fewer_than_four_prior_reference_laps": 1
+      },
+      "included": 40
+    },
+    {
+      "race": "2022-12",
+      "date": "2022-07-24",
+      "circuit": "ricard",
+      "stops": 25,
+      "excluded": {},
+      "included": 25
+    },
+    {
+      "race": "2022-13",
+      "date": "2022-07-31",
+      "circuit": "hungaroring",
+      "stops": 42,
+      "excluded": {
+        "fewer_than_four_prior_reference_laps": 1
+      },
+      "included": 41
+    },
+    {
+      "race": "2022-14",
+      "date": "2022-08-28",
+      "circuit": "spa",
+      "stops": 38,
+      "excluded": {
+        "fewer_than_four_prior_reference_laps": 2
+      },
+      "included": 36
+    },
+    {
+      "race": "2022-15",
+      "date": "2022-09-04",
+      "circuit": "zandvoort",
+      "stops": 72,
+      "excluded": {
+        "next_lap_second_stop": 11,
+        "missing_outcome_laps": 1
+      },
+      "included": 60
+    },
+    {
+      "race": "2022-16",
+      "date": "2022-09-11",
+      "circuit": "monza",
+      "stops": 28,
+      "excluded": {},
+      "included": 28
+    },
+    {
+      "race": "2022-17",
+      "date": "2022-10-02",
+      "circuit": "marina_bay",
+      "stops": 21,
+      "excluded": {},
+      "included": 21
+    },
+    {
+      "race": "2023-1",
+      "date": "2023-03-05",
+      "circuit": "bahrain",
+      "stops": 50,
+      "excluded": {},
+      "included": 50
+    },
+    {
+      "race": "2024-1",
+      "date": "2024-03-02",
+      "circuit": "bahrain",
+      "stops": 43,
+      "excluded": {
+        "fewer_than_four_prior_reference_laps": 1
+      },
+      "included": 42
+    }
+  ],
+  "status": "research_only",
+  "parameters": {
+    "global_median_s": 23.288999999999987,
+    "circuit_window_offsets": {
+      "albert_park": {
+        "early": {
+          "races": 1,
+          "offset_s": -0.7967499999999959
+        },
+        "middle": {
+          "races": 1,
+          "offset_s": 4.169250000000005
+        }
+      },
+      "bahrain": {
+        "early": {
+          "races": 1,
+          "offset_s": -0.27524999999999267
+        },
+        "late": {
+          "races": 1,
+          "offset_s": 9.084500000000006
+        },
+        "middle": {
+          "races": 1,
+          "offset_s": -0.008374999999997357
+        }
+      },
+      "baku": {
+        "early": {
+          "races": 1,
+          "offset_s": 6.64725
+        },
+        "middle": {
+          "races": 1,
+          "offset_s": 12.704499999999996
+        }
+      },
+      "catalunya": {
+        "early": {
+          "races": 1,
+          "offset_s": -0.47112499999999713
+        },
+        "late": {
+          "races": 1,
+          "offset_s": -0.3903749999999988
+        },
+        "middle": {
+          "races": 1,
+          "offset_s": -0.5922499999999928
+        }
+      },
+      "imola": {
+        "early": {
+          "races": 1,
+          "offset_s": 1.4299999999999997
+        },
+        "late": {
+          "races": 1,
+          "offset_s": 1.4624999999999986
+        }
+      },
+      "jeddah": {
+        "early": {
+          "races": 1,
+          "offset_s": 13.911749999999998
+        },
+        "middle": {
+          "races": 1,
+          "offset_s": 6.2792499999999976
+        }
+      },
+      "miami": {
+        "early": {
+          "races": 1,
+          "offset_s": -0.7577500000000015
+        },
+        "late": {
+          "races": 1,
+          "offset_s": 10.97925
+        },
+        "middle": {
+          "races": 1,
+          "offset_s": -0.18249999999999744
+        }
+      },
+      "monaco": {
+        "early": {
+          "races": 1,
+          "offset_s": -2.3177499999999895
+        },
+        "middle": {
+          "races": 1,
+          "offset_s": 288.159875
+        }
+      },
+      "red_bull_ring": {
+        "early": {
+          "races": 1,
+          "offset_s": -0.6071249999999928
+        },
+        "late": {
+          "races": 1,
+          "offset_s": -0.5064999999999955
+        },
+        "middle": {
+          "races": 1,
+          "offset_s": -0.7047499999999935
+        }
+      },
+      "silverstone": {
+        "early": {
+          "races": 1,
+          "offset_s": -0.2788749999999993
+        },
+        "middle": {
+          "races": 1,
+          "offset_s": 10.197625000000002
+        }
+      },
+      "villeneuve": {
+        "early": {
+          "races": 1,
+          "offset_s": 4.463750000000012
+        },
+        "late": {
+          "races": 1,
+          "offset_s": 7.582250000000002
+        },
+        "middle": {
+          "races": 1,
+          "offset_s": -1.3257499999999993
+        }
+      }
+    }
+  },
+  "split": {
+    "train": [
+      "2022-1",
+      "2022-2",
+      "2022-3",
+      "2022-4",
+      "2022-5",
+      "2022-6",
+      "2022-7",
+      "2022-8",
+      "2022-9",
+      "2022-10",
+      "2022-11"
+    ],
+    "calibration": [
+      "2022-12",
+      "2022-13",
+      "2022-14",
+      "2022-15"
+    ],
+    "holdout": [
+      "2022-16",
+      "2022-17",
+      "2023-1",
+      "2024-1"
+    ]
+  },
+  "models": {
+    "historical_median": {
+      "race_weighted_mae_s": 13.585127738095244,
+      "race_weighted_rmse_s": 23.993231694740505,
+      "nominal_simultaneous_race_coverage": 0.8,
+      "radius_s": 120.04300000000003,
+      "simultaneous_heldout_race_coverage": 1,
+      "race_weighted_stop_coverage": 1,
+      "holdout_race_metrics": [
+        {
+          "race": "2022-16",
+          "included": 28,
+          "mae_s": 17.036964285714294,
+          "mse_s2": 820.0394981785719,
+          "stop_coverage": 1
+        },
+        {
+          "race": "2022-17",
+          "included": 21,
+          "mae_s": 27.945571428571437,
+          "mse_s2": 1207.6405878571436,
+          "stop_coverage": 1
+        },
+        {
+          "race": "2023-1",
+          "included": 50,
+          "mae_s": 5.322380000000004,
+          "mse_s2": 80.56021438000009,
+          "stop_coverage": 1
+        },
+        {
+          "race": "2024-1",
+          "included": 42,
+          "mae_s": 4.03559523809524,
+          "mse_s2": 194.4603682142859,
+          "stop_coverage": 1
+        }
+      ]
+    },
+    "shrunken_circuit_window": {
+      "race_weighted_mae_s": 13.616163065476197,
+      "race_weighted_rmse_s": 24.01125346549282,
+      "nominal_simultaneous_race_coverage": 0.8,
+      "radius_s": 120.04300000000003,
+      "simultaneous_heldout_race_coverage": 1,
+      "race_weighted_stop_coverage": 1,
+      "holdout_race_metrics": [
+        {
+          "race": "2022-16",
+          "included": 28,
+          "mae_s": 17.036964285714294,
+          "mse_s2": 820.0394981785719,
+          "stop_coverage": 1
+        },
+        {
+          "race": "2022-17",
+          "included": 21,
+          "mae_s": 27.945571428571437,
+          "mse_s2": 1207.6405878571436,
+          "stop_coverage": 1
+        },
+        {
+          "race": "2023-1",
+          "included": 50,
+          "mae_s": 4.770685000000004,
+          "mse_s2": 75.72206519437505,
+          "stop_coverage": 1
+        },
+        {
+          "race": "2024-1",
+          "included": 42,
+          "mae_s": 4.7114315476190525,
+          "mse_s2": 202.7590207064734,
+          "stop_coverage": 1
+        }
+      ]
+    }
+  },
+  "generated_at": "2026-12-14T17:40:53.295278+00:00",
+  "through": null
+}

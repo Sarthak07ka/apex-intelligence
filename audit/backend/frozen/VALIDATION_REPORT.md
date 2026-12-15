@@ -1,0 +1,7 @@
+# Validation report
+Research numerical tests: three pass (known linear slope recovery, caution exclusion and abstention for empty sample), via `.venv/bin/python -m unittest discover -s research/tests -v`.
+Actual acquisition: OpenF1 session 9523 queried successfully; measured 1,237 laps and 299 fastest-lap position samples. Current FastF1 attempted acquisition failed at authentication-dependent live-timing transport; fallback succeeded on public historical endpoints.
+Not established: detector precision/recall, surveyed corner assignment accuracy, causal attribution, out-of-sample predictive skill, complete five-year telemetry. These require independent evidence and additional implementation. Backend and browser test outcomes are maintained by their implementation owners.
+
+Integration review: nine backend tests passed, including cached reads, lap pagination merging, concurrency lock, invalid seasons, missing records and driver/constructor aggregation. All five season driver points reconcile with constructor totals. Frontend production build passes; npm audit reported zero vulnerabilities at installation.
+Desktop browser review inspected actual Bahrain classification and Monaco geometry/tyre views, and exercised race selection and workspace navigation. Corrected research-channel coverage, lapped-car status rendering and filter accessibility after review. Playback was built but has not yet undergone full browser interaction validation. Mobile rendering, exhaustive accessibility, sustained load tests and full end-to-end automation remain outstanding.

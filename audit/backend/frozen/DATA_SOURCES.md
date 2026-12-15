@@ -1,0 +1,9 @@
+# Source register
+Reviewed 14 December 2026.
+
+- Jolpica: https://github.com/jolpica/jolpica-f1 and https://api.jolpi.ca/ergast/f1/ . Calendar/results/lap timing/pit stops; no full car telemetry. Current unauthenticated limits: 4 requests/sec and 500/hour, documented at https://github.com/jolpica/jolpica-f1/blob/main/docs/rate_limits.md . Persistent cache and retry/backoff required. Terms https://github.com/jolpica/jolpica-f1/blob/main/TERMS.md state CC BY-NC-SA 4.0, noncommercial use; commercial use requires contacting the provider. Code and data licenses must not be conflated.
+- OpenF1: https://openf1.org/docs/ . Public historical data starts in 2023. Used unauthenticated historical endpoints only: sessions, laps, stints, weather, race_control, drivers, pit, location and car_data. Monaco session 9523 successfully acquired. Car samples approximately 3.7Hz; source timing and location sampling differ. Public availability does not establish unrestricted redistribution rights; this is local research, not a commercial data offering. Full data-rights review required before public redistribution.
+- FastF1: https://docs.fastf1.dev/ . Documents timing and telemetry availability from 2018. Installed current 3.10.0. Attempted Monaco 2024 ingestion failed because current live-timing transport required Formula 1 credentials. No credentials supplied, no access restrictions bypassed. Cache retained locally; OpenF1 public historical API used instead.
+- FIA https://www.fia.com/ and Formula 1 https://www.formula1.com/ are candidate primary corroboration sources. Steward documents and historical rule versions have not yet been ingested. No 2026 assistance rules are assumed or applied.
+
+Attribution: historical results courtesy of Jolpica-F1; historical session data courtesy of OpenF1. A sampled racing line is not an FIA-certified circuit map.

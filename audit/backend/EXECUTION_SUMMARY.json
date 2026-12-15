@@ -1,0 +1,37 @@
+[
+  {
+    "suite": "test_adversarial.py",
+    "exit_code": 0,
+    "log": "logs/test_adversarial.py.log"
+  },
+  {
+    "suite": "interface/test_contracts.py",
+    "exit_code": 0,
+    "log": "logs/interface_test_contracts.py.log"
+  },
+  {
+    "suite": "interface/test_state_semantics.py",
+    "exit_code": 0,
+    "log": "logs/interface_test_state_semantics.py.log"
+  },
+  {
+    "suite": "ops/test_ops.py",
+    "exit_code": 0,
+    "log": "logs/ops_test_ops.py.log"
+  },
+  {
+    "suite": "science/test_science.py",
+    "exit_code": 0,
+    "log": "logs/science_test_science.py.log"
+  },
+  {
+    "suite": "temporal/test_temporal.py",
+    "exit_code": 0,
+    "log": "logs/temporal_test_temporal.py.log"
+  },
+  {
+    "suite": "proposed_corrections/test_guards.py",
+    "exit_code": 0,
+    "log": "logs/proposed_corrections_test_guards.py.log"
+  }
+]

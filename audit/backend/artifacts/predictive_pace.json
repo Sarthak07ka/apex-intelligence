@@ -1,0 +1,301 @@
+{
+  "model_version": "next-lap-duration-v1",
+  "evidence": "chronological_single_holdout_backtest",
+  "target": "Duration in seconds of the next recorded lap by the same driver",
+  "prediction_time": "Previous recorded lap start plus its observed duration, in UTC microseconds",
+  "features": {
+    "rolling_s": "Median of up to three prior completed contiguous lap timings",
+    "ridge_adjustment": [
+      "recent_delta_s",
+      "last_is_pit_out",
+      "completed_lap_number"
+    ],
+    "future_feature_policy": "No target lap or eventual classification fields in features"
+  },
+  "selection": {
+    "metric": "Mean across pre-holdout walk-forward race MAE",
+    "scores": {
+      "last": 37.79122714665556,
+      "rolling": 28.400529613443513,
+      "ridge": 44.123882250247654
+    },
+    "selected": "rolling",
+    "folds": [
+      {
+        "race": "2023-2",
+        "models": {
+          "last": {
+            "decisions": 942,
+            "scored": 922,
+            "missing_outcomes": 20,
+            "mae_s": 3.5704880694143166,
+            "rmse_s": 10.662908027301862,
+            "mean_signed_error_s": -0.13959002169197388
+          },
+          "rolling": {
+            "decisions": 942,
+            "scored": 922,
+            "missing_outcomes": 20,
+            "mae_s": 4.946694143167029,
+            "rmse_s": 13.75718128285154,
+            "mean_signed_error_s": 0.1933817787418655
+          },
+          "ridge": {
+            "decisions": 942,
+            "scored": 922,
+            "missing_outcomes": 20,
+            "mae_s": 4.612370935477708,
+            "rmse_s": 11.11341554819988,
+            "mean_signed_error_s": -0.6677046446458806
+          }
+        }
+      },
+      {
+        "race": "2023-3",
+        "models": {
+          "last": {
+            "decisions": 993,
+            "scored": 974,
+            "missing_outcomes": 19,
+            "mae_s": 106.77998357289528,
+            "rmse_s": 358.0090182636531,
+            "mean_signed_error_s": 4.652956878850102
+          },
+          "rolling": {
+            "decisions": 993,
+            "scored": 974,
+            "missing_outcomes": 19,
+            "mae_s": 75.89635369609856,
+            "rmse_s": 279.5476669702761,
+            "mean_signed_error_s": 45.14829209445585
+          },
+          "ridge": {
+            "decisions": 993,
+            "scored": 974,
+            "missing_outcomes": 19,
+            "mae_s": 108.44398993342561,
+            "rmse_s": 364.29734471077023,
+            "mean_signed_error_s": 3.2886353578957936
+          }
+        }
+      },
+      {
+        "race": "2023-4",
+        "models": {
+          "last": {
+            "decisions": 959,
+            "scored": 939,
+            "missing_outcomes": 20,
+            "mae_s": 3.023209797657082,
+            "rmse_s": 9.22159494623911,
+            "mean_signed_error_s": -0.17027902023429184
+          },
+          "rolling": {
+            "decisions": 959,
+            "scored": 939,
+            "missing_outcomes": 20,
+            "mae_s": 4.358541001064962,
+            "rmse_s": 12.208867139747067,
+            "mean_signed_error_s": 0.022994675186368174
+          },
+          "ridge": {
+            "decisions": 959,
+            "scored": 939,
+            "missing_outcomes": 20,
+            "mae_s": 19.315285881839646,
+            "rmse_s": 27.995581767759045,
+            "mean_signed_error_s": -13.665709512328801
+          }
+        }
+      }
+    ]
+  },
+  "calibration": {
+    "data": {
+      "race": "2023-5",
+      "index": {
+        "season": 2023,
+        "round": 5,
+        "session": 9078,
+        "built_at": "2026-12-14T17:35:05.528387+00:00"
+      },
+      "source_lap_rows": 1139,
+      "checkpoint_provenance": [
+        {
+          "url": "https://api.openf1.org/v1/laps?session_key=9078",
+          "sha256": "1c4464d2957b69ff324b3e3598ca0aad1c50a5985e9f2c1c195aa4f0e12dbc5b",
+          "fetched_at": "2026-12-14T16:16:54.936459+00:00",
+          "retrieval_status": "downloaded"
+        }
+      ]
+    },
+    "nominal_coverage": 0.9,
+    "method": "Finite-sample residual rank, symmetric empirical band",
+    "residual_radius_s": {
+      "last": 1.3370000000000033,
+      "rolling": 3.3045000000000044,
+      "ridge": 27.22410267726235
+    }
+  },
+  "development": [
+    {
+      "race": "2023-1",
+      "index": {
+        "season": 2023,
+        "round": 1,
+        "session": 7953,
+        "built_at": "2026-12-14T17:12:52.743445+00:00"
+      },
+      "source_lap_rows": 1058,
+      "checkpoint_provenance": [
+        {
+          "url": "https://api.openf1.org/v1/laps?session_key=7953",
+          "sha256": "ba9375b76773e1b027cdc5add34b7645390faff54b11c65bd64a64df9c24ca63",
+          "fetched_at": "2026-12-14T16:14:44.098236+00:00",
+          "retrieval_status": "downloaded"
+        }
+      ]
+    },
+    {
+      "race": "2023-2",
+      "index": {
+        "season": 2023,
+        "round": 2,
+        "session": 7779,
+        "built_at": "2026-12-14T17:28:02.564926+00:00"
+      },
+      "source_lap_rows": 945,
+      "checkpoint_provenance": [
+        {
+          "url": "https://api.openf1.org/v1/laps?session_key=7779",
+          "sha256": "0e8d5eba483fe2f1af43887cec72c9547a4eaeff813e38d0e8185757be115ac2",
+          "fetched_at": "2026-12-14T16:15:15.297864+00:00",
+          "retrieval_status": "downloaded"
+        }
+      ]
+    },
+    {
+      "race": "2023-3",
+      "index": {
+        "season": 2023,
+        "round": 3,
+        "session": 7787,
+        "built_at": "2026-12-14T17:28:40.200227+00:00"
+      },
+      "source_lap_rows": 1006,
+      "checkpoint_provenance": [
+        {
+          "url": "https://api.openf1.org/v1/laps?session_key=7787",
+          "sha256": "1a64ea4683dfe0f9fc2e4688ee5ab798d8cf6c0c91a7d20266587eb64bc780a1",
+          "fetched_at": "2026-12-14T16:15:46.303739+00:00",
+          "retrieval_status": "downloaded"
+        }
+      ]
+    },
+    {
+      "race": "2023-4",
+      "index": {
+        "season": 2023,
+        "round": 4,
+        "session": 9070,
+        "built_at": "2026-12-14T17:30:50.843577+00:00"
+      },
+      "source_lap_rows": 963,
+      "checkpoint_provenance": [
+        {
+          "url": "https://api.openf1.org/v1/laps?session_key=9070",
+          "sha256": "c5fea403ec9af45ec59cb4562dc2b1fbd7fe01e88d5c23ed4f52990a3d755835",
+          "fetched_at": "2026-12-14T16:16:22.907972+00:00",
+          "retrieval_status": "downloaded"
+        }
+      ]
+    }
+  ],
+  "fit": {
+    "ridge": {
+      "center": [
+        10.5877373385013,
+        0.036950904392764855,
+        26.314470284237725
+      ],
+      "scale": [
+        100.77021687794677,
+        0.1886412867251584,
+        15.359434219770025
+      ],
+      "weights": [
+        -16.017651097134657,
+        22.077530648287894,
+        10.880957560445188
+      ],
+      "intercept_s": 11.658706330749354,
+      "penalty": 20
+    }
+  },
+  "holdout": {
+    "data": {
+      "race": "2024-8",
+      "index": {
+        "season": 2024,
+        "round": 8,
+        "session": 9523,
+        "built_at": "2026-12-14T16:59:54.979892+00:00"
+      },
+      "source_lap_rows": 1237,
+      "checkpoint_provenance": [
+        {
+          "url": "https://api.openf1.org/v1/laps?session_key=9523",
+          "sha256": "04ae47140233e24f966bc42e3a2dfe8b83812375db517328d4f4797837238302",
+          "fetched_at": null,
+          "retrieval_status": "legacy cache; original retrieval timestamp unrecorded"
+        }
+      ]
+    },
+    "models": {
+      "last": {
+        "decisions": 1217,
+        "scored": 1201,
+        "missing_outcomes": 16,
+        "mae_s": 1.6886452955870108,
+        "rmse_s": 7.646949728097251,
+        "mean_signed_error_s": -0.9158542880932556,
+        "empirical_interval_coverage": 0.8559533721898418,
+        "interval_width_s": 2.6740000000000066
+      },
+      "rolling": {
+        "decisions": 1217,
+        "scored": 1201,
+        "missing_outcomes": 16,
+        "mae_s": 2.066294754371357,
+        "rmse_s": 8.531628604924913,
+        "mean_signed_error_s": -1.311265611990008,
+        "empirical_interval_coverage": 0.9342214820982515,
+        "interval_width_s": 6.609000000000009
+      },
+      "ridge": {
+        "decisions": 1217,
+        "scored": 1201,
+        "missing_outcomes": 16,
+        "mae_s": 22.371278842010813,
+        "rmse_s": 32.75473324129692,
+        "mean_signed_error_s": -21.64519083999728,
+        "empirical_interval_coverage": 0.652789342214821,
+        "interval_width_s": 54.4482053545247
+      }
+    }
+  },
+  "promotion_state": "research_only",
+  "promotion_checks": {
+    "holdout_race_count": 1,
+    "independent_heldout_multi_race_review": false,
+    "selected_model_beats_last_lap_on_holdout_mae": false
+  },
+  "limitations": [
+    "Timestamp derives from approximate provider lap-start fields; live publication delay is unknown.",
+    "Future missing or ambiguous durations are not scored; counts remain visible.",
+    "Includes observed pit and neutralisation outcomes. The target is not clean-air pace or causal tyre performance.",
+    "Lap residuals are dependent and differ across races; nominal interval coverage has no cross-circuit guarantee.",
+    "Monaco was previously explored for unrelated APEX research. It was held out from this model fitting and calibration, not an independently sealed validation set.",
+    "Single holdout circuit. No population reliability, live forecast availability or professional quality is established."
+  ]
+}

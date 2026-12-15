@@ -1,0 +1,12 @@
+{
+  "checked_at": "2026-12-15T08:09:19.971665+00:00",
+  "account": "sarthakkanodiaugtbm2030-sudo",
+  "repository": "https://github.com/sarthakkanodiaugtbm2030-sudo/apex-intelligence",
+  "private": true,
+  "pull": true,
+  "push": true,
+  "remote_branches": [],
+  "state": "waiting_for_integrated_main",
+  "audit_branch_created": false,
+  "pushed": false
+}

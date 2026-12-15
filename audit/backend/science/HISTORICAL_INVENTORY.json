@@ -1,0 +1,116 @@
+[
+  {
+    "artifact": "2023_1_events.json",
+    "season": 2023,
+    "round": 1,
+    "candidate_rows": 394,
+    "classifications": {
+      "opening_lap_position_change": 154,
+      "unresolved": 207,
+      "corroborated_pit_cycle_exchange": 3,
+      "corroborated_on_track_pass": 7,
+      "temporary_on_track_exchange": 1,
+      "corroborated_retirement_exchange": 1,
+      "neutralized_position_change": 21
+    },
+    "duplicate_event_ids": 0,
+    "invalid_event_timestamps": [],
+    "incidents": 2,
+    "incidents_missing_exact_timestamp": 2,
+    "claimed_population_validation": "Selected case corroboration only. No random validation set or precision/recall."
+  },
+  {
+    "artifact": "2023_2_events.json",
+    "season": 2023,
+    "round": 2,
+    "candidate_rows": 168,
+    "classifications": {
+      "opening_lap_position_change": 32,
+      "unresolved": 99,
+      "corroborated_on_track_pass": 7,
+      "corroborated_pit_cycle_exchange": 2,
+      "neutralized_position_change": 28
+    },
+    "duplicate_event_ids": 0,
+    "invalid_event_timestamps": [],
+    "incidents": 1,
+    "incidents_missing_exact_timestamp": 1,
+    "claimed_population_validation": "Selected case corroboration only. No random validation set or precision/recall."
+  },
+  {
+    "artifact": "2023_3_events.json",
+    "season": 2023,
+    "round": 3,
+    "candidate_rows": 264,
+    "classifications": {
+      "opening_lap_position_change": 29,
+      "unresolved": 62,
+      "neutralized_position_change": 161,
+      "corroborated_pit_cycle_exchange": 1,
+      "corroborated_on_track_pass": 7,
+      "collision_related_exchange": 1,
+      "corroborated_restart_order_reset": 3
+    },
+    "duplicate_event_ids": 0,
+    "invalid_event_timestamps": [],
+    "incidents": 5,
+    "incidents_missing_exact_timestamp": 5,
+    "claimed_population_validation": "Selected case corroboration only. No random validation set or precision/recall."
+  },
+  {
+    "artifact": "2023_4_events.json",
+    "season": 2023,
+    "round": 4,
+    "candidate_rows": 177,
+    "classifications": {
+      "opening_lap_position_change": 18,
+      "corroborated_on_track_pass": 7,
+      "unresolved": 134,
+      "corroborated_pit_cycle_exchange": 2,
+      "neutralized_position_change": 16
+    },
+    "duplicate_event_ids": 0,
+    "invalid_event_timestamps": [],
+    "incidents": 1,
+    "incidents_missing_exact_timestamp": 1,
+    "claimed_population_validation": "Selected case corroboration only. No random validation set or precision/recall."
+  },
+  {
+    "artifact": "2023_5_events.json",
+    "season": 2023,
+    "round": 5,
+    "candidate_rows": 215,
+    "classifications": {
+      "opening_lap_position_change": 42,
+      "corroborated_on_track_pass": 11,
+      "unresolved": 157,
+      "corroborated_pit_cycle_exchange": 2,
+      "corroborated_team_order_exchange": 1,
+      "corroborated_order_transient": 2
+    },
+    "duplicate_event_ids": 0,
+    "invalid_event_timestamps": [],
+    "incidents": 3,
+    "incidents_missing_exact_timestamp": 3,
+    "claimed_population_validation": "Selected case corroboration only. No random validation set or precision/recall."
+  },
+  {
+    "artifact": "2024_8_events.json",
+    "season": 2024,
+    "round": 8,
+    "candidate_rows": 47,
+    "classifications": {
+      "opening_lap_position_change": 22,
+      "collision_related_exchange": 1,
+      "neutralized_position_change": 9,
+      "pit_cycle_candidate": 7,
+      "unresolved": 5,
+      "corroborated_on_track_pass": 3
+    },
+    "duplicate_event_ids": 0,
+    "invalid_event_timestamps": [],
+    "incidents": 3,
+    "incidents_missing_exact_timestamp": 3,
+    "claimed_population_validation": "Selected case corroboration only. No random validation set or precision/recall."
+  }
+]

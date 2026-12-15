@@ -1,0 +1,11 @@
+test_duplicate_conflicting_packet_must_abstain (__main__.Adversarial.test_duplicate_conflicting_packet_must_abstain) ... expected failure
+test_excessive_gap_abstains (__main__.Adversarial.test_excessive_gap_abstains) ... ok
+test_future_packet_does_not_change_predictor (__main__.Adversarial.test_future_packet_does_not_change_predictor) ... ok
+test_naive_timestamp_rejected (__main__.Adversarial.test_naive_timestamp_rejected) ... ok
+test_ready_cache_corruption_must_trigger_revalidation (__main__.Adversarial.test_ready_cache_corruption_must_trigger_revalidation) ... expected failure
+test_unknown_pit_state_does_not_assign_track (__main__.Adversarial.test_unknown_pit_state_does_not_assign_track) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.001s
+
+OK (expected failures=2)

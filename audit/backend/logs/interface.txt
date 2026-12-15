@@ -1,0 +1,28 @@
+test_health_and_legacy_races_do_not_synthesize_missing_results (__main__.ContractTests.test_health_and_legacy_races_do_not_synthesize_missing_results) ... 127.0.0.1 - - [15/Dec/2026 12:51:07] "GET /api/health HTTP/1.1" 200 -
+127.0.0.1 - - [15/Dec/2026 12:51:07] "GET /api/races?season=2024 HTTP/1.1" 200 -
+ok
+test_invalid_coordinate_observation_not_served_as_valid_source_value (__main__.ContractTests.test_invalid_coordinate_observation_not_served_as_valid_source_value) ... 127.0.0.1 - - [15/Dec/2026 12:51:07] "GET /api/v1/races/2024-8/state?driver=44&at=2024-05-26T14:00:00Z HTTP/1.1" 200 -
+expected failure
+test_malformed_model_artifact_is_server_failure_not_client_bad_request (__main__.ContractTests.test_malformed_model_artifact_is_server_failure_not_client_bad_request) ... 127.0.0.1 - - [15/Dec/2026 12:51:08] "GET /api/v1/prediction/reports/close-gap HTTP/1.1" 400 -
+expected failure
+test_nonlocal_origin_and_invalid_body_rejected (__main__.ContractTests.test_nonlocal_origin_and_invalid_body_rejected) ... 127.0.0.1 - - [15/Dec/2026 12:51:08] "POST /api/ingest HTTP/1.1" 403 -
+127.0.0.1 - - [15/Dec/2026 12:51:08] "POST /api/ingest HTTP/1.1" 400 -
+ok
+test_oversize_window_and_naive_timestamp_are_client_errors (__main__.ContractTests.test_oversize_window_and_naive_timestamp_are_client_errors) ... 127.0.0.1 - - [15/Dec/2026 12:51:09] "GET /api/v1/races/2024-8/telemetry?driver=44&start=2024-05-26T14:00:00Z&end=2024-05-26T15:00:00Z HTTP/1.1" 400 -
+127.0.0.1 - - [15/Dec/2026 12:51:09] "GET /api/v1/races/2024-8/telemetry?driver=44&start=2024-05-26T14:00:00&end=2024-05-26T14:00:01 HTTP/1.1" 400 -
+ok
+test_requested_index_race_identity_must_match_response (__main__.ContractTests.test_requested_index_race_identity_must_match_response) ... 127.0.0.1 - - [15/Dec/2026 12:51:09] "GET /api/v1/races/2024-8/coverage HTTP/1.1" 200 -
+expected failure
+test_sparse_unknown_driver_state_is_null (__main__.ContractTests.test_sparse_unknown_driver_state_is_null) ... 127.0.0.1 - - [15/Dec/2026 12:51:10] "GET /api/v1/races/2024-8/state?driver=999&at=2024-05-26T14:00:00Z HTTP/1.1" 200 -
+ok
+test_unavailable_artifact_and_unknown_report_remain_unavailable (__main__.ContractTests.test_unavailable_artifact_and_unknown_report_remain_unavailable) ... 127.0.0.1 - - [15/Dec/2026 12:51:10] "GET /api/v1/races/2024-8/events HTTP/1.1" 404 -
+127.0.0.1 - - [15/Dec/2026 12:51:10] "GET /api/v1/prediction/reports/not-real HTTP/1.1" 404 -
+ok
+test_unexpected_scenario_option_and_nan_rejected (__main__.ContractTests.test_unexpected_scenario_option_and_nan_rejected) ... 127.0.0.1 - - [15/Dec/2026 12:51:11] "POST /api/v1/strategy/scenarios HTTP/1.1" 400 -
+127.0.0.1 - - [15/Dec/2026 12:51:11] "POST /api/v1/strategy/scenarios HTTP/1.1" 400 -
+ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 4.584s
+
+OK (expected failures=3)

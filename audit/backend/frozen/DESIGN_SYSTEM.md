@@ -1,0 +1,2 @@
+# Design system
+Desktop analytical workstation with responsive mobile stacking. Dark neutral surfaces, restrained signal accents and compact data typography. Source-state labels distinguish observed records, derived estimates and unavailable modules. Geometry derives from real source coordinates. Keep focus outlines, semantic controls, accessible labels and reduced-motion support when extending the client.

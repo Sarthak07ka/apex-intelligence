@@ -1,0 +1,187 @@
+{
+  "scope": "Focused frozen critical-defect audit; latest user narrowing applies",
+  "status_vocabulary": [
+    "PASS",
+    "CONFIRMED DEFECT",
+    "BLOCKED",
+    "NOT EXECUTED",
+    "NOT APPLICABLE"
+  ],
+  "synthetic_limit": "PASS does not establish real-world predictive accuracy",
+  "checks": [
+    {
+      "category": "Temporal leakage",
+      "status": "CONFIRMED DEFECT",
+      "assessment": "State uses eventual lap duration; cutoff telemetry and gap future-perturbation guards pass.",
+      "evidence": "interface/test_state_semantics.py; temporal/test_temporal.py"
+    },
+    {
+      "category": "Future-conditioned eligibility",
+      "status": "CONFIRMED DEFECT",
+      "assessment": "Immediate issue feature unchanged; scored fitting and evaluation cohorts depend on future numeric observations. P1 unconditional-use risk.",
+      "evidence": "temporal/test_temporal.py"
+    },
+    {
+      "category": "Future-outcome censoring",
+      "status": "CONFIRMED DEFECT",
+      "assessment": "Conditional metrics can improve through selective missingness; no direct future-feature leakage or P0 established.",
+      "evidence": "CRITICAL_AUDIT.md"
+    },
+    {
+      "category": "Holdout contamination controls",
+      "status": "PASS",
+      "assessment": "Replication refuses split overlap; test labels isolated from pit fitting. No immutable project-wide access ledger.",
+      "evidence": "temporal/test_temporal.py"
+    },
+    {
+      "category": "Persistent holdout independence",
+      "status": "BLOCKED",
+      "assessment": "Missing sealed independent race cohort and access ledger. Freeze new races and record access before model selection.",
+      "evidence": "research/PREDICTIVE_QUALITY_REVIEW.md in frozen"
+    },
+    {
+      "category": "Race-grouped chronology",
+      "status": "PASS",
+      "assessment": "Synthetic pit races sorted; disjoint train/calibration/holdout sets; inadequate blocks abstain.",
+      "evidence": "temporal/test_temporal.py"
+    },
+    {
+      "category": "Conflicting duplicates/determinism",
+      "status": "CONFIRMED DEFECT",
+      "assessment": "Conflicting interval same-time order changes feature; identical pace records remain deterministic.",
+      "evidence": "test_adversarial.py; temporal/test_temporal.py"
+    },
+    {
+      "category": "Corrupt cache readiness",
+      "status": "CONFIRMED DEFECT",
+      "assessment": "Existing corrupt ready file bypasses validation.",
+      "evidence": "test_adversarial.py"
+    },
+    {
+      "category": "Worker output corruption/recovery",
+      "status": "CONFIRMED DEFECT",
+      "assessment": "Ready output existence bypass; empty partition predicate vacuously usable.",
+      "evidence": "ops/test_ops.py"
+    },
+    {
+      "category": "Stale artifact and dataset fingerprint mismatch",
+      "status": "CONFIRMED DEFECT",
+      "assessment": "Forged report and wrong-race artifact/index accepted. Prior artifact remains readable independently of current ledger.",
+      "evidence": "ops/test_ops.py; interface/test_contracts.py"
+    },
+    {
+      "category": "Invalid event timestamps",
+      "status": "CONFIRMED DEFECT",
+      "assessment": "Malformed timestamp can inherit corroborated confidence.",
+      "evidence": "science/test_science.py"
+    },
+    {
+      "category": "Pit and timing-correction false passes",
+      "status": "CONFIRMED DEFECT",
+      "assessment": "Generic pit exchange excluded, minute-wide corroboration verifies distinct packets.",
+      "evidence": "science/test_science.py"
+    },
+    {
+      "category": "Missing/sparse telemetry and interpolation",
+      "status": "PASS",
+      "assessment": "Bounded lookups refuse excessive gaps and future state samples; no interpolation bridge in exercised paths.",
+      "evidence": "test_adversarial.py; science/test_science.py; interface/test_state_semantics.py"
+    },
+    {
+      "category": "Circuit matching safeguards",
+      "status": "PASS",
+      "assessment": "Unknown pit context abstains; finite query guard and normalized fraction behavior tested.",
+      "evidence": "science/test_science.py"
+    },
+    {
+      "category": "Surveyed corner accuracy",
+      "status": "BLOCKED",
+      "assessment": "Missing independent surveyed turn and pit reference plus immutable full traces. Acquire permitted references and test held-out laps.",
+      "evidence": "science/REPORT.md"
+    },
+    {
+      "category": "Unseen entities",
+      "status": "PASS",
+      "assessment": "Unseen driver histories stay separate; pit model unseen circuit uses global comparator; unseen session unresolved.",
+      "evidence": "temporal/test_temporal.py; science/test_science.py"
+    },
+    {
+      "category": "Uncertainty numerical behavior",
+      "status": "PASS",
+      "assessment": "Small calibration sets abstain; seeded scenarios reproduce supplied dependence. No historical calibration claim.",
+      "evidence": "temporal/test_temporal.py; science/test_science.py"
+    },
+    {
+      "category": "Historical model calibration",
+      "status": "BLOCKED",
+      "assessment": "Full source-bound analytical inputs unavailable and untouched external holdout absent. Supply snapshots and preregister race-grouped evaluation.",
+      "evidence": "CRITICAL_AUDIT.md"
+    },
+    {
+      "category": "Strategy assumptions",
+      "status": "PASS",
+      "assessment": "Deterministic compatibility, synthetic dependence and invalid inputs tested. Real counterfactual validity blocked separately.",
+      "evidence": "science/test_science.py"
+    },
+    {
+      "category": "Real strategy probability validity",
+      "status": "BLOCKED",
+      "assessment": "Missing adjudicated pit loss, traffic and alternative decisions. Calibrate against chronological historical evidence.",
+      "evidence": "science/REPORT.md"
+    },
+    {
+      "category": "Auth failure and transport recovery",
+      "status": "PASS",
+      "assessment": "401/403 fail closed; 429 advisory and transient connection recovery tested with stubs.",
+      "evidence": "ops/test_ops.py"
+    },
+    {
+      "category": "Credentialed live authentication/reconnect",
+      "status": "BLOCKED",
+      "assessment": "No authorized live account or controlled test transport. Supply these for expiry/refresh/replay-offset tests.",
+      "evidence": "ops/FINDINGS.md"
+    },
+    {
+      "category": "API contract/errors/backward compatibility",
+      "status": "CONFIRMED DEFECT",
+      "assessment": "Legacy health and validation paths pass; wrong identity, NaN state and malformed report status fail.",
+      "evidence": "interface/test_contracts.py"
+    },
+    {
+      "category": "Silent synthetic fallback",
+      "status": "PASS",
+      "assessment": "Missing source/report stays missing; no generated history in inspected exercised paths.",
+      "evidence": "ops/test_ops.py; science/test_science.py"
+    },
+    {
+      "category": "Stored historical evidence",
+      "status": "PASS",
+      "assessment": "Frozen hashes match; both database backups integrity_check OK; counts do not establish history completeness.",
+      "evidence": "HISTORICAL_EVIDENCE.json"
+    },
+    {
+      "category": "Complete raw historical reconciliation",
+      "status": "BLOCKED",
+      "assessment": "Raw cache/index files were not frozen. Require immutable permitted copies to validate every channel.",
+      "evidence": "README.md"
+    },
+    {
+      "category": "Operational/scientific claims",
+      "status": "CONFIRMED DEFECT",
+      "assessment": "Corroboration and observation evidence can attach to invalid inputs; reports disclose research-only limits.",
+      "evidence": "CRITICAL_AUDIT.md"
+    },
+    {
+      "category": "Final integrated Antigravity/Gemini audit",
+      "status": "NOT EXECUTED",
+      "assessment": "Deferred by latest user scope. Requires stable final integrated commit; no active code or Gemini integration inspected.",
+      "evidence": "README.md"
+    },
+    {
+      "category": "Load/security and real receipt latency campaign",
+      "status": "NOT EXECUTED",
+      "assessment": "Deferred by focused P0/P1 scope. Requires integrated deployment and instrumented source receipt logs.",
+      "evidence": "README.md"
+    }
+  ]
+}

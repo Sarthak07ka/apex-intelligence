@@ -1,0 +1,9 @@
+test_cache_integrity_and_identity (__main__.CandidateGuardTests.test_cache_integrity_and_identity) ... ok
+test_censoring_uncertainty_widens (__main__.CandidateGuardTests.test_censoring_uncertainty_widens) ... ok
+test_conflict_permutation_invariant (__main__.CandidateGuardTests.test_conflict_permutation_invariant) ... ok
+test_index_identity (__main__.CandidateGuardTests.test_index_identity) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.000s
+
+OK

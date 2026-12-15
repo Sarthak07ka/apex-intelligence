@@ -1,0 +1,600 @@
+{
+  "version": "close-gap-v1",
+  "status": "research_backtest_only",
+  "target": "Positive numeric source interval at most one second at the 10-second horizon",
+  "features": [
+    "log_current_gap_s",
+    "log_gap_change_last_5s",
+    "observation_age_s"
+  ],
+  "horizon_seconds": 10,
+  "freshness_seconds": 3,
+  "splits": {
+    "train": [
+      [
+        2023,
+        1
+      ],
+      [
+        2023,
+        2
+      ],
+      [
+        2023,
+        3
+      ],
+      [
+        2023,
+        4
+      ]
+    ],
+    "calibration": [
+      [
+        2023,
+        5
+      ]
+    ],
+    "test": [
+      [
+        2024,
+        8
+      ]
+    ]
+  },
+  "source": "OpenF1 race control and interval provider observations",
+  "fit": {
+    "mean": [
+      1.2124377150634593,
+      -0.00031423604967288697,
+      1.4630279834172328
+    ],
+    "scale": [
+      0.7400500490033038,
+      0.09617364723874644,
+      0.8258198581215991
+    ],
+    "coefficients": [
+      -3.1275554140633197,
+      -4.582054248426673,
+      0.06942814011180524,
+      -0.058321258976633046
+    ],
+    "calibrated_coefficients": [
+      -3.062710077455122,
+      -4.582054248426673,
+      0.06942814011180524,
+      -0.058321258976633046
+    ],
+    "calibration_intercept": 0.0648453366081976,
+    "train_prevalence": 0.30555144337527756,
+    "persistence_probabilities": [
+      0.025871285011759674,
+      0.9348244348244348
+    ]
+  },
+  "holdout": [
+    {
+      "sample": {
+        "race": {
+          "season": 2024,
+          "round": 8,
+          "session": 9523,
+          "built_at": "2026-12-14T16:59:54.979892+00:00"
+        },
+        "started_at": "2024-05-26T13:03:11.068000+00:00",
+        "opportunities": 17140,
+        "roster_drivers": 20,
+        "drivers_with_interval_stream": 20,
+        "eligible_forecasts": 3952,
+        "scoreable_forecasts": 2752,
+        "positive_scoreable": 937
+      },
+      "models": {
+        "development_prevalence": {
+          "n": 2752,
+          "positives": 937,
+          "brier": 0.22577323800610274,
+          "log_loss": 0.6441709624249268,
+          "average_precision": 0.3404796511627907,
+          "calibration": [
+            {
+              "lower": 0.3,
+              "n": 2752,
+              "forecast": 0.3055514433752776,
+              "actual": 0.3404796511627907
+            }
+          ]
+        },
+        "current_state_persistence": {
+          "n": 2752,
+          "positives": 937,
+          "brier": 0.03951463263261338,
+          "log_loss": 0.1702282878967656,
+          "average_precision": 0.9025073586727907,
+          "calibration": [
+            {
+              "lower": 0.0,
+              "n": 1813,
+              "forecast": 0.025871285011759674,
+              "actual": 0.03088803088803089
+            },
+            {
+              "lower": 0.9,
+              "n": 939,
+              "forecast": 0.934824434824435,
+              "actual": 0.9382321618743344
+            }
+          ]
+        },
+        "regularized_logistic": {
+          "n": 2752,
+          "positives": 937,
+          "brier": 0.05007239185007213,
+          "log_loss": 0.1913884135758671,
+          "average_precision": 0.9814723347200309,
+          "calibration": [
+            {
+              "lower": 0.0,
+              "n": 1146,
+              "forecast": 0.01636517696154547,
+              "actual": 0.0
+            },
+            {
+              "lower": 0.1,
+              "n": 250,
+              "forecast": 0.1459501126836978,
+              "actual": 0.004
+            },
+            {
+              "lower": 0.2,
+              "n": 164,
+              "forecast": 0.24735324179381651,
+              "actual": 0.012195121951219513
+            },
+            {
+              "lower": 0.3,
+              "n": 117,
+              "forecast": 0.3494060783109923,
+              "actual": 0.06837606837606838
+            },
+            {
+              "lower": 0.4,
+              "n": 106,
+              "forecast": 0.44592656796193453,
+              "actual": 0.29245283018867924
+            },
+            {
+              "lower": 0.5,
+              "n": 137,
+              "forecast": 0.5528265815622327,
+              "actual": 0.635036496350365
+            },
+            {
+              "lower": 0.6,
+              "n": 141,
+              "forecast": 0.6521307141303255,
+              "actual": 0.8794326241134752
+            },
+            {
+              "lower": 0.7,
+              "n": 207,
+              "forecast": 0.7555023735125438,
+              "actual": 0.9806763285024155
+            },
+            {
+              "lower": 0.8,
+              "n": 338,
+              "forecast": 0.854336627825671,
+              "actual": 0.9940828402366864
+            },
+            {
+              "lower": 0.9,
+              "n": 146,
+              "forecast": 0.9240291084258153,
+              "actual": 0.9931506849315068
+            }
+          ]
+        },
+        "intercept_calibrated_logistic": {
+          "n": 2752,
+          "positives": 937,
+          "brier": 0.05012597752587326,
+          "log_loss": 0.1914831104831632,
+          "average_precision": 0.9814723347200309,
+          "calibration": [
+            {
+              "lower": 0.0,
+              "n": 1132,
+              "forecast": 0.01632685384221548,
+              "actual": 0.0
+            },
+            {
+              "lower": 0.1,
+              "n": 249,
+              "forecast": 0.1483171436739609,
+              "actual": 0.004016064257028112
+            },
+            {
+              "lower": 0.2,
+              "n": 162,
+              "forecast": 0.249290825191968,
+              "actual": 0.012345679012345678
+            },
+            {
+              "lower": 0.3,
+              "n": 111,
+              "forecast": 0.3465574337111543,
+              "actual": 0.036036036036036036
+            },
+            {
+              "lower": 0.4,
+              "n": 114,
+              "forecast": 0.4450248507410382,
+              "actual": 0.2543859649122807
+            },
+            {
+              "lower": 0.5,
+              "n": 131,
+              "forecast": 0.5557297853693228,
+              "actual": 0.5954198473282443
+            },
+            {
+              "lower": 0.6,
+              "n": 139,
+              "forecast": 0.6510525754540716,
+              "actual": 0.841726618705036
+            },
+            {
+              "lower": 0.7,
+              "n": 203,
+              "forecast": 0.7552507050643985,
+              "actual": 0.9753694581280788
+            },
+            {
+              "lower": 0.8,
+              "n": 341,
+              "forecast": 0.8548108410223524,
+              "actual": 0.9941348973607038
+            },
+            {
+              "lower": 0.9,
+              "n": 170,
+              "forecast": 0.9248408268800912,
+              "actual": 0.9941176470588236
+            }
+          ]
+        },
+        "diagnostics_by_phase_at_issue": {
+          "neutralized": {
+            "development_prevalence": {
+              "n": 1,
+              "positives": 0,
+              "brier": 0.09336168454871545,
+              "log_loss": 0.36463719206584116,
+              "average_precision": null,
+              "calibration": [
+                {
+                  "lower": 0.3,
+                  "n": 1,
+                  "forecast": 0.30555144337527756,
+                  "actual": 0.0
+                }
+              ]
+            },
+            "current_state_persistence": {
+              "n": 1,
+              "positives": 0,
+              "brier": 0.0006693233881597008,
+              "log_loss": 0.026211833158813452,
+              "average_precision": null,
+              "calibration": [
+                {
+                  "lower": 0.0,
+                  "n": 1,
+                  "forecast": 0.025871285011759674,
+                  "actual": 0.0
+                }
+              ]
+            },
+            "regularized_logistic": {
+              "n": 1,
+              "positives": 0,
+              "brier": 0.003293104217690099,
+              "log_loss": 0.059097961189909676,
+              "average_precision": null,
+              "calibration": [
+                {
+                  "lower": 0.0,
+                  "n": 1,
+                  "forecast": 0.05738557499659735,
+                  "actual": 0.0
+                }
+              ]
+            },
+            "intercept_calibrated_logistic": {
+              "n": 1,
+              "positives": 0,
+              "brier": 0.0037204591563032726,
+              "log_loss": 0.06293507847920993,
+              "average_precision": null,
+              "calibration": [
+                {
+                  "lower": 0.0,
+                  "n": 1,
+                  "forecast": 0.06099556669384483,
+                  "actual": 0.0
+                }
+              ]
+            }
+          },
+          "running_or_restart": {
+            "development_prevalence": {
+              "n": 2751,
+              "positives": 937,
+              "brier": 0.22582137015930429,
+              "log_loss": 0.6442725741189868,
+              "average_precision": 0.3406034169392948,
+              "calibration": [
+                {
+                  "lower": 0.3,
+                  "n": 2751,
+                  "forecast": 0.3055514433752777,
+                  "actual": 0.3406034169392948
+                }
+              ]
+            },
+            "current_state_persistence": {
+              "n": 2751,
+              "positives": 937,
+              "brier": 0.0395287530649087,
+              "log_loss": 0.17028063848009453,
+              "average_precision": 0.9025147555601805,
+              "calibration": [
+                {
+                  "lower": 0.0,
+                  "n": 1812,
+                  "forecast": 0.025871285011759674,
+                  "actual": 0.03090507726269316
+                },
+                {
+                  "lower": 0.9,
+                  "n": 939,
+                  "forecast": 0.934824434824435,
+                  "actual": 0.9382321618743344
+                }
+              ]
+            },
+            "regularized_logistic": {
+              "n": 2751,
+              "positives": 937,
+              "brier": 0.05008939631667788,
+              "log_loss": 0.19143650170832294,
+              "average_precision": 0.9814723347200309,
+              "calibration": [
+                {
+                  "lower": 0.0,
+                  "n": 1145,
+                  "forecast": 0.016329351286405686,
+                  "actual": 0.0
+                },
+                {
+                  "lower": 0.1,
+                  "n": 250,
+                  "forecast": 0.1459501126836978,
+                  "actual": 0.004
+                },
+                {
+                  "lower": 0.2,
+                  "n": 164,
+                  "forecast": 0.24735324179381651,
+                  "actual": 0.012195121951219513
+                },
+                {
+                  "lower": 0.3,
+                  "n": 117,
+                  "forecast": 0.3494060783109923,
+                  "actual": 0.06837606837606838
+                },
+                {
+                  "lower": 0.4,
+                  "n": 106,
+                  "forecast": 0.44592656796193453,
+                  "actual": 0.29245283018867924
+                },
+                {
+                  "lower": 0.5,
+                  "n": 137,
+                  "forecast": 0.5528265815622327,
+                  "actual": 0.635036496350365
+                },
+                {
+                  "lower": 0.6,
+                  "n": 141,
+                  "forecast": 0.6521307141303255,
+                  "actual": 0.8794326241134752
+                },
+                {
+                  "lower": 0.7,
+                  "n": 207,
+                  "forecast": 0.7555023735125438,
+                  "actual": 0.9806763285024155
+                },
+                {
+                  "lower": 0.8,
+                  "n": 338,
+                  "forecast": 0.854336627825671,
+                  "actual": 0.9940828402366864
+                },
+                {
+                  "lower": 0.9,
+                  "n": 146,
+                  "forecast": 0.9240291084258153,
+                  "actual": 0.9931506849315068
+                }
+              ]
+            },
+            "intercept_calibrated_logistic": {
+              "n": 2751,
+              "positives": 937,
+              "brier": 0.05014284612578949,
+              "log_loss": 0.1915298382301657,
+              "average_precision": 0.9814723347200309,
+              "calibration": [
+                {
+                  "lower": 0.0,
+                  "n": 1131,
+                  "forecast": 0.016287358959057543,
+                  "actual": 0.0
+                },
+                {
+                  "lower": 0.1,
+                  "n": 249,
+                  "forecast": 0.1483171436739609,
+                  "actual": 0.004016064257028112
+                },
+                {
+                  "lower": 0.2,
+                  "n": 162,
+                  "forecast": 0.249290825191968,
+                  "actual": 0.012345679012345678
+                },
+                {
+                  "lower": 0.3,
+                  "n": 111,
+                  "forecast": 0.3465574337111543,
+                  "actual": 0.036036036036036036
+                },
+                {
+                  "lower": 0.4,
+                  "n": 114,
+                  "forecast": 0.4450248507410382,
+                  "actual": 0.2543859649122807
+                },
+                {
+                  "lower": 0.5,
+                  "n": 131,
+                  "forecast": 0.5557297853693228,
+                  "actual": 0.5954198473282443
+                },
+                {
+                  "lower": 0.6,
+                  "n": 139,
+                  "forecast": 0.6510525754540716,
+                  "actual": 0.841726618705036
+                },
+                {
+                  "lower": 0.7,
+                  "n": 203,
+                  "forecast": 0.7552507050643985,
+                  "actual": 0.9753694581280788
+                },
+                {
+                  "lower": 0.8,
+                  "n": 341,
+                  "forecast": 0.8548108410223524,
+                  "actual": 0.9941348973607038
+                },
+                {
+                  "lower": 0.9,
+                  "n": 170,
+                  "forecast": 0.9248408268800912,
+                  "actual": 0.9941176470588236
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  ],
+  "training_data": {
+    "train": [
+      {
+        "race": {
+          "season": 2023,
+          "round": 1,
+          "session": 7953,
+          "built_at": "2026-12-14T17:12:52.743445+00:00"
+        },
+        "started_at": "2023-03-05T15:03:38.500000+00:00",
+        "opportunities": 11220,
+        "roster_drivers": 20,
+        "drivers_with_interval_stream": 20,
+        "eligible_forecasts": 4792,
+        "scoreable_forecasts": 3768,
+        "positive_scoreable": 824
+      },
+      {
+        "race": {
+          "season": 2023,
+          "round": 2,
+          "session": 7779,
+          "built_at": "2026-12-14T17:28:02.564926+00:00"
+        },
+        "started_at": "2023-03-19T17:03:50.717000+00:00",
+        "opportunities": 9700,
+        "roster_drivers": 20,
+        "drivers_with_interval_stream": 20,
+        "eligible_forecasts": 4814,
+        "scoreable_forecasts": 3413,
+        "positive_scoreable": 979
+      },
+      {
+        "race": {
+          "season": 2023,
+          "round": 3,
+          "session": 7787,
+          "built_at": "2026-12-14T17:28:40.200227+00:00"
+        },
+        "started_at": "2023-04-02T05:03:18.684000+00:00",
+        "opportunities": 18260,
+        "roster_drivers": 20,
+        "drivers_with_interval_stream": 20,
+        "eligible_forecasts": 3654,
+        "scoreable_forecasts": 2756,
+        "positive_scoreable": 1044
+      },
+      {
+        "race": {
+          "season": 2023,
+          "round": 4,
+          "session": 9070,
+          "built_at": "2026-12-14T17:30:50.843577+00:00"
+        },
+        "started_at": "2023-04-30T11:04:03.227000+00:00",
+        "opportunities": 11080,
+        "roster_drivers": 20,
+        "drivers_with_interval_stream": 20,
+        "eligible_forecasts": 4815,
+        "scoreable_forecasts": 3571,
+        "positive_scoreable": 1280
+      }
+    ],
+    "calibration": [
+      {
+        "race": {
+          "season": 2023,
+          "round": 5,
+          "session": 9078,
+          "built_at": "2026-12-14T17:35:05.528387+00:00"
+        },
+        "started_at": "2023-05-07T19:33:47.557000+00:00",
+        "opportunities": 10480,
+        "roster_drivers": 20,
+        "drivers_with_interval_stream": 20,
+        "eligible_forecasts": 5700,
+        "scoreable_forecasts": 4133,
+        "positive_scoreable": 1236
+      }
+    ]
+  },
+  "limitations": [
+    "This predicts a provider timing state, not a pass or opponent-specific conversion.",
+    "Scores are conditional on supported numeric future observations; other forecasts are censored.",
+    "Rows within a race are dependent. One separately held-out race does not establish generalisation.",
+    "The index uses source observation time as an availability proxy, not a historical receipt log.",
+    "Race neutralisation and pit cycles are not removed from the timing-state target.",
+    "The holdout race was previously explored for other APEX research; no model or threshold was tuned on its scores.",
+    "No live inference or deployable pass probabilities."
+  ]
+}

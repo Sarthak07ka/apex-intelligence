@@ -1,0 +1,324 @@
+{
+  "baseline_commit": "cb934bf8cf12b1465fcc618ec6d81cae831e6dc8",
+  "baseline_hash_mismatches": [],
+  "databases": {
+    "catalog": {
+      "integrity_check": "ok",
+      "races": 115,
+      "duplicate_race_ids": 0,
+      "circuit_ids": 27,
+      "result_rows": 2344,
+      "duplicate_driver_results": 0,
+      "per_season": {
+        "2022": 22,
+        "2023": 22,
+        "2024": 24,
+        "2025": 24,
+        "2026": 23
+      }
+    },
+    "archive": {
+      "integrity_check": "ok",
+      "partition_states": [
+        [
+          "failed",
+          142
+        ],
+        [
+          "ready",
+          4114
+        ]
+      ],
+      "failures": [
+        [
+          "starting_grid",
+          "HTTP Error 404: Not Found",
+          91
+        ],
+        [
+          "position",
+          "HTTP Error 429: Too Many Requests",
+          13
+        ],
+        [
+          "car_data",
+          "HTTP Error 429: Too Many Requests",
+          10
+        ],
+        [
+          "intervals",
+          "HTTP Error 429: Too Many Requests",
+          9
+        ],
+        [
+          "location",
+          "HTTP Error 429: Too Many Requests",
+          7
+        ],
+        [
+          "pit",
+          "HTTP Error 404: Not Found",
+          6
+        ],
+        [
+          "intervals",
+          "HTTP Error 404: Not Found",
+          5
+        ],
+        [
+          "starting_grid",
+          "HTTP Error 429: Too Many Requests",
+          1
+        ]
+      ],
+      "channel_source_rows": [
+        [
+          "car_data",
+          847,
+          30321794
+        ],
+        [
+          "drivers",
+          92,
+          1883
+        ],
+        [
+          "intervals",
+          843,
+          1013118
+        ],
+        [
+          "laps",
+          92,
+          103340
+        ],
+        [
+          "location",
+          850,
+          31177873
+        ],
+        [
+          "overtakes",
+          92,
+          23397
+        ],
+        [
+          "pit",
+          86,
+          3240
+        ],
+        [
+          "position",
+          844,
+          20585
+        ],
+        [
+          "race_control",
+          92,
+          10421
+        ],
+        [
+          "session_result",
+          92,
+          1883
+        ],
+        [
+          "stints",
+          92,
+          5363
+        ],
+        [
+          "weather",
+          92,
+          14752
+        ]
+      ],
+      "ready_provenance_metadata_problems": []
+    }
+  },
+  "events": {
+    "2023_1_events.json": {
+      "season": 2023,
+      "round": 1,
+      "classifications": {
+        "opening_lap_position_change": 154,
+        "unresolved": 207,
+        "corroborated_pit_cycle_exchange": 3,
+        "corroborated_on_track_pass": 7,
+        "temporary_on_track_exchange": 1,
+        "corroborated_retirement_exchange": 1,
+        "neutralized_position_change": 21
+      },
+      "duplicate_event_ids": 0,
+      "incidents": 2,
+      "scope": "Copied artifact version not proven bound to frozen commit"
+    },
+    "2023_2_events.json": {
+      "season": 2023,
+      "round": 2,
+      "classifications": {
+        "opening_lap_position_change": 32,
+        "unresolved": 99,
+        "corroborated_on_track_pass": 7,
+        "corroborated_pit_cycle_exchange": 2,
+        "neutralized_position_change": 28
+      },
+      "duplicate_event_ids": 0,
+      "incidents": 1,
+      "scope": "Copied artifact version not proven bound to frozen commit"
+    },
+    "2023_3_events.json": {
+      "season": 2023,
+      "round": 3,
+      "classifications": {
+        "opening_lap_position_change": 29,
+        "unresolved": 62,
+        "neutralized_position_change": 161,
+        "corroborated_pit_cycle_exchange": 1,
+        "corroborated_on_track_pass": 7,
+        "collision_related_exchange": 1,
+        "corroborated_restart_order_reset": 3
+      },
+      "duplicate_event_ids": 0,
+      "incidents": 5,
+      "scope": "Copied artifact version not proven bound to frozen commit"
+    },
+    "2023_4_events.json": {
+      "season": 2023,
+      "round": 4,
+      "classifications": {
+        "opening_lap_position_change": 18,
+        "corroborated_on_track_pass": 7,
+        "unresolved": 134,
+        "corroborated_pit_cycle_exchange": 2,
+        "neutralized_position_change": 16
+      },
+      "duplicate_event_ids": 0,
+      "incidents": 1,
+      "scope": "Copied artifact version not proven bound to frozen commit"
+    },
+    "2023_5_events.json": {
+      "season": 2023,
+      "round": 5,
+      "classifications": {
+        "opening_lap_position_change": 42,
+        "corroborated_on_track_pass": 11,
+        "unresolved": 157,
+        "corroborated_pit_cycle_exchange": 2,
+        "corroborated_team_order_exchange": 1,
+        "corroborated_order_transient": 2
+      },
+      "duplicate_event_ids": 0,
+      "incidents": 3,
+      "scope": "Copied artifact version not proven bound to frozen commit"
+    },
+    "2024_8_events.json": {
+      "season": 2024,
+      "round": 8,
+      "classifications": {
+        "opening_lap_position_change": 22,
+        "collision_related_exchange": 1,
+        "neutralized_position_change": 9,
+        "pit_cycle_candidate": 7,
+        "unresolved": 5,
+        "corroborated_on_track_pass": 3
+      },
+      "duplicate_event_ids": 0,
+      "incidents": 3,
+      "scope": "Copied artifact version not proven bound to frozen commit"
+    }
+  },
+  "model_artifacts": {
+    "predict_strategy.json": {
+      "keys": [
+        "model_version",
+        "evidence",
+        "prediction_cutoff",
+        "horizon",
+        "target",
+        "scope",
+        "constraints",
+        "eligible_races",
+        "races",
+        "status",
+        "parameters",
+        "split",
+        "models",
+        "generated_at",
+        "through"
+      ],
+      "sha256": "6f1882843670497cc52bfdeef6c312f00602041e068f866f0d152df7b6b5138a",
+      "contains_model_or_dataset_digest": false,
+      "scope": "Top-level digest discovery is diagnostic, not a recursive lineage validation."
+    },
+    "predictive_gap.json": {
+      "keys": [
+        "version",
+        "status",
+        "target",
+        "features",
+        "horizon_seconds",
+        "freshness_seconds",
+        "splits",
+        "source",
+        "fit",
+        "holdout",
+        "training_data",
+        "limitations"
+      ],
+      "sha256": "36452eca0556d98820b85b5d151a492b66259509a38e681121d4c38acd2d3a73",
+      "contains_model_or_dataset_digest": false,
+      "scope": "Top-level digest discovery is diagnostic, not a recursive lineage validation."
+    },
+    "predictive_gap_replication.json": {
+      "keys": [
+        "frozen_model_sha256",
+        "version",
+        "status",
+        "races",
+        "limitations"
+      ],
+      "sha256": "92ee12fc893c4226bfb45d82c4184c45266a42446669ebd637d0d64e28a0c664",
+      "contains_model_or_dataset_digest": true,
+      "scope": "Top-level digest discovery is diagnostic, not a recursive lineage validation."
+    },
+    "predictive_pace.json": {
+      "keys": [
+        "model_version",
+        "evidence",
+        "target",
+        "prediction_time",
+        "features",
+        "selection",
+        "calibration",
+        "development",
+        "fit",
+        "holdout",
+        "promotion_state",
+        "promotion_checks",
+        "limitations"
+      ],
+      "sha256": "37e603ea61b91387829ebf4cba809b247e9471d1ef39b4e05c4c4e584d2e08ac",
+      "contains_model_or_dataset_digest": false,
+      "scope": "Top-level digest discovery is diagnostic, not a recursive lineage validation."
+    },
+    "predictive_pace_regime.json": {
+      "keys": [
+        "version",
+        "status",
+        "target",
+        "decision_time",
+        "development",
+        "calibration",
+        "holdout",
+        "nominal_interval_coverage",
+        "calibration_radii_s",
+        "gate",
+        "limitations"
+      ],
+      "sha256": "f42ba1fd2362bb6e56567688df3f557e82e64fcaa79908c9fa947bccd632a58e",
+      "contains_model_or_dataset_digest": false,
+      "scope": "Top-level digest discovery is diagnostic, not a recursive lineage validation."
+    }
+  }
+}

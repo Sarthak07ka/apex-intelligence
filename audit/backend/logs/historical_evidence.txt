@@ -1,0 +1,1 @@
+{"hash_mismatches": [], "integrity": {"catalog": "ok", "archive": "ok"}, "event_artifacts": 6, "model_artifacts": 5}

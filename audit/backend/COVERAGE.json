@@ -1,0 +1,65 @@
+{
+  "catalog_races": 115,
+  "circuits": 27,
+  "results": 2344,
+  "partition_status": [
+    [
+      "failed",
+      142
+    ],
+    [
+      "ready",
+      4114
+    ]
+  ],
+  "source_rows": [
+    [
+      "car_data",
+      30321794
+    ],
+    [
+      "drivers",
+      1883
+    ],
+    [
+      "intervals",
+      1013118
+    ],
+    [
+      "laps",
+      103340
+    ],
+    [
+      "location",
+      31177873
+    ],
+    [
+      "overtakes",
+      23397
+    ],
+    [
+      "pit",
+      3240
+    ],
+    [
+      "position",
+      20585
+    ],
+    [
+      "race_control",
+      10421
+    ],
+    [
+      "session_result",
+      1883
+    ],
+    [
+      "stints",
+      5363
+    ],
+    [
+      "weather",
+      14752
+    ]
+  ]
+}

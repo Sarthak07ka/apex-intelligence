@@ -1,0 +1,9 @@
+{
+  "archive_sha256": "ebc2947d90a1e52216a076e6866cd7050675301a735e45bcbb6ba42f81582021",
+  "files": 157,
+  "pattern_hits": [],
+  "oversized_files": [],
+  "old_history_common_secret_pattern_hit": false,
+  "old_history_blobs_over_5MB": [],
+  "scope": "Targeted security scan; not proof of absence of every secret. Historical Git objects will not be imported into integrated main."
+}

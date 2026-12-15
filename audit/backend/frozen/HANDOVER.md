@@ -1,0 +1,4 @@
+# Handover
+Start with README.md, PROJECT_STATUS.md, DATA_COVERAGE.md, KNOWN_ISSUES.md. backend/app.py is the local API and Jolpica ingestion CLI. frontend/ is the independent React client. research/ingest_openf1.py reproduces Monaco public historical data using durable endpoint cache. research/ingest_fastf1.py is an optional authentication-dependent adapter and currently failed without credentials. research/analytics.py contains conservative descriptive calculations; tests are under research/tests.
+
+Rebuild Monaco: `.venv/bin/python research/ingest_openf1.py`; cached pages resume automatically. To recalculate descriptive trends import analytics.stint_trends and update the artifact. Never label unavailable corners or incidents as zero. Large raw cache files should stay untracked; keep source URLs and reproducible commands. Next developer should implement independent event labelling before expanding causal explanations.

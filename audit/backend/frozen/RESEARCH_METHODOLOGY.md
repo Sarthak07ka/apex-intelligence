@@ -1,0 +1,6 @@
+# Research methodology
+Source records are observations supplied by their publishers, not independently adjudicated facts. Public OpenF1 Monaco 2024 race session 9523 is the telemetry vertical slice. Its minimum valid lap duration selects Hamilton lap 63; location and car-data records are queried only within that lap time interval.
+
+Stint pace trends use ordinary least squares of lap duration on within-stint lap index. Drop stint boundary laps, caution-flag and safety-car-message laps ±1, pit-event laps ±1, pit-out laps and durations outside 7% of the stint median. Require eight usable laps. Report slope, standard error and approximate normal 95% interval. These are descriptive estimates. Fuel burn, traffic, track evolution, weather and serial dependence are uncontrolled; intervals can be optimistic and slopes are not causal tyre degradation. Never interpret them as a validated predictive model.
+
+Timing position changes are candidates only. Validated on-track passing requires pit/retirement/penalty/flag exclusions plus relative progress, persistence and independent evidence. No candidate has been promoted to a validated overtake, assigned a corner or used to claim event-detection precision. No labelled incident atlas or out-of-sample prediction evaluation is currently available.
