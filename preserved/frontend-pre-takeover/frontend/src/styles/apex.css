@@ -1,0 +1,83 @@
+@import "tailwindcss";
+
+:root {
+  --apex-bg: #080a0d;
+  --apex-surface: #0e1217;
+  --apex-well: #141920;
+  --apex-border: #1e2631;
+  --apex-border-strong: #2c3746;
+  --apex-text: #edf2f7;
+  --apex-text-dim: #94a3b8;
+  --apex-text-muted: #64748b;
+  --apex-cyan: #00d2be;
+  --apex-amber: #f59e0b;
+  --apex-emerald: #10b981;
+  --apex-red: #ef4444;
+  --apex-sector-purple: #a855f7;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--apex-bg);
+  color: var(--apex-text);
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.font-mono-num {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.apex-panel {
+  background-color: var(--apex-surface);
+  border: 1px solid var(--apex-border);
+  border-radius: 6px;
+}
+
+.apex-well {
+  background-color: var(--apex-well);
+  border: 1px solid var(--apex-border);
+  border-radius: 4px;
+}
+
+.apex-label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--apex-text-muted);
+}
+
+.apex-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.apex-scrollbar::-webkit-scrollbar-track {
+  background: var(--apex-bg);
+}
+.apex-scrollbar::-webkit-scrollbar-thumb {
+  background: var(--apex-border-strong);
+  border-radius: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,244 @@
+import React, { useEffect, useState } from "react";
+import { apiGet } from "../api/client";
+import { CircuitMapCanvas } from "../components/CircuitMapCanvas";
+import { StatusBadge } from "../components/StatusBadge";
+import { useApex } from "../state/ApexContext";
+
+export const CircuitCornerLab: React.FC = () => {
+  const { selectedCircuitId, setSelectedCircuitId, selectedCorner, setSelectedCorner } = useApex();
+  const [circuits, setCircuits] = useState<any[]>([]);
+  const [detail, setDetail] = useState<any>(null);
+  const [cornerDetail, setCornerDetail] = useState<any>(null);
+  const [showHeat, setShowHeat] = useState(true);
+  const [showNetwork, setShowNetwork] = useState(true);
+
+  useEffect(() => {
+    apiGet("/circuits?with_geometry_only=true")
+      .then((res) => {
+        const list = res.circuits || [];
+        if (list.length > 0) {
+          setCircuits(list);
+          if (!list.some((c: any) => c.circuit_id === selectedCircuitId)) {
+            setSelectedCircuitId(list[0].circuit_id);
+          }
+        } else {
+          apiGet("/circuits").then((all) => setCircuits(all.circuits || []));
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!selectedCircuitId) return;
+    const ctrl = new AbortController();
+    apiGet(`/circuits/${selectedCircuitId}`, ctrl.signal)
+      .then((res) => {
+        setDetail(res);
+        const corners = res.circuit?.corners || [];
+        if (corners.length > 0 && (!selectedCorner || !corners.some((c: any) => c.number === selectedCorner))) {
+          setSelectedCorner(corners[0].number);
+        }
+      })
+      .catch(() => {});
+    return () => ctrl.abort();
+  }, [selectedCircuitId]);
+
+  useEffect(() => {
+    if (!selectedCircuitId || !selectedCorner) {
+      setCornerDetail(null);
+      return;
+    }
+    const ctrl = new AbortController();
+    apiGet(`/circuits/${selectedCircuitId}/corners/${selectedCorner}`, ctrl.signal)
+      .then(setCornerDetail)
+      .catch(() => {});
+    return () => ctrl.abort();
+  }, [selectedCircuitId, selectedCorner]);
+
+  const fp = detail?.fingerprint;
+  const cornerStats: any[] = detail?.corner_stats || [];
+  const activeCornerAgg = cornerStats.find((c) => c.corner_number === selectedCorner);
+
+  return (
+    <div className="space-y-4">
+      <div className="apex-panel p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <span className="apex-label">CIRCUIT INTELLIGENCE & OPPORTUNITY NETWORK</span>
+          <h1 className="text-base font-semibold text-[#EDF2F7]">
+            {detail?.circuit?.circuit_name || selectedCircuitId} — Corner Investigation Studio
+          </h1>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={selectedCircuitId}
+            onChange={(e) => setSelectedCircuitId(e.target.value)}
+            className="bg-[#080A0D] border border-[#1E2631] rounded px-2.5 py-1 text-xs text-[#EDF2F7]"
+          >
+            {circuits.map((c) => (
+              <option key={c.circuit_id} value={c.circuit_id}>
+                {c.circuit_name} ({c.corner_count} corners)
+              </option>
+            ))}
+          </select>
+          <button
+            onClick={() => setShowHeat((v) => !v)}
+            className={`px-2.5 py-1 rounded text-xs border ${
+              showHeat ? "bg-[#00D2BE]/15 border-[#00D2BE]/40 text-[#00D2BE]" : "bg-[#141920] border-[#1E2631] text-[#94A3B8]"
+            }`}
+          >
+            Speed Heatmap
+          </button>
+          <button
+            onClick={() => setShowNetwork((v) => !v)}
+            className={`px-2.5 py-1 rounded text-xs border ${
+              showNetwork ? "bg-[#10B981]/15 border-[#10B981]/40 text-[#10B981]" : "bg-[#141920] border-[#1E2631] text-[#94A3B8]"
+            }`}
+          >
+            Opportunity Network
+          </button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+        <div className="xl:col-span-7 space-y-4">
+          <div className="apex-panel p-3">
+            <CircuitMapCanvas
+              circuit={detail?.circuit || null}
+              selectedCorner={selectedCorner}
+              onSelectCorner={setSelectedCorner}
+              opportunityEdges={detail?.encounter_edges || []}
+              showSpeedHeat={showHeat}
+              showNetwork={showNetwork}
+              height={430}
+            />
+            <div className="mt-2 text-[11px] text-[#94A3B8] flex items-center justify-between">
+              <span>Click any numbered corner node on the circuit to inspect corner physics, overtakes, and incidents.</span>
+              <span className="font-mono-num text-[#64748B]">Source: {detail?.circuit?.source || "--"}</span>
+            </div>
+          </div>
+
+          {/* Circuit Fingerprint Dimensions */}
+          {fp?.supported && (
+            <div className="apex-panel p-4">
+              <div className="apex-label mb-3">CIRCUIT PERFORMANCE FINGERPRINT</div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {Object.entries(fp.dimensions || {}).map(([k, v]: [string, any]) => (
+                  <div key={k} className="apex-well p-2.5">
+                    <div className="text-[10px] text-[#64748B] uppercase font-mono-num">{k.replace(/_/g, " ")}</div>
+                    <div className="text-sm font-mono-num font-bold text-[#EDF2F7] mt-0.5">{(Number(v) * 100).toFixed(1)}%</div>
+                    <div className="h-1 bg-[#1E2631] rounded mt-1.5 overflow-hidden">
+                      <div className="h-full bg-[#00D2BE]" style={{ width: `${Math.min(100, Number(v) * 100)}%` }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Corner Investigation Panel */}
+        <div className="xl:col-span-5 space-y-4">
+          <div className="apex-panel p-4">
+            <div className="flex items-center justify-between border-b border-[#1E2631] pb-2.5 mb-3">
+              <div>
+                <span className="apex-label">CORNER RESEARCH OBJECT</span>
+                <h2 className="text-base font-semibold text-[#EDF2F7]">
+                  Turn {selectedCorner ?? "--"} {cornerDetail?.corner_meta?.letter || ""}
+                </h2>
+              </div>
+              {cornerDetail?.corner_meta && (
+                <span className="font-mono-num text-xs text-[#94A3B8]">
+                  @{cornerDetail.corner_meta.distance_m?.toFixed(0)} m
+                </span>
+              )}
+            </div>
+
+            {activeCornerAgg ? (
+              <div className="grid grid-cols-3 gap-2 mb-4">
+                {[
+                  { l: "ENTRY P50", v: activeCornerAgg.entry_speed_p50 ? `${activeCornerAgg.entry_speed_p50.toFixed(0)} km/h` : "--" },
+                  { l: "APEX MIN", v: activeCornerAgg.min_speed_p50 ? `${activeCornerAgg.min_speed_p50.toFixed(0)} km/h` : "--" },
+                  { l: "EXIT P50", v: activeCornerAgg.exit_speed_p50 ? `${activeCornerAgg.exit_speed_p50.toFixed(0)} km/h` : "--" },
+                  { l: "PEAK BRAKE", v: activeCornerAgg.braking_peak_g ? `${activeCornerAgg.braking_peak_g.toFixed(2)} g` : "--" },
+                  { l: "PASSAGES", v: activeCornerAgg.passages ?? 0 },
+                  { l: "GENUINE PASSES", v: activeCornerAgg.genuine_overtakes ?? 0 },
+                ].map((m) => (
+                  <div key={m.l} className="apex-well p-2">
+                    <div className="apex-label">{m.l}</div>
+                    <div className="text-sm font-mono-num font-bold text-[#EDF2F7] mt-0.5">{m.v}</div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="text-xs text-[#94A3B8] mb-3">Select a corner from a telemetry-processed circuit to view aggregated corner physics.</div>
+            )}
+
+            {/* Overtakes attributed to this corner */}
+            <div className="apex-label mb-1.5">ATTRIBUTED OVERTAKES (ORIGIN OR COMPLETION)</div>
+            <div className="space-y-1.5 max-h-44 overflow-y-auto apex-scrollbar mb-3">
+              {(cornerDetail?.overtakes || []).map((o: any) => (
+                <div key={o.overtake_id} className="apex-well px-2.5 py-1.5 flex items-center justify-between text-xs">
+                  <span className="font-mono-num">
+                    <strong className="text-[#00D2BE]">{o.attacker}</strong> &gt; {o.defender} ({o.season} R{o.round_number} L{o.lap_number})
+                  </span>
+                  <span className="font-mono-num text-[11px] text-[#94A3B8]">
+                    Orig T{o.origin_corner ?? "?"} → T{o.completion_corner ?? "?"}
+                  </span>
+                </div>
+              ))}
+              {(cornerDetail?.overtakes || []).length === 0 && (
+                <div className="text-xs text-[#64748B]">No telemetry-verified passes attributed to this corner yet.</div>
+              )}
+            </div>
+
+            {/* Opportunity Creation Network Table */}
+            <div className="apex-label mb-1.5">CROSS-CORNER OPPORTUNITY ATTRIBUTION EDGES</div>
+            <div className="space-y-1 max-h-32 overflow-y-auto apex-scrollbar mb-3">
+              {(detail?.encounter_edges || []).slice(0, 6).map((e: any, idx: number) => (
+                <div key={idx} className="apex-well px-2.5 py-1 flex items-center justify-between text-xs font-mono-num">
+                  <span>
+                    Origin <strong className="text-[#10B981]">T{e.origin_corner}</strong> → Conversion <strong className="text-[#00D2BE]">T{e.conversion_corner}</strong>
+                  </span>
+                  <span className="text-[#94A3B8]">
+                    {e.converted_count}/{e.total_encounters} conv
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            {/* Seasonal Corner Trend & Incidents */}
+            {(cornerDetail?.seasonal_metrics || []).length > 0 && (
+              <>
+                <div className="apex-label mb-1.5">SEASONAL CORNER TREND</div>
+                <div className="space-y-1 max-h-32 overflow-y-auto apex-scrollbar mb-3">
+                  {cornerDetail.seasonal_metrics.map((sm: any) => (
+                    <div key={`${sm.season}-${sm.round_number}`} className="apex-well px-2.5 py-1 flex items-center justify-between text-[11px] font-mono-num">
+                      <span className="text-[#EDF2F7]">{sm.season} {sm.race_name}</span>
+                      <span className="text-[#94A3B8]">
+                        Min {sm.min_speed_p50?.toFixed(0) ?? "--"} · Exit {sm.exit_speed_p50?.toFixed(0) ?? "--"} km/h · {sm.genuine_overtakes_count} passes
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+
+            {(cornerDetail?.incidents || []).length > 0 && (
+              <>
+                <div className="apex-label mb-1.5 text-[#EF4444]">RECORDED CORNER INCIDENTS</div>
+                <div className="space-y-1 max-h-28 overflow-y-auto apex-scrollbar">
+                  {cornerDetail.incidents.map((inc: any) => (
+                    <div key={inc.incident_id} className="apex-well px-2.5 py-1 text-[11px] text-[#94A3B8]">
+                      <span className="font-mono-num text-[#F87171] mr-1.5">{inc.season} L{inc.lap_number ?? "?"} {inc.driver_code}</span>
+                      {inc.incident_type}
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

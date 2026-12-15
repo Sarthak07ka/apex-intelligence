@@ -1,0 +1,38 @@
+[
+  {
+    "width": 375,
+    "name": "Race Replay Studio",
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "width": 375,
+    "name": "Tyre Research",
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "width": 375,
+    "name": "Strategy Intelligence",
+    "overflow": true,
+    "errors": []
+  },
+  {
+    "width": 1280,
+    "name": "Race Replay Studio",
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "width": 1280,
+    "name": "Tyre Research",
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "width": 1280,
+    "name": "Strategy Intelligence",
+    "overflow": true,
+    "errors": []
+  }
+]

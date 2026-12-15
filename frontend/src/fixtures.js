@@ -1,0 +1,7 @@
+// Isolated fictional development observations. Never historical F1 evidence.
+export const drivers=[{number:11,name:'Car A',color:'#f26d50'},{number:22,name:'Car B',color:'#70d4cf'}];
+export const points=Array.from({length:240},(_,i)=>{let t=i/239*Math.PI*2,r=1+.18*Math.sin(t*3)+.12*Math.cos(t*5);return {X:430+300*Math.cos(t)*r,Y:230+145*Math.sin(t)*r}});
+export const layout={geometry:{type:'synthetic_development_line',points,units:'source_coordinate_units'},registered_corners:[],evidence:'synthetic_development_fixture'};
+export const samples=Array.from({length:120},(_,i)=>({observed_at:new Date(Date.UTC(2000,0,1,0,0,i)).toISOString(),driver:11,observation:{speed:Math.round(210+65*Math.sin(i*.14)+25*Math.cos(i*.5)),throttle:Math.round(55+45*Math.sin(i*.14)),brake:i%28<7?100:0,n_gear:3+i%5}}));
+export const telemetry={channel:'car_data',start:samples[0].observed_at,end:'2000-01-01T00:02:00Z',samples,next_offset:null,evidence:'synthetic_development_fixture'};
+export const cases=[{id:'DEV-01',title:'Approach & overlap',offset:28,detail:'Two fictional cars approach a constrained section. Inspect the sampled speed difference; this does not establish closing speed.'},{id:'DEV-02',title:'Exit opportunity',offset:65,detail:'Development scenario for comparing throttle recovery and trajectory. No historical pass or cause is asserted.'},{id:'DEV-03',title:'Evidence gap',offset:96,detail:'A deliberately incomplete observation illustrates uncertainty. A gap must remain visible rather than be interpolated.'}];

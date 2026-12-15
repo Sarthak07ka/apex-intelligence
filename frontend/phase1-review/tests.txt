@@ -1,0 +1,19 @@
+✔ unknown numeric channels stay null; zero remains valid (6.536027ms)
+✔ race routes preserve numeric driver identifiers and encode UTC (1.067816ms)
+✔ 404 and network failure remain different (0.661125ms)
+✔ rejects malformed response without silently loading fixtures (0.194984ms)
+✔ cancel propagates abort (0.397147ms)
+✔ prior observation expires across unknown gap and never takes future (0.859564ms)
+✔ window is bounded inclusive start exclusive end (1.241115ms)
+✔ race switch aborts and rejects stale responses (0.979249ms)
+✔ buffers adjacent windows and bounds retained memory (0.397112ms)
+✔ flat identical pace costs exactly pit loss (1.243264ms)
+✔ reject invalid horizon (0.532762ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 205.16574

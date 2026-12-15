@@ -1,0 +1,13 @@
+
+> apex-intelligence-ui@1.0.0 build
+> vite build
+
+vite v6.4.6 building for production...
+transforming...
+✓ 1591 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.42 kB │ gzip:   0.30 kB
+dist/assets/index-DdFOOUVE.css   22.12 kB │ gzip:   6.01 kB
+dist/assets/index-BYNfsS0i.js   859.17 kB │ gzip: 232.84 kB
+✓ built in 4.37s

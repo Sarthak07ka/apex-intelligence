@@ -1,0 +1,9 @@
+# Backend resume checkpoint
+
+Authoritative base: reconciliation/backend eebde21595412b223f00d7b2b1e5def2b9a0dd83. Latest backend checkpoint: backend/correctness-phase1 0ae9d515e588c139dd2dcf0bc1c8cfd4db75fe5a. Backend expansion is paused for frontend takeover. Production approval remains withheld.
+
+Completed at 0ae9d51: backtests refuse unapproved predictions before data/artifact reads; research query builder applies development boundary to dataset rows and aggregates; replay interpolation requires bracketing gaps <=2.5s and exact timestamps for observed labels. Two execution-guard tests and 14 existing targeted tests passed. Defect register: docs/phase1/DEFECT_REGISTER.md.
+
+Unfinished: physically isolated development store; remaining training and prediction entry points; race-versioned corner registration; stationary-car contamination and overlapping windows; independently verify 611 null-braking exclusions; Sepang/Madring identity and geometry; failed acquisition partitions; replay retirement, pit, red-flag, race-switch, timestamp and boundary adversarial tests. No historical outputs were regenerated. Missing V5 ledger remains missing. Existing exposure ledgers and reports must not be reset or interpreted as restored blindness.
+
+Resume in a dedicated backend branch from 0ae9d51, preserving frontend changes through reviewed contracts. Use APEX_DATA_DIR pointing to an isolated development store, PYTHONPATH=$PWD/backend, and the existing Python environment. Targeted command: python -m pytest backend/tests/test_phase1_execution_guard.py backend/tests/test_strategy_and_live.py backend/tests/test_api_integration.py backend/tests/test_p0_p1_audit_remediations.py -q. Do not run training, exhausted validation or protected holdout queries. Full history and audit packages remain in Downloads; Antigravity's original research workspace is read only.
