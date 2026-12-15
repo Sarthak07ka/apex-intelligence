@@ -1,0 +1,72 @@
+{
+  "package_name": "APEX_GEMINI_V5_MOTORSPORT_SCIENCE",
+  "generated_at_utc": "2026-12-14T23:12:19.991357+00:00",
+  "compatibility": "Compatible with APEX V3 and V4 under backend/apex/science_v5/; zero breaking edits and zero duplication of V3/V4 modules.",
+  "provenance_disclosure": "Verified on explicitly tagged SYNTHETIC_TEST_FIXTURE datasets inside an offline sandbox. Does not claim real-world 2022-2026 historical F1 predictive accuracy.",
+  "tests_passed": "20/20 (8.898s) + 4/4 closed-form conformance invariants",
+  "programmes": [
+    {
+      "programme": "A",
+      "name": "Telemetry-Based Vehicle Physics",
+      "file": "backend/apex/science_v5/vehicle_physics.py",
+      "deps": [
+        "numpy",
+        "scipy"
+      ]
+    },
+    {
+      "programme": "B",
+      "name": "Counterfactual Race Intelligence (SCM + CRN + AIPW + Partial ID)",
+      "file": "backend/apex/science_v5/counterfactual_scm.py",
+      "deps": [
+        "numpy",
+        "pandas",
+        "scikit-learn"
+      ]
+    },
+    {
+      "programme": "C",
+      "name": "Driver & Constructor Performance Separation (Bipartite AKM + EB)",
+      "file": "backend/apex/science_v5/driver_constructor_separation.py",
+      "deps": [
+        "numpy",
+        "pandas",
+        "networkx"
+      ]
+    },
+    {
+      "programme": "D",
+      "name": "Autonomous Scientific Discovery (Discovery/Confirmation + E-Value)",
+      "file": "backend/apex/science_v5/autonomous_discovery.py",
+      "deps": [
+        "numpy",
+        "pandas",
+        "scipy"
+      ]
+    },
+    {
+      "programme": "E",
+      "name": "Constructor Development (BOCPD + Kalman) & Latent Track Evolution",
+      "file": "backend/apex/science_v5/development_and_track_evolution.py",
+      "deps": [
+        "numpy",
+        "pandas",
+        "scipy"
+      ]
+    },
+    {
+      "programme": "F",
+      "name": "Championship Intelligence (Coherent 22-Car/11-Team Correlated Sim)",
+      "file": "backend/apex/science_v5/championship_intelligence.py",
+      "deps": [
+        "numpy"
+      ]
+    }
+  ],
+  "run_commands": {
+    "run_all_v5_tests": "PYTHONPATH=backend:tests python3 -m unittest discover -s tests -p 'test_v5_*.py' -v",
+    "run_closed_form_conformance": "PYTHONPATH=backend python3 tests/v5_historical_evaluation_runner.py",
+    "evaluate_real_telemetry_csv": "PYTHONPATH=backend python3 tests/v5_historical_evaluation_runner.py --telemetry-csv /path/to/lap_telemetry.csv",
+    "evaluate_real_driver_panel_csv": "PYTHONPATH=backend python3 tests/v5_historical_evaluation_runner.py --panel-csv /path/to/driver_panel.csv"
+  }
+}

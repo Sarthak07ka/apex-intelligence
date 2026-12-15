@@ -19,3 +19,6 @@ data/
 
 # OS
 .DS_Store
+
+# Local external research archives
+.local_packages/

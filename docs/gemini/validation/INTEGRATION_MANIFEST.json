@@ -1,0 +1,48 @@
+{
+  "package_name": "APEX_GEMINI_INDEPENDENT_VALIDATION_FRAMEWORK",
+  "generated_at_utc": "2026-12-15T08:29:46.397549+00:00",
+  "criteria_spec_version": "1.0.0-frozen",
+  "frozen_criteria_sha256": "c200aa9118dd28b4d3e7649018e25620f4ad5a583011a20b1455c920305987c6",
+  "github_target_repo": "https://github.com/sarthakkanodiaugtbm2030-sudo/apex-intelligence",
+  "github_target_branch": "research/validation",
+  "github_push_status": "UNAVAILABLE_IN_OFFLINE_NO_EGRESS_SANDBOX_DELIVERED_VIA_DRIVE_WITH_EXACT_GIT_COMMANDS",
+  "provenance_boundary": "All executed tests and example reports ran on explicitly tagged SYNTHETIC_TEST_FIXTURE and SYNTHETIC_DEFECT_INJECTION datasets; zero real-world F1 predictive accuracy is claimed.",
+  "executed_verification": {
+    "unittest_suite": "16/16 PASSED (29.409s)",
+    "clean_synthetic_families": "10/10 (0 defects, all capped at RESEARCH_ONLY)",
+    "defect_injection_scenarios": "12/12 (all_12_defects_detected=True)",
+    "adv10a_15_seed_audit": {
+      "stationary_null_fpr": "0/15 (0.0)",
+      "true_deterioration_power": "15/15 (1.0)"
+    }
+  },
+  "modules": [
+    "backend/apex/validation/__init__.py",
+    "backend/apex/validation/adversarial_suite.py",
+    "backend/apex/validation/cli.py",
+    "backend/apex/validation/historical_splits.py",
+    "backend/apex/validation/metrics_and_stats.py",
+    "backend/apex/validation/model_evaluators.py",
+    "backend/apex/validation/promotion_registry.py",
+    "backend/apex/validation/reporting.py",
+    "backend/apex/validation/schemas.py",
+    "backend/apex/validation/synthetic_fixtures.py"
+  ],
+  "tests": [
+    "tests/test_val_01_evaluators_and_frozen_criteria.py",
+    "tests/test_val_02_adversarial_12_defects_and_adv10a_fpr.py",
+    "tests/test_val_03_historical_splits_and_persistent_holdout.py",
+    "tests/test_val_04_registry_provenance_and_cli.py",
+    "tests/test_val_05_blind_adversarial_stress.py"
+  ],
+  "docs": [
+    "docs/INDEPENDENT_REVIEW_RESPONSES.md",
+    "docs/INTEGRATION_GUIDE_ANTIGRAVITY.md",
+    "docs/MATHEMATICAL_METHODOLOGY.md",
+    "docs/MODEL_ACCEPTANCE_CRITERIA.md"
+  ],
+  "schemas": [
+    "schemas/FROZEN_ACCEPTANCE_CRITERIA_V1.json",
+    "schemas/apex_validation_schemas.json"
+  ]
+}

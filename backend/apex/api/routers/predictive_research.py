@@ -5,9 +5,11 @@ from typing import Any, Dict, Optional
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
+import hashlib
 import json
+from pathlib import Path
 
-from apex.api.deps import get_duck, get_sqlite
+from apex.api.deps import get_duck, get_sqlite, sanitize_nonfinite_json
 from apex.config import settings
 from apex.contracts import INTEGRATION_CONTRACT_REGISTRY
 from apex.live.archiver import LiveSessionArchiver
@@ -47,7 +49,45 @@ class WorkspaceSaveRequest(BaseModel):
 def list_models(target: Optional[str] = None) -> dict:
     sqlite = get_sqlite()
     models = sqlite.list_models(target=target)
-    return {"count": len(models), "models": models}
+    provenance_path = settings.apex_registry_dir / "model_provenance_report.json"
+    try:
+        provenance_rows = json.loads(provenance_path.read_text(encoding="utf-8")).get("artifacts", [])
+        provenance_by_name = {Path(row["file"]).name: row for row in provenance_rows}
+    except (OSError, ValueError, KeyError, TypeError):
+        provenance_by_name = {}
+    verified_models = []
+    for m in models:
+        entry = dict(m)
+        art_p = Path(str(entry.get("artifact_path") or "")) if entry.get("artifact_path") else None
+        prov_ok = False
+        art_sha = None
+        if art_p is not None and art_p.exists() and art_p.is_file():
+            try:
+                digest = hashlib.sha256()
+                with art_p.open("rb") as artifact:
+                    for chunk in iter(lambda: artifact.read(1024 * 1024), b""):
+                        digest.update(chunk)
+                art_sha = digest.hexdigest()
+                proof = provenance_by_name.get(art_p.name, {})
+                prov = proof.get("provenance", {})
+                prov_ok = bool(
+                    proof.get("sha256") == art_sha
+                    and prov.get("model_id") == entry.get("model_id")
+                    and prov.get("dataset_sha256")
+                    and prov.get("codex_audit_excluded") is True
+                )
+                if prov_ok:
+                    entry["embedded_provenance"] = prov
+            except (OSError, ValueError, TypeError):
+                prov_ok = False
+        entry["provenance_verified"] = prov_ok
+        entry["artifact_sha256"] = art_sha
+        if entry.get("stage") == "OPERATIONAL" and not prov_ok:
+            entry["effective_stage"] = "UNVERIFIED_PROVENANCE"
+        else:
+            entry["effective_stage"] = entry.get("stage")
+        verified_models.append(entry)
+    return sanitize_nonfinite_json({"count": len(verified_models), "models": verified_models})
 
 
 @router.get("/predictive/backtest")
@@ -58,7 +98,8 @@ def run_backtest(
     freeze_record: bool = False,
 ) -> dict:
     bt = HistoricalBacktester(get_sqlite(), get_duck())
-    return bt.run_lap_backtest(season, round_number, lap_number, freeze_record=freeze_record)
+    res = bt.run_lap_backtest(season, round_number, lap_number, freeze_record=freeze_record)
+    return sanitize_nonfinite_json(res)
 
 
 @router.get("/predictive/prospective")

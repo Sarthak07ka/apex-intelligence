@@ -1,0 +1,104 @@
+{
+  "updated_at_utc": "2026-12-15T09:25:18.185826+00:00",
+  "branch": "backend/development",
+  "base_commit": "eff96db",
+  "completed": [
+    "Milestone 1 confirmed pushed",
+    "V4.1, V5 and independent validation modules integrated with package SHA-256 manifests verified",
+    "P1 model provenance API guarded by SHA-256 metadata without request-time unpickling",
+    "Persistent holdout ledger cumulative across model families with serialized writes",
+    "Observed-data operational validation requires persistent ledger and registry via CLI",
+    "V5 observed lap-panel identifiability run"
+  ],
+  "pending": [
+    "Finish ongoing 2025 telemetry job, then remaining 2025 and 2026 telemetry through resumable pipeline",
+    "Reprocess historical analytics and refresh coverage after acquisition",
+    "Prepare genuine model prediction exports matching frozen criteria; run independent observed-data validation",
+    "Retrain only after acquisition and integrity verification; evaluate on sealed chronological holdout",
+    "Final backend release candidate independent audit"
+  ],
+  "tests": {
+    "full_backend_pytest": "95 passed, 0 failed",
+    "v5_closed_form": "4/4 passed",
+    "observed_v5_panel": "2247 driver-race rows from 115 races; descriptive identifiability only"
+  },
+  "historical_coverage": {
+    "last_committed_report": {
+      "2022": {
+        "races": 22,
+        "results_races": 22,
+        "lap_races": 22,
+        "telemetry_races": 22,
+        "rc_races": 22,
+        "wx_races": 22,
+        "total_laps": 23577,
+        "total_telemetry_rows": 18497818,
+        "holdout_races": 0
+      },
+      "2023": {
+        "races": 22,
+        "results_races": 22,
+        "lap_races": 22,
+        "telemetry_races": 22,
+        "rc_races": 22,
+        "wx_races": 22,
+        "total_laps": 24479,
+        "total_telemetry_rows": 8081247,
+        "holdout_races": 0
+      },
+      "2024": {
+        "races": 24,
+        "results_races": 24,
+        "lap_races": 24,
+        "telemetry_races": 24,
+        "rc_races": 24,
+        "wx_races": 24,
+        "total_laps": 26629,
+        "total_telemetry_rows": 8267184,
+        "holdout_races": 0
+      },
+      "2025": {
+        "races": 24,
+        "results_races": 24,
+        "lap_races": 24,
+        "telemetry_races": 3,
+        "rc_races": 24,
+        "wx_races": 24,
+        "total_laps": 26265,
+        "total_telemetry_rows": 1031340,
+        "holdout_races": 2
+      },
+      "2026": {
+        "races": 23,
+        "results_races": 23,
+        "lap_races": 23,
+        "telemetry_races": 1,
+        "rc_races": 23,
+        "wx_races": 23,
+        "total_laps": 26907,
+        "total_telemetry_rows": 342870,
+        "holdout_races": 23
+      }
+    },
+    "current_local_telemetry_parquet_races": 81,
+    "current_local_telemetry_by_season": {
+      "2022": 22,
+      "2023": 22,
+      "2024": 24,
+      "2025": 12,
+      "2026": 1
+    },
+    "note": "Telemetry file count is live and may increase; race coverage report is last generated snapshot."
+  },
+  "model_validation_status": "No operational promotion from integrated Gemini packages. Package evidence synthetic; real observed panel analysis is descriptive, not predictive.",
+  "active_background_jobs": [
+    {
+      "pid": 50088,
+      "command": "backend/scripts/expand_all_remaining_telemetry.py --phase openf1_tel --seasons 2025 --telemetry-limit 11"
+    }
+  ],
+  "latest_git_commit_before_checkpoint": "eff96db",
+  "blockers": [
+    "No frozen, independently scored observed prediction export yet for Gemini independent validation; do not treat model metadata or descriptive panel as proof of predictive skill."
+  ]
+}

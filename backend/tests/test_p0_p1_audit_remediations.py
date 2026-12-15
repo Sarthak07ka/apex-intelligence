@@ -478,3 +478,33 @@ def test_p1_hardening_censoring_bounds_conflict_abstention_and_json_finiteness(t
     cleaned = sanitize_nonfinite_json({"x": float("nan"), "y": [1.0, float("inf"), float("-inf")], "ok": 42})
     assert cleaned == {"x": None, "y": [1.0, None, None], "ok": 42}
     json.dumps(cleaned, allow_nan=False)
+
+    # 4. Operational model missing .pkl proof is downgraded to UNVERIFIED_PROVENANCE cleanly
+    import hashlib
+    from apex.api import deps
+    from apex.api.routers import predictive_research
+    iso_sql = SQLiteStore(tmp_path / "prov_ops.db")
+    bad_art = tmp_path / "missing_art.pkl"
+    good_art = tmp_path / "good_art.pkl"
+    good_art.write_bytes(b"opaque model bytes; listing must not deserialize")
+    registry_dir = tmp_path / "registry"
+    registry_dir.mkdir()
+    (registry_dir / "model_provenance_report.json").write_text(json.dumps({"artifacts": [{"file": str(good_art), "sha256": hashlib.sha256(good_art.read_bytes()).hexdigest(), "provenance": {"model_id": "m_good", "dataset_sha256": "abc123", "codex_audit_excluded": True}}]}))
+    iso_sql.register_model({"model_id": "m_bad", "model_family": "HGB", "target": "overtake_3laps", "version": "1", "stage": "OPERATIONAL", "metrics": {}, "artifact_path": str(bad_art), "release_gate_passed": True})
+    iso_sql.register_model({"model_id": "m_good", "model_family": "HGB", "target": "overtake_3laps", "version": "1", "stage": "OPERATIONAL", "metrics": {}, "artifact_path": str(good_art), "release_gate_passed": True})
+    orig_sql = deps._sqlite
+    orig_registry = predictive_research.settings.apex_registry_dir
+    try:
+        deps._sqlite = iso_sql
+        predictive_research.settings.apex_registry_dir = registry_dir
+        client = TestClient(app)
+        resp = client.get("/api/v1/predictive/models")
+        assert resp.status_code == 200
+        by_id = {m["model_id"]: m for m in resp.json()["models"]}
+        assert by_id["m_bad"]["provenance_verified"] is False
+        assert by_id["m_bad"]["effective_stage"] == "UNVERIFIED_PROVENANCE"
+        assert by_id["m_good"]["provenance_verified"] is True
+        assert by_id["m_good"]["effective_stage"] == "OPERATIONAL"
+    finally:
+        deps._sqlite = orig_sql
+        predictive_research.settings.apex_registry_dir = orig_registry
