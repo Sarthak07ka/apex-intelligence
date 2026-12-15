@@ -1,0 +1,223 @@
+{
+  "generated_at_utc": "2026-12-15T10:45:32.884542+00:00",
+  "checkpoint_kind": "BACKEND_RELEASE_CANDIDATE_FOR_INDEPENDENT_REVIEW",
+  "independent_approval": "NOT_GRANTED",
+  "final_audit_holdout": "SEALED_NOT_QUERIED_BY_DEVELOPMENT_EXPORT",
+  "historical_coverage": {
+    "2022": {
+      "races": 22,
+      "results_races": 22,
+      "lap_races": 22,
+      "telemetry_races": 22,
+      "rc_races": 22,
+      "wx_races": 22,
+      "total_laps": 23577,
+      "total_telemetry_rows": 18497818,
+      "holdout_races": 0
+    },
+    "2023": {
+      "races": 22,
+      "results_races": 22,
+      "lap_races": 22,
+      "telemetry_races": 22,
+      "rc_races": 22,
+      "wx_races": 22,
+      "total_laps": 24479,
+      "total_telemetry_rows": 8081247,
+      "holdout_races": 0
+    },
+    "2024": {
+      "races": 24,
+      "results_races": 24,
+      "lap_races": 24,
+      "telemetry_races": 24,
+      "rc_races": 24,
+      "wx_races": 24,
+      "total_laps": 26629,
+      "total_telemetry_rows": 8267184,
+      "holdout_races": 0
+    },
+    "2025": {
+      "races": 24,
+      "results_races": 24,
+      "lap_races": 24,
+      "telemetry_races": 24,
+      "rc_races": 24,
+      "wx_races": 24,
+      "total_laps": 26265,
+      "total_telemetry_rows": 8188978,
+      "holdout_races": 2
+    },
+    "2026": {
+      "races": 23,
+      "results_races": 23,
+      "lap_races": 23,
+      "telemetry_races": 23,
+      "rc_races": 23,
+      "wx_races": 23,
+      "total_laps": 26907,
+      "total_telemetry_rows": 9190992,
+      "holdout_races": 23
+    }
+  },
+  "telemetry_parquet_races_by_season": {
+    "2022": 22,
+    "2023": 22,
+    "2024": 24,
+    "2025": 24,
+    "2026": 23
+  },
+  "telemetry_parquet_rows_by_season": {
+    "2022": 18497818,
+    "2023": 8081247,
+    "2024": 8267184,
+    "2025": 8188978,
+    "2026": 9190992
+  },
+  "analytical_db_counts": {
+    "races": 115,
+    "laps": 127857,
+    "results": 2344
+  },
+  "sqlite_integrity": "ok",
+  "telemetry_missingness": {
+    "telemetry_races_measured": 115,
+    "mean_speed_nan_pct": 0.0,
+    "mean_xy_nan_pct": 0.734,
+    "mean_brake_nan_pct": 0.0
+  },
+  "model_validation": {
+    "next_lap_time": {
+      "recommended_state": "FAILED_VALIDATION",
+      "test_rows": 10674,
+      "test_races": 11,
+      "baseline_comparisons": {
+        "fuel_adjusted_persistence": {
+          "model_mean": 1.5368,
+          "baseline_mean": 1.75836,
+          "mean_improvement": 0.22156,
+          "relative_skill": 0.126,
+          "improvement_ci95": [
+            -0.06953,
+            0.39454
+          ],
+          "cluster_bootstrap_p_value": 0.06484,
+          "race_wilcoxon_p_value": 0.02686,
+          "ci95_strictly_beats_baseline": false,
+          "point_beats_baseline": true,
+          "race_clusters": 11,
+          "status": "VALID_RACE_CLUSTER_COMPARISON"
+        },
+        "expanding_ols_linear": {
+          "model_mean": 1.5368,
+          "baseline_mean": 1.7775,
+          "mean_improvement": 0.24071,
+          "relative_skill": 0.1354,
+          "improvement_ci95": [
+            -0.14643,
+            0.48957
+          ],
+          "cluster_bootstrap_p_value": 0.09975,
+          "race_wilcoxon_p_value": 0.0874,
+          "ci95_strictly_beats_baseline": false,
+          "point_beats_baseline": true,
+          "race_clusters": 11,
+          "status": "VALID_RACE_CLUSTER_COMPARISON"
+        }
+      },
+      "calibration": {
+        "pi90_coverage_audit": {
+          "coverage": 0.8898,
+          "ci95": [
+            0.844,
+            0.9204
+          ],
+          "se": 0.0203,
+          "n": 10674,
+          "race_clusters": 11,
+          "method": "RACE_CLUSTER_BOOTSTRAP_WITH_WILSON_ENVELOPE"
+        },
+        "mean_pi90_width_s": 2.9614
+      }
+    },
+    "overtake_3laps": {
+      "recommended_state": "RESEARCH_ONLY",
+      "test_rows": 6250,
+      "test_races": 11,
+      "baseline_comparisons": {
+        "model_mean": 0.06438,
+        "baseline_mean": 0.08097,
+        "mean_improvement": 0.01659,
+        "relative_skill": 0.2049,
+        "improvement_ci95": [
+          0.0089,
+          0.02578
+        ],
+        "cluster_bootstrap_p_value": 0.00249,
+        "race_wilcoxon_p_value": 0.00098,
+        "ci95_strictly_beats_baseline": true,
+        "point_beats_baseline": true,
+        "race_clusters": 11,
+        "status": "VALID_RACE_CLUSTER_COMPARISON"
+      },
+      "calibration": {
+        "ece_model": 0.03211,
+        "ece_baseline": 0.02679
+      }
+    },
+    "top10_finish": {
+      "recommended_state": "RESEARCH_ONLY",
+      "test_rows": 12086,
+      "test_races": 11,
+      "baseline_comparisons": {
+        "model_mean": 0.11632,
+        "baseline_mean": 0.12482,
+        "mean_improvement": 0.0085,
+        "relative_skill": 0.0681,
+        "improvement_ci95": [
+          -0.00017,
+          0.01823
+        ],
+        "cluster_bootstrap_p_value": 0.02993,
+        "race_wilcoxon_p_value": 0.12012,
+        "ci95_strictly_beats_baseline": false,
+        "point_beats_baseline": true,
+        "race_clusters": 11,
+        "status": "VALID_RACE_CLUSTER_COMPARISON"
+      },
+      "calibration": {
+        "ece_model": 0.02111,
+        "ece_baseline": 0.07466
+      }
+    }
+  },
+  "validation_scope": "Development 2025 R12-R22 only; independent final holdout untouched",
+  "regression": {
+    "passed": 97,
+    "warnings": 118
+  },
+  "openapi_path_count": 49,
+  "api_benchmark_ms": {
+    "api_overview_ms": 144.25,
+    "api_races_ms": 26.13,
+    "api_replay_300s_ms": 1059.04,
+    "api_telemetry_compare_ms": 65.81,
+    "strategy_sim_200mc_ms": 97.08,
+    "api_backtest_cold_ms": 401.97,
+    "api_backtest_warm_ms": 289.17,
+    "sqlite_duckdb_mb": 22.57,
+    "parquet_telemetry_mb": 698.55
+  },
+  "limitations": [
+    "Gemini frozen independent criteria directly applied only to next-lap family; single-target overtake and top-10 outputs have no matching frozen schema.",
+    "No independent final-holdout review or operational predictive approval.",
+    "Provider provenance verified by local ingestion records, not independent FIA adjudication of each event."
+  ],
+  "pipeline_state": {
+    "acquire_2025": "complete",
+    "acquire_2026": "complete",
+    "process": "complete",
+    "coverage_and_integrity": "complete",
+    "regression": "complete"
+  }
+}

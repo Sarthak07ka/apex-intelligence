@@ -37,22 +37,22 @@
       "races": 24,
       "results_races": 24,
       "lap_races": 24,
-      "telemetry_races": 3,
+      "telemetry_races": 24,
       "rc_races": 24,
       "wx_races": 24,
       "total_laps": 26265,
-      "total_telemetry_rows": 1031340,
+      "total_telemetry_rows": 8188978,
       "holdout_races": 2
     },
     "2026": {
       "races": 23,
       "results_races": 23,
       "lap_races": 23,
-      "telemetry_races": 1,
+      "telemetry_races": 23,
       "rc_races": 23,
       "wx_races": 23,
       "total_laps": 26907,
-      "total_telemetry_rows": 342870,
+      "total_telemetry_rows": 9190992,
       "holdout_races": 23
     }
   },
@@ -1344,14 +1344,14 @@
       "is_codex_holdout": false,
       "results": 20,
       "laps": 1129,
-      "telemetry_rows": 0,
+      "telemetry_rows": 350940,
       "race_control": 93,
       "weather": 158,
       "overtakes": 337,
       "encounters": 186,
       "valid_intervals_pct": 98.3,
       "valid_compounds_pct": 99.9,
-      "tel_speed_nan_pct": null
+      "tel_speed_nan_pct": 0.0
     },
     {
       "season": 2025,
@@ -1362,14 +1362,14 @@
       "is_codex_holdout": false,
       "results": 20,
       "laps": 899,
-      "telemetry_rows": 0,
+      "telemetry_rows": 314480,
       "race_control": 67,
       "weather": 142,
       "overtakes": 112,
       "encounters": 97,
       "valid_intervals_pct": 97.3,
       "valid_compounds_pct": 99.9,
-      "tel_speed_nan_pct": null
+      "tel_speed_nan_pct": 0.0
     },
     {
       "season": 2025,
@@ -1380,14 +1380,14 @@
       "is_codex_holdout": false,
       "results": 20,
       "laps": 559,
-      "telemetry_rows": 0,
+      "telemetry_rows": 330400,
       "race_control": 78,
       "weather": 149,
       "overtakes": 45,
       "encounters": 33,
       "valid_intervals_pct": 92.8,
       "valid_compounds_pct": 99.5,
-      "tel_speed_nan_pct": null
+      "tel_speed_nan_pct": 0.0
     },
     {
       "season": 2025,
@@ -1398,14 +1398,14 @@
       "is_codex_holdout": false,
       "results": 20,
       "laps": 1207,
-      "telemetry_rows": 0,
+      "telemetry_rows": 330860,
       "race_control": 46,
       "weather": 150,
       "overtakes": 202,
       "encounters": 169,
       "valid_intervals_pct": 98.8,
       "valid_compounds_pct": 99.8,
-      "tel_speed_nan_pct": null
+      "tel_speed_nan_pct": 0.0
     },
     {
       "season": 2025,
@@ -1416,14 +1416,14 @@
       "is_codex_holdout": false,
       "results": 20,
       "laps": 1425,
-      "telemetry_rows": 0,
+      "telemetry_rows": 350140,
       "race_control": 198,
       "weather": 160,
       "overtakes": 93,
       "encounters": 94,
       "valid_intervals_pct": 98.6,
       "valid_compounds_pct": 99.9,
-      "tel_speed_nan_pct": null
+      "tel_speed_nan_pct": 0.0
     },
     {
       "season": 2025,
@@ -1434,14 +1434,14 @@
       "is_codex_holdout": false,
       "results": 19,
       "laps": 1204,
-      "telemetry_rows": 0,
+      "telemetry_rows": 316502,
       "race_control": 102,
       "weather": 155,
       "overtakes": 208,
       "encounters": 127,
       "valid_intervals_pct": 99.0,
       "valid_compounds_pct": 99.8,
-      "tel_speed_nan_pct": null
+      "tel_speed_nan_pct": 0.0
     },
     {
       "season": 2025,
@@ -1452,14 +1452,14 @@
       "is_codex_holdout": false,
       "results": 20,
       "laps": 1349,
-      "telemetry_rows": 0,
+      "telemetry_rows": 348180,
       "race_control": 98,
       "weather": 167,
       "overtakes": 199,
       "encounters": 164,
       "valid_intervals_pct": 99.3,
       "valid_compounds_pct": 99.8,
-      "tel_speed_nan_pct": null
+      "tel_speed_nan_pct": 0.0
     },
     {
       "season": 2025,
@@ -1470,14 +1470,14 @@
       "is_codex_holdout": false,
       "results": 20,
       "laps": 1128,
-      "telemetry_rows": 0,
+      "telemetry_rows": 356700,
       "race_control": 119,
       "weather": 161,
       "overtakes": 181,
       "encounters": 112,
       "valid_intervals_pct": 97.2,
       "valid_compounds_pct": 99.9,
-      "tel_speed_nan_pct": null
+      "tel_speed_nan_pct": 0.0
     },
     {
       "season": 2025,
@@ -1488,14 +1488,14 @@
       "is_codex_holdout": false,
       "results": 20,
       "laps": 827,
-      "telemetry_rows": 0,
+      "telemetry_rows": 341860,
       "race_control": 158,
       "weather": 155,
       "overtakes": 214,
       "encounters": 109,
       "valid_intervals_pct": 97.8,
       "valid_compounds_pct": 99.6,
-      "tel_speed_nan_pct": null
+      "tel_speed_nan_pct": 0.0
     },
     {
       "season": 2025,
@@ -1506,14 +1506,14 @@
       "is_codex_holdout": false,
       "results": 20,
       "laps": 879,
-      "telemetry_rows": 0,
+      "telemetry_rows": 481120,
       "race_control": 117,
       "weather": 223,
       "overtakes": 118,
       "encounters": 102,
       "valid_intervals_pct": 97.8,
       "valid_compounds_pct": 100.0,
-      "tel_speed_nan_pct": null
+      "tel_speed_nan_pct": 0.0
     },
     {
       "season": 2025,
@@ -1524,14 +1524,14 @@
       "is_codex_holdout": false,
       "results": 20,
       "laps": 1369,
-      "telemetry_rows": 0,
+      "telemetry_rows": 303280,
       "race_control": 95,
       "weather": 136,
       "overtakes": 185,
       "encounters": 147,
       "valid_intervals_pct": 97.0,
       "valid_compounds_pct": 99.9,
-      "tel_speed_nan_pct": null
+      "tel_speed_nan_pct": 0.0
     },
     {
       "season": 2025,
@@ -1542,14 +1542,14 @@
       "is_codex_holdout": false,
       "results": 20,
       "laps": 1365,
-      "telemetry_rows": 0,
+      "telemetry_rows": 344980,
       "race_control": 110,
       "weather": 159,
       "overtakes": 180,
       "encounters": 175,
       "valid_intervals_pct": 96.1,
       "valid_compounds_pct": 99.9,
-      "tel_speed_nan_pct": null
+      "tel_speed_nan_pct": 0.0
     },
     {
       "season": 2025,
@@ -1560,14 +1560,14 @@
       "is_codex_holdout": false,
       "results": 20,
       "laps": 976,
-      "telemetry_rows": 0,
+      "telemetry_rows": 296120,
       "race_control": 73,
       "weather": 144,
       "overtakes": 151,
       "encounters": 103,
       "valid_intervals_pct": 94.7,
       "valid_compounds_pct": 99.9,
-      "tel_speed_nan_pct": null
+      "tel_speed_nan_pct": 0.0
     },
     {
       "season": 2025,
@@ -1578,14 +1578,14 @@
       "is_codex_holdout": false,
       "results": 20,
       "laps": 968,
-      "telemetry_rows": 0,
+      "telemetry_rows": 349900,
       "race_control": 73,
       "weather": 156,
       "overtakes": 109,
       "encounters": 88,
       "valid_intervals_pct": 98.6,
       "valid_compounds_pct": 100.0,
-      "tel_speed_nan_pct": null
+      "tel_speed_nan_pct": 0.0
     },
     {
       "season": 2025,
@@ -1596,14 +1596,14 @@
       "is_codex_holdout": false,
       "results": 20,
       "laps": 1229,
-      "telemetry_rows": 0,
+      "telemetry_rows": 343040,
       "race_control": 121,
       "weather": 161,
       "overtakes": 160,
       "encounters": 126,
       "valid_intervals_pct": 96.7,
       "valid_compounds_pct": 100.0,
-      "tel_speed_nan_pct": null
+      "tel_speed_nan_pct": 0.0
     },
     {
       "season": 2025,
@@ -1614,14 +1614,14 @@
       "is_codex_holdout": false,
       "results": 20,
       "laps": 1067,
-      "telemetry_rows": 0,
+      "telemetry_rows": 336920,
       "race_control": 81,
       "weather": 154,
       "overtakes": 139,
       "encounters": 112,
       "valid_intervals_pct": 97.6,
       "valid_compounds_pct": 99.9,
-      "tel_speed_nan_pct": null
+      "tel_speed_nan_pct": 0.0
     },
     {
       "season": 2025,
@@ -1632,14 +1632,14 @@
       "is_codex_holdout": false,
       "results": 20,
       "laps": 1266,
-      "telemetry_rows": 0,
+      "telemetry_rows": 355180,
       "race_control": 78,
       "weather": 162,
       "overtakes": 174,
       "encounters": 135,
       "valid_intervals_pct": 96.4,
       "valid_compounds_pct": 99.7,
-      "tel_speed_nan_pct": null
+      "tel_speed_nan_pct": 0.0
     },
     {
       "season": 2025,
@@ -1650,14 +1650,14 @@
       "is_codex_holdout": false,
       "results": 20,
       "laps": 1252,
-      "telemetry_rows": 0,
+      "telemetry_rows": 335800,
       "race_control": 58,
       "weather": 152,
       "overtakes": 308,
       "encounters": 182,
       "valid_intervals_pct": 97.2,
       "valid_compounds_pct": 99.8,
-      "tel_speed_nan_pct": null
+      "tel_speed_nan_pct": 0.0
     },
     {
       "season": 2025,
@@ -1668,14 +1668,14 @@
       "is_codex_holdout": false,
       "results": 20,
       "laps": 888,
-      "telemetry_rows": 0,
+      "telemetry_rows": 313596,
       "race_control": 63,
       "weather": 141,
       "overtakes": 115,
       "encounters": 84,
       "valid_intervals_pct": 98.3,
       "valid_compounds_pct": 99.8,
-      "tel_speed_nan_pct": null
+      "tel_speed_nan_pct": 0.0
     },
     {
       "season": 2025,
@@ -1686,14 +1686,14 @@
       "is_codex_holdout": true,
       "results": 20,
       "laps": 1070,
-      "telemetry_rows": 0,
+      "telemetry_rows": 321100,
       "race_control": 81,
       "weather": 149,
       "overtakes": 136,
       "encounters": 85,
       "valid_intervals_pct": 96.1,
       "valid_compounds_pct": 99.6,
-      "tel_speed_nan_pct": null
+      "tel_speed_nan_pct": 0.0
     },
     {
       "season": 2025,
@@ -1704,14 +1704,14 @@
       "is_codex_holdout": true,
       "results": 20,
       "laps": 1156,
-      "telemetry_rows": 0,
+      "telemetry_rows": 336540,
       "race_control": 109,
       "weather": 154,
       "overtakes": 238,
       "encounters": 193,
       "valid_intervals_pct": 98.2,
       "valid_compounds_pct": 100.0,
-      "tel_speed_nan_pct": null
+      "tel_speed_nan_pct": 0.0
     },
     {
       "season": 2026,
@@ -1740,14 +1740,14 @@
       "is_codex_holdout": true,
       "results": 22,
       "laps": 924,
-      "telemetry_rows": 0,
+      "telemetry_rows": 371778,
       "race_control": 88,
       "weather": 152,
       "overtakes": 153,
       "encounters": 150,
       "valid_intervals_pct": 97.5,
       "valid_compounds_pct": 99.7,
-      "tel_speed_nan_pct": null
+      "tel_speed_nan_pct": 0.0
     },
     {
       "season": 2026,
@@ -1758,14 +1758,14 @@
       "is_codex_holdout": true,
       "results": 22,
       "laps": 1108,
-      "telemetry_rows": 0,
+      "telemetry_rows": 382030,
       "race_control": 49,
       "weather": 156,
       "overtakes": 116,
       "encounters": 152,
       "valid_intervals_pct": 97.2,
       "valid_compounds_pct": 99.8,
-      "tel_speed_nan_pct": null
+      "tel_speed_nan_pct": 0.0
     },
     {
       "season": 2026,
@@ -1776,14 +1776,14 @@
       "is_codex_holdout": true,
       "results": 22,
       "laps": 1042,
-      "telemetry_rows": 0,
+      "telemetry_rows": 374946,
       "race_control": 178,
       "weather": 168,
       "overtakes": 140,
       "encounters": 112,
       "valid_intervals_pct": 98.9,
       "valid_compounds_pct": 99.6,
-      "tel_speed_nan_pct": null
+      "tel_speed_nan_pct": 0.0
     },
     {
       "season": 2026,
@@ -1794,14 +1794,14 @@
       "is_codex_holdout": true,
       "results": 22,
       "laps": 1212,
-      "telemetry_rows": 0,
+      "telemetry_rows": 379236,
       "race_control": 287,
       "weather": 160,
       "overtakes": 136,
       "encounters": 87,
       "valid_intervals_pct": 98.8,
       "valid_compounds_pct": 99.6,
-      "tel_speed_nan_pct": null
+      "tel_speed_nan_pct": 0.0
     },
     {
       "season": 2026,
@@ -1812,14 +1812,14 @@
       "is_codex_holdout": true,
       "results": 22,
       "laps": 1452,
-      "telemetry_rows": 0,
+      "telemetry_rows": 491964,
       "race_control": 269,
       "weather": 208,
       "overtakes": 74,
       "encounters": 89,
       "valid_intervals_pct": 97.5,
       "valid_compounds_pct": 99.6,
-      "tel_speed_nan_pct": null
+      "tel_speed_nan_pct": 0.0
     },
     {
       "season": 2026,
@@ -1830,14 +1830,14 @@
       "is_codex_holdout": true,
       "results": 22,
       "laps": 1241,
-      "telemetry_rows": 0,
+      "telemetry_rows": 364936,
       "race_control": 179,
       "weather": 150,
       "overtakes": 210,
       "encounters": 114,
       "valid_intervals_pct": 94.9,
       "valid_compounds_pct": 99.4,
-      "tel_speed_nan_pct": null
+      "tel_speed_nan_pct": 0.0
     },
     {
       "season": 2026,
@@ -1848,14 +1848,14 @@
       "is_codex_holdout": true,
       "results": 22,
       "laps": 1342,
-      "telemetry_rows": 0,
+      "telemetry_rows": 357016,
       "race_control": 213,
       "weather": 149,
       "overtakes": 175,
       "encounters": 113,
       "valid_intervals_pct": 98.3,
       "valid_compounds_pct": 99.7,
-      "tel_speed_nan_pct": null
+      "tel_speed_nan_pct": 0.0
     },
     {
       "season": 2026,
@@ -1866,14 +1866,14 @@
       "is_codex_holdout": true,
       "results": 22,
       "laps": 1114,
-      "telemetry_rows": 0,
+      "telemetry_rows": 368214,
       "race_control": 250,
       "weather": 156,
       "overtakes": 133,
       "encounters": 100,
       "valid_intervals_pct": 98.4,
       "valid_compounds_pct": 99.7,
-      "tel_speed_nan_pct": null
+      "tel_speed_nan_pct": 0.0
     },
     {
       "season": 2026,
@@ -1884,14 +1884,14 @@
       "is_codex_holdout": true,
       "results": 22,
       "laps": 875,
-      "telemetry_rows": 0,
+      "telemetry_rows": 353854,
       "race_control": 151,
       "weather": 146,
       "overtakes": 121,
       "encounters": 110,
       "valid_intervals_pct": 98.7,
       "valid_compounds_pct": 99.8,
-      "tel_speed_nan_pct": null
+      "tel_speed_nan_pct": 0.0
     },
     {
       "season": 2026,
@@ -1902,14 +1902,14 @@
       "is_codex_holdout": true,
       "results": 22,
       "laps": 1432,
-      "telemetry_rows": 0,
+      "telemetry_rows": 382624,
       "race_control": 81,
       "weather": 156,
       "overtakes": 189,
       "encounters": 132,
       "valid_intervals_pct": 98.0,
       "valid_compounds_pct": 99.8,
-      "tel_speed_nan_pct": null
+      "tel_speed_nan_pct": 0.0
     },
     {
       "season": 2026,
@@ -1920,14 +1920,14 @@
       "is_codex_holdout": true,
       "results": 22,
       "laps": 1372,
-      "telemetry_rows": 0,
+      "telemetry_rows": 470602,
       "race_control": 333,
       "weather": 191,
       "overtakes": 212,
       "encounters": 138,
       "valid_intervals_pct": 99.1,
       "valid_compounds_pct": 99.7,
-      "tel_speed_nan_pct": null
+      "tel_speed_nan_pct": 0.0
     },
     {
       "season": 2026,
@@ -1938,14 +1938,14 @@
       "is_codex_holdout": true,
       "results": 22,
       "laps": 1055,
-      "telemetry_rows": 0,
+      "telemetry_rows": 424072,
       "race_control": 158,
       "weather": 176,
       "overtakes": 153,
       "encounters": 74,
       "valid_intervals_pct": 98.2,
       "valid_compounds_pct": 99.7,
-      "tel_speed_nan_pct": null
+      "tel_speed_nan_pct": 0.0
     },
     {
       "season": 2026,
@@ -1956,14 +1956,14 @@
       "is_codex_holdout": true,
       "results": 22,
       "laps": 1109,
-      "telemetry_rows": 0,
+      "telemetry_rows": 388568,
       "race_control": 185,
       "weather": 161,
       "overtakes": 94,
       "encounters": 75,
       "valid_intervals_pct": 97.2,
       "valid_compounds_pct": 99.6,
-      "tel_speed_nan_pct": null
+      "tel_speed_nan_pct": 0.0
     },
     {
       "season": 2026,
@@ -1974,14 +1974,14 @@
       "is_codex_holdout": true,
       "results": 22,
       "laps": 983,
-      "telemetry_rows": 0,
+      "telemetry_rows": 396770,
       "race_control": 141,
       "weather": 168,
       "overtakes": 103,
       "encounters": 96,
       "valid_intervals_pct": 99.2,
       "valid_compounds_pct": 99.3,
-      "tel_speed_nan_pct": null
+      "tel_speed_nan_pct": 0.0
     },
     {
       "season": 2026,
@@ -1992,14 +1992,14 @@
       "is_codex_holdout": true,
       "results": 22,
       "laps": 1145,
-      "telemetry_rows": 0,
+      "telemetry_rows": 617496,
       "race_control": 328,
       "weather": 254,
       "overtakes": 343,
       "encounters": 173,
       "valid_intervals_pct": 97.8,
       "valid_compounds_pct": 99.7,
-      "tel_speed_nan_pct": null
+      "tel_speed_nan_pct": 0.0
     },
     {
       "season": 2026,
@@ -2010,14 +2010,14 @@
       "is_codex_holdout": true,
       "results": 22,
       "laps": 1240,
-      "telemetry_rows": 0,
+      "telemetry_rows": 399542,
       "race_control": 155,
       "weather": 160,
       "overtakes": 104,
       "encounters": 99,
       "valid_intervals_pct": 98.8,
       "valid_compounds_pct": 99.7,
-      "tel_speed_nan_pct": null
+      "tel_speed_nan_pct": 0.0
     },
     {
       "season": 2026,
@@ -2028,14 +2028,14 @@
       "is_codex_holdout": true,
       "results": 22,
       "laps": 1166,
-      "telemetry_rows": 0,
+      "telemetry_rows": 383636,
       "race_control": 173,
       "weather": 159,
       "overtakes": 176,
       "encounters": 114,
       "valid_intervals_pct": 98.2,
       "valid_compounds_pct": 99.7,
-      "tel_speed_nan_pct": null
+      "tel_speed_nan_pct": 0.0
     },
     {
       "season": 2026,
@@ -2046,14 +2046,14 @@
       "is_codex_holdout": true,
       "results": 22,
       "laps": 1369,
-      "telemetry_rows": 0,
+      "telemetry_rows": 476080,
       "race_control": 169,
       "weather": 205,
       "overtakes": 173,
       "encounters": 137,
       "valid_intervals_pct": 96.7,
       "valid_compounds_pct": 99.5,
-      "tel_speed_nan_pct": null
+      "tel_speed_nan_pct": 0.0
     },
     {
       "season": 2026,
@@ -2064,14 +2064,14 @@
       "is_codex_holdout": true,
       "results": 22,
       "laps": 1437,
-      "telemetry_rows": 0,
+      "telemetry_rows": 397274,
       "race_control": 212,
       "weather": 160,
       "overtakes": 217,
       "encounters": 163,
       "valid_intervals_pct": 97.9,
       "valid_compounds_pct": 99.9,
-      "tel_speed_nan_pct": null
+      "tel_speed_nan_pct": 0.0
     },
     {
       "season": 2026,
@@ -2082,14 +2082,14 @@
       "is_codex_holdout": true,
       "results": 22,
       "laps": 989,
-      "telemetry_rows": 0,
+      "telemetry_rows": 354024,
       "race_control": 110,
       "weather": 148,
       "overtakes": 190,
       "encounters": 248,
       "valid_intervals_pct": 96.2,
       "valid_compounds_pct": 99.8,
-      "tel_speed_nan_pct": null
+      "tel_speed_nan_pct": 0.0
     },
     {
       "season": 2026,
@@ -2100,14 +2100,14 @@
       "is_codex_holdout": true,
       "results": 22,
       "laps": 1135,
-      "telemetry_rows": 0,
+      "telemetry_rows": 346390,
       "race_control": 131,
       "weather": 144,
       "overtakes": 218,
       "encounters": 98,
       "valid_intervals_pct": 96.1,
       "valid_compounds_pct": 99.6,
-      "tel_speed_nan_pct": null
+      "tel_speed_nan_pct": 0.0
     },
     {
       "season": 2026,
@@ -2118,14 +2118,14 @@
       "is_codex_holdout": true,
       "results": 22,
       "laps": 1157,
-      "telemetry_rows": 0,
+      "telemetry_rows": 367070,
       "race_control": 163,
       "weather": 151,
       "overtakes": 199,
       "encounters": 129,
       "valid_intervals_pct": 98.1,
       "valid_compounds_pct": 99.8,
-      "tel_speed_nan_pct": null
+      "tel_speed_nan_pct": 0.0
     }
   ]
 }
