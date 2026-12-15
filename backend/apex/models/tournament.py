@@ -86,6 +86,16 @@ class PredictionTournamentEngine:
         return manifest
 
     def run_all(self) -> Dict[str, Any]:
+        manifest_path = self.registry_dir / "codex_audit_holdout.json"
+        if manifest_path.exists():
+            frozen = json.loads(manifest_path.read_text(encoding="utf-8"))
+            quarantined = set(frozen.get("quarantined_races") or [])
+            production_holdout = {f"2025-{rnd:02d}" for rnd in (23, 24)} | {f"2026-{rnd:02d}" for rnd in range(1, 24)}
+            if quarantined == production_holdout:
+                raise RuntimeError(
+                    "Tournament retraining is blocked: this implementation reads audit races before "
+                    "partitioning. Use a development-only SQL pipeline before running it again."
+                )
         laps_df = self.duck.query_df(
             "SELECT * FROM laps WHERE session_code='R' ORDER BY season, round_number, lap_number"
         )
