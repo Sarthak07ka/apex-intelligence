@@ -508,3 +508,38 @@ def test_p1_hardening_censoring_bounds_conflict_abstention_and_json_finiteness(t
     finally:
         deps._sqlite = orig_sql
         predictive_research.settings.apex_registry_dir = orig_registry
+
+
+def test_gemini_v4_1_v5_validation_integration_and_contracts(tmp_path: Path) -> None:
+    """Verify Gemini V4.1, V5, and Validation Framework contract status & finite validation endpoint."""
+    from fastapi.testclient import TestClient
+    from apex.api.main import app
+    from apex.api.routers import predictive_research
+    from apex.research_v4.tyre_cliff_forecaster import StateSpaceTyreCliffForecaster
+    from apex.science_v5.vehicle_physics import VehiclePhysicsEngine
+    from apex.validation.schemas import FROZEN_CRITERIA_SHA256
+
+    assert StateSpaceTyreCliffForecaster is not None
+    assert VehiclePhysicsEngine is not None
+    assert len(FROZEN_CRITERIA_SHA256) == 64
+
+    reg_dir = tmp_path / "reg"
+    reg_dir.mkdir()
+    (reg_dir / "v4_1_v5_real_validation.json").write_text(
+        json.dumps({"data_scope": "DEV_ONLY", "quarantined_codex_holdout_untouched": True, "score": 0.89}),
+        encoding="utf-8",
+    )
+    orig_reg = predictive_research.settings.apex_registry_dir
+    try:
+        predictive_research.settings.apex_registry_dir = reg_dir
+        c = TestClient(app)
+        rc = c.get("/api/v1/contracts").json()
+        assert rc["integrated_research_modules"]["gemini_v4_1"]["status"] == "INTEGRATED"
+        assert rc["integrated_research_modules"]["gemini_v5"]["status"] == "INTEGRATED"
+        assert rc["integrated_research_modules"]["independent_validation_framework"]["status"] == "INTEGRATED"
+
+        rv = c.get("/api/v1/research/v4-1-v5-validation").json()
+        assert rv["quarantined_codex_holdout_untouched"] is True
+        assert rv["score"] == 0.89
+    finally:
+        predictive_research.settings.apex_registry_dir = orig_reg

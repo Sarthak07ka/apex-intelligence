@@ -21,9 +21,9 @@
         "backend/tests/test_db_and_manifest.py",
         "backend/tests/test_p0_p1_audit_remediations.py"
       ],
-      "validation": "115/115 Grands Prix results, laps, race control, and weather (100%: 127,857 laps across 2022-2026), 72/115 full telemetry Parquet races (36,220,459 rows: 22/22 2022, 22/22 2023, 24/24 2024, 3/24 2025, 1/23 2026), preserving NaN telemetry gaps and nullable Int16/boolean columns.",
+      "validation": "115/115 Grands Prix results, laps, race control, weather, corner metrics, and full telemetry Parquet races (100%: 127,857 laps and 52,226,219 telemetry rows across 2022-2026), preserving NaN telemetry gaps and nullable Int16/boolean columns.",
       "weaknesses": [
-        "21/24 2025 races (R04-R24) and 22/23 2026 races (R02-R23) await OpenF1 car+location telemetry acquisition (laps/stints/weather/RC/results are 100% present)."
+        "madring (2026 R14) and sepang (2026 R16) circuit geometries use telemetry-sampled racing lines (source='telemetry_sampled_racing_line', registration_uncertainty_m=15.0)."
       ],
       "blockers": []
     },

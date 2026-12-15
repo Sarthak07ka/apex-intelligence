@@ -1,0 +1,339 @@
+{
+  "criteria_spec_version": "1.0.0-frozen",
+  "frozen_criteria_sha256": "c200aa9118dd28b4d3e7649018e25620f4ad5a583011a20b1455c920305987c6",
+  "canonical_payload": {
+    "criteria": {
+      "anomaly_and_autonomous_discovery": {
+        "invariants": [
+          "fdr_controlled_at_or_below_ceiling",
+          "negative_results_preserved"
+        ],
+        "lower_is_better": true,
+        "mandatory_baselines": [
+          "naive_2sigma_or_unadjusted_p05"
+        ],
+        "max_ece": null,
+        "max_era_skill_drop": 0.1,
+        "min_race_clusters": 4,
+        "min_samples": 80,
+        "min_skill_over_baseline": 0.05,
+        "model_family": "anomaly_and_autonomous_discovery",
+        "pi90_coverage_band": null,
+        "primary_metric": "empirical_fdr",
+        "require_ci_beats_baseline": false,
+        "required_columns": [
+          "race_id",
+          "season",
+          "record_id",
+          "p_value",
+          "fdr_q_value",
+          "flagged_model",
+          "flagged_naive_baseline",
+          "y_true_anomaly"
+        ]
+      },
+      "championship_forecasting": {
+        "invariants": [
+          "title_probs_sum_to_1_per_snapshot",
+          "points_accounting_consistent"
+        ],
+        "lower_is_better": true,
+        "mandatory_baselines": [
+          "static_standings_extrapolation",
+          "uncorrelated_teammate_sim"
+        ],
+        "max_ece": 0.1,
+        "max_era_skill_drop": 0.15,
+        "min_race_clusters": 4,
+        "min_samples": 40,
+        "min_skill_over_baseline": 0.03,
+        "model_family": "championship_forecasting",
+        "pi90_coverage_band": null,
+        "primary_metric": "title_brier",
+        "require_ci_beats_baseline": false,
+        "required_columns": [
+          "race_id",
+          "season",
+          "entity_id",
+          "entity_type",
+          "y_won_title",
+          "p_title_model",
+          "p_title_static_baseline",
+          "pred_expected_pts",
+          "y_final_pts"
+        ]
+      },
+      "competing_risks_attack_defence": {
+        "invariants": [
+          "simplex_conservation_lt_1e-4",
+          "explicit_censoring_handling",
+          "ipcw_weighted_ece"
+        ],
+        "lower_is_better": true,
+        "mandatory_baselines": [
+          "aalen_johansen_marginal_cif"
+        ],
+        "max_ece": 0.1,
+        "max_era_skill_drop": 0.1,
+        "min_race_clusters": 5,
+        "min_samples": 150,
+        "min_skill_over_baseline": 0.05,
+        "model_family": "competing_risks_attack_defence",
+        "pi90_coverage_band": null,
+        "primary_metric": "ipcw_pass_brier",
+        "require_ci_beats_baseline": true,
+        "required_columns": [
+          "race_id",
+          "season",
+          "circuit_id",
+          "duration_steps",
+          "event_cause",
+          "cif_pass",
+          "cif_defend",
+          "cif_pit",
+          "cif_sc",
+          "surv_ongoing",
+          "base_cif_pass",
+          "base_cif_defend",
+          "base_cif_pit",
+          "base_cif_sc"
+        ]
+      },
+      "driver_constructor_separation": {
+        "invariants": [
+          "bipartite_identifiability_audited"
+        ],
+        "lower_is_better": true,
+        "mandatory_baselines": [
+          "raw_driver_mean",
+          "car_season_only_mean"
+        ],
+        "max_ece": null,
+        "max_era_skill_drop": 0.15,
+        "min_race_clusters": 5,
+        "min_samples": 120,
+        "min_skill_over_baseline": 0.05,
+        "model_family": "driver_constructor_separation",
+        "pi90_coverage_band": null,
+        "primary_metric": "rmse_s",
+        "require_ci_beats_baseline": true,
+        "required_columns": [
+          "race_id",
+          "season",
+          "circuit_id",
+          "driver_id",
+          "constructor_id",
+          "y_pace_residual_s",
+          "pred_pace_residual_s",
+          "base_raw_driver_s",
+          "base_car_only_s"
+        ]
+      },
+      "next_lap_time": {
+        "invariants": [
+          "pi90_low_le_high",
+          "pi90_coverage_consistent_with_84_95"
+        ],
+        "lower_is_better": true,
+        "mandatory_baselines": [
+          "fuel_adjusted_persistence",
+          "expanding_ols_linear"
+        ],
+        "max_ece": null,
+        "max_era_skill_drop": 0.15,
+        "min_race_clusters": 5,
+        "min_samples": 200,
+        "min_skill_over_baseline": 0.03,
+        "model_family": "next_lap_time",
+        "pi90_coverage_band": [
+          0.84,
+          0.95
+        ],
+        "primary_metric": "mae_s",
+        "require_ci_beats_baseline": true,
+        "required_columns": [
+          "race_id",
+          "season",
+          "circuit_id",
+          "lap_number",
+          "y_lap_time_s",
+          "pred_lap_time_s",
+          "pi90_low_s",
+          "pi90_high_s",
+          "base_persistence_s",
+          "base_ols_s"
+        ]
+      },
+      "opponent_pit_stop": {
+        "invariants": [
+          "final_lap_zero_strategic_pit_hazard",
+          "prob_in_0_1"
+        ],
+        "lower_is_better": true,
+        "mandatory_baselines": [
+          "compound_median_pit_window_kernel"
+        ],
+        "max_ece": 0.06,
+        "max_era_skill_drop": 0.1,
+        "min_race_clusters": 5,
+        "min_samples": 250,
+        "min_skill_over_baseline": 0.02,
+        "model_family": "opponent_pit_stop",
+        "pi90_coverage_band": null,
+        "primary_metric": "brier",
+        "require_ci_beats_baseline": true,
+        "required_columns": [
+          "race_id",
+          "season",
+          "circuit_id",
+          "lap_number",
+          "laps_remaining",
+          "y_pitted",
+          "p_pit",
+          "base_p_pit"
+        ]
+      },
+      "overtaking_multi_horizon": {
+        "invariants": [
+          "horizon_monotonicity_zero_violations",
+          "causal_timestamp_order"
+        ],
+        "lower_is_better": true,
+        "mandatory_baselines": [
+          "horizon_climatology",
+          "independent_per_horizon_logit"
+        ],
+        "max_ece": 0.08,
+        "max_era_skill_drop": 0.1,
+        "min_race_clusters": 5,
+        "min_samples": 150,
+        "min_skill_over_baseline": 0.05,
+        "model_family": "overtaking_multi_horizon",
+        "pi90_coverage_band": null,
+        "primary_metric": "mean_horizon_brier",
+        "require_ci_beats_baseline": true,
+        "required_columns": [
+          "race_id",
+          "season",
+          "circuit_id",
+          "forecast_ts_s",
+          "outcome_ts_s",
+          "p_next_corner",
+          "p_next_sector",
+          "p_next_lap",
+          "p_next_3_laps",
+          "y_next_corner",
+          "y_next_sector",
+          "y_next_lap",
+          "y_next_3_laps",
+          "base_p_next_corner",
+          "base_p_next_sector",
+          "base_p_next_lap",
+          "base_p_next_3_laps"
+        ]
+      },
+      "race_strategy_simulation": {
+        "invariants": [
+          "win_le_podium_le_points",
+          "doubly_stochastic_rank_conservation"
+        ],
+        "lower_is_better": true,
+        "mandatory_baselines": [
+          "static_current_order",
+          "uncoupled_pace_rollout"
+        ],
+        "max_ece": 0.09,
+        "max_era_skill_drop": 0.12,
+        "min_race_clusters": 5,
+        "min_samples": 100,
+        "min_skill_over_baseline": 0.05,
+        "model_family": "race_strategy_simulation",
+        "pi90_coverage_band": null,
+        "primary_metric": "mean_rps",
+        "require_ci_beats_baseline": true,
+        "required_columns": [
+          "race_id",
+          "season",
+          "circuit_id",
+          "driver_id",
+          "actual_rank_0idx",
+          "pred_win_prob",
+          "pred_podium_prob",
+          "pred_points_prob",
+          "rps_model",
+          "rps_static_baseline",
+          "rps_uncoupled_baseline"
+        ]
+      },
+      "regulation_era_transfer": {
+        "invariants": [
+          "zero_validation_reuse",
+          "race_grouped_chronological_isolation"
+        ],
+        "lower_is_better": true,
+        "mandatory_baselines": [
+          "source_only_zero_shot",
+          "target_only",
+          "unweighted_pooled"
+        ],
+        "max_ece": 0.09,
+        "max_era_skill_drop": 0.1,
+        "min_race_clusters": 4,
+        "min_samples": 120,
+        "min_skill_over_baseline": 0.02,
+        "model_family": "regulation_era_transfer",
+        "pi90_coverage_band": null,
+        "primary_metric": "target_holdout_brier",
+        "require_ci_beats_baseline": true,
+        "required_columns": [
+          "race_id",
+          "season",
+          "circuit_id",
+          "y_true",
+          "p_transfer",
+          "p_source_only",
+          "p_target_only",
+          "p_unweighted_pooled"
+        ]
+      },
+      "tyre_degradation_and_cliff": {
+        "invariants": [
+          "pi90_coverage_consistent_with_84_95",
+          "cliff_prob_in_0_1"
+        ],
+        "lower_is_better": true,
+        "mandatory_baselines": [
+          "compound_age_cliff_climatology",
+          "expanding_ols_pace"
+        ],
+        "max_ece": 0.09,
+        "max_era_skill_drop": 0.12,
+        "min_race_clusters": 5,
+        "min_samples": 180,
+        "min_skill_over_baseline": 0.05,
+        "model_family": "tyre_degradation_and_cliff",
+        "pi90_coverage_band": [
+          0.84,
+          0.95
+        ],
+        "primary_metric": "cliff_brier",
+        "require_ci_beats_baseline": true,
+        "required_columns": [
+          "race_id",
+          "season",
+          "circuit_id",
+          "tyre_age",
+          "y_lap_time_s",
+          "pred_lap_time_s",
+          "pi90_low_s",
+          "pi90_high_s",
+          "base_ols_s",
+          "y_cliff_3laps",
+          "p_cliff_3laps",
+          "base_p_cliff_3laps"
+        ]
+      }
+    },
+    "criteria_spec_version": "1.0.0-frozen"
+  }
+}

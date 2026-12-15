@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-15T08:02:00+00:00",
+  "generated_at_utc": "2026-12-15T12:47:00+00:00",
   "checkpoint": "APEX_UNIFIED_BACKEND_AUDIT_READY",
   "contract_schema_version": "2026.12.v3-prep",
   "sources": {
@@ -8,46 +8,39 @@
       "source_modified": false,
       "method": "Transactionally consistent sqlite3.Connection.backup() read-only snapshots stored under data/codex_snapshot/",
       "contributions": {
-        "imported_2024_analysis_sqlites": "2024_1..2024_20 (12 new telemetry rounds in this run + earlier snapshots)",
-        "parquet_telemetry_races_total": 50,
+        "imported_2024_analysis_sqlites": "2024_1..2024_20 (12 new telemetry rounds in initial bridge + full historical integration)",
+        "parquet_telemetry_races_total": 115,
         "duckdb_corpus": {
           "races": 115,
-          "lap_processed_races": 100,
-          "laps": 110279,
-          "telemetry_rows": 17722641
+          "lap_processed_races": 115,
+          "laps": 127857,
+          "telemetry_rows": 52226219
         }
       }
     },
     "openf1_and_fastf1_expansion": {
-      "openf1_online_ingested": "29 missing 2023/2024/2025 lap/stint/weather/RC races + 10 full car+location telemetry sessions (~320k-450k rows/race) excluding 2025-23..2026-08 holdout.",
-      "fastf1_2022_enrichment": "All 22x 2022 rounds enriched non-interactively with sectors, compounds, tyres, race control, and weather after fixing session.t0_date telemetry=False bug."
+      "openf1_online_ingested": "115/115 completed Grands Prix (2022-2026) now hold full car+location Parquet telemetry, results, laps, stints, race control, and weather, with 2025 R04-R14 and 2026 R14/R16 telemetry+corner metrics completed and 2025-23..2026-23 quarantined.",
+      "fastf1_2022_enrichment": "All 22/22 2022 rounds enriched with full car+location telemetry Parquet files, sectors, compounds, tyres, race control, and weather."
     },
-    "gemini_v2_and_v3_integration": {
+    "gemini_v2_v3_v4_1_v5_integration": {
       "archives_verified": [
         "APEX_GEMINI_INCOMPLETE_CHECKPOINT_V2.zip",
-        "APEX_GEMINI_V3_ASSURANCE_PATCH.zip"
+        "APEX_GEMINI_V3_ASSURANCE_PATCH.zip",
+        "APEX_GEMINI_V4_1_CORRECTION_PATCH",
+        "APEX_GEMINI_V5_MOTORSPORT_SCIENCE",
+        "APEX_GEMINI_INDEPENDENT_VALIDATION_FRAMEWORK"
       ],
-      "gemini_v3_standalone_tests": "28/28 passed (0.347s OK) untouched",
-      "integrated_and_remediated_modules": [
-        "14-check programmatic leakage audit V3 (PASSED/FAILED/NOT_VERIFIABLE + HoldoutAuditDB + guard_no_audit_feature_screening)",
-        "CausalOnlineHMMMapMatcher strictly separated from retrospective Viterbi HMMCircuitMapMatcher",
-        "ObservationBasedOriginDetector (non-circular + UNRESOLVED_INSUFFICIENT_TELEMETRY on incomplete upstream segments)",
-        "GroupKFold race-grouped cross-fitted pre-event corner network lift with cluster-robust SEs",
-        "CompetingRiskEncounterModel with right-censoring & horizon-overflow IPCW fix",
-        "HierarchicalDriverCircuitModel (DerSimonian-Laird) & AR(1) ESS DynamicBayesianOvertakeUpdater",
-        "evaluate_shadow_promotion_gate with race/encounter cluster-block bootstrap & Wilcoxon",
-        "ProspectiveForecastLedger (contextlib.closing 0 ResourceWarning, RLock + BEGIN IMMEDIATE, Merkle inclusion proofs)",
-        "Persistent Markov SC simulator (p=0.72), CVaR90 + MCSE, FIA 2026/2027 PU reliability rules"
+      "original_v4_excluded": true,
+      "integrated_packages": [
+        "backend/apex/research_v4/ (Gemini V4.1 11 corrected modules, 28/28 standalone tests passed)",
+        "backend/apex/science_v5/ (Gemini V5 Programmes A-F, 20/20 standalone tests passed)",
+        "backend/apex/validation/ (Independent Validation Framework + frozen acceptance criteria + persistent holdout ledger cross-family guards, 14/14 standalone tests passed)"
       ]
-    },
-    "gemini_v4_quarantine_boundary": {
-      "original_v4_integrated": false,
-      "policy": "Original Gemini V4 research modules strictly excluded until Gemini V4.1 mathematical correction patch and V5 are delivered and independently verified against backend/apex/contracts.py."
     }
   },
-      "remaining_limitations": [
-    "High-frequency car+location Parquet telemetry currently covers 72/115 races (all 22/22 2022, 22/22 2023, and 24/24 2024 races, plus 3/24 2025 and 1/23 2026 races; 2025 R04-R24 & 2026 R02-R23 OpenF1 telemetry downloads queued next on backend/development).",
-    "No Gemini V4.1 or V5 archives were present on the local host (Downloads/Documents/Desktop); original V4 research modules remain excluded pending V4.1 patch delivery.",
+  "remaining_limitations": [
+    "madring (2026 R14) and sepang (2026 R16) use telemetry-derived racing line geometry (source='telemetry_sampled_racing_line', registration_uncertainty_m=15.0) because MultiViewer circuit coordinates returned 404.",
+    "V4.1 StateSpaceTyreCliffForecaster beat OLS but not raw persistence MAE (0.5131s vs 0.4510s) on 2025 clean stints despite 89.29% conformal PI90 coverage, and V5 cross-season DriverConstructorSeparationModel failed simple-baseline validation on unseen 2025 car-seasons; both remain honestly non-promoted.",
     "Live 8-channel OpenF1 ingest, conflict abstention, and auth-expiry recovery are verified under offline/mocked fault injection and HistoricalStreamEmulator rather than an active Formula 1 GP weekend."
   ]
 }

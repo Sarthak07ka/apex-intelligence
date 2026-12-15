@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-15T10:44:35.795943+00:00",
+  "generated_at_utc": "2026-12-15T12:41:40.973108+00:00",
   "season_summary": {
     "2022": {
       "races": 22,
@@ -1299,7 +1299,7 @@
     "competing_risk_ipcw_exact_weights": true
   },
   "holdout_integrity": {
-    "frozen_at_utc": "2026-12-15T08:57:01.605222+00:00",
+    "frozen_at_utc": "2026-12-15T12:37:08.266265+00:00",
     "status": "UNTOUCHED_EXTERNAL_CODEX_AUDIT",
     "policy": "Excluded strictly from train, hyperparameter tuning, calibration, and internal holdout winner selection.",
     "quarantined_races": [
@@ -1361,7 +1361,7 @@
       "leakage_audit_passed": true,
       "artifact_path": "/Users/sarthakkanodia/.gemini/antigravity/scratch/apex-intelligence/data/models/out-hgb-v1.pkl",
       "notes": "Dynamic race-state Top-10 predictor (HistGradientBoosting).",
-      "created_at": "2026-12-15T08:57:11.404283+00:00",
+      "created_at": "2026-12-15T12:37:15.930127+00:00",
       "metrics": {
         "roc_auc": 0.9302,
         "pr_auc": 0.9325,
@@ -1370,7 +1370,7 @@
         "ece": 0.0086,
         "base_rate": 0.5442,
         "sample_size": 19838,
-        "latency_ms": 11.535,
+        "latency_ms": 10.46,
         "calibration_curve": [
           {
             "bin_mid": 0.062,
@@ -1457,7 +1457,7 @@
       "leakage_audit_passed": true,
       "artifact_path": "/Users/sarthakkanodia/.gemini/antigravity/scratch/apex-intelligence/data/models/out-logreg-v1.pkl",
       "notes": "Dynamic race-state Top-10 predictor (LogisticRegression).",
-      "created_at": "2026-12-15T08:57:11.402979+00:00",
+      "created_at": "2026-12-15T12:37:15.929272+00:00",
       "metrics": {
         "roc_auc": 0.9184,
         "pr_auc": 0.9223,
@@ -1466,7 +1466,7 @@
         "ece": 0.0248,
         "base_rate": 0.5442,
         "sample_size": 19838,
-        "latency_ms": 1.766,
+        "latency_ms": 1.083,
         "calibration_curve": [
           {
             "bin_mid": 0.062,
@@ -1553,7 +1553,7 @@
       "leakage_audit_passed": true,
       "artifact_path": null,
       "notes": "Logistic transform of current running position.",
-      "created_at": "2026-12-15T08:57:11.401749+00:00",
+      "created_at": "2026-12-15T12:37:15.928470+00:00",
       "metrics": {
         "roc_auc": 0.912,
         "pr_auc": 0.9105,
@@ -1562,7 +1562,7 @@
         "ece": 0.0592,
         "base_rate": 0.5442,
         "sample_size": 19838,
-        "latency_ms": 0.157,
+        "latency_ms": 0.111,
         "calibration_curve": [
           {
             "bin_mid": 0.062,
@@ -1625,14 +1625,14 @@
       "leakage_audit_passed": true,
       "artifact_path": "/Users/sarthakkanodia/.gemini/antigravity/scratch/apex-intelligence/data/models/lap-green-hgb-v1.pkl",
       "notes": "Native-NaN Histogram GBDT + Q10/Q90 (next_lap_conditional_green_ms).",
-      "created_at": "2026-12-15T08:57:10.383489+00:00",
+      "created_at": "2026-12-15T12:37:15.256719+00:00",
       "metrics": {
         "mae_ms": 637.1,
         "rmse_ms": 2744.1,
         "pi80_coverage": 0.8035,
         "pi80_width_ms": 2672.6,
         "sample_size": 16369,
-        "latency_ms": 57.68,
+        "latency_ms": 37.06,
         "val_mae_ms": 554.2,
         "dataset_sha256": "49f32661a0a92256d8c3f2b225860e33292bf09cfc0e97908124d43152168b2e"
       },
@@ -1659,14 +1659,14 @@
       "leakage_audit_passed": true,
       "artifact_path": "/Users/sarthakkanodia/.gemini/antigravity/scratch/apex-intelligence/data/models/lap-green-ridge-v1.pkl",
       "notes": "Imputer-in-pipeline linear + conformal PI80 (next_lap_conditional_green_ms).",
-      "created_at": "2026-12-15T08:57:10.382442+00:00",
+      "created_at": "2026-12-15T12:37:15.256047+00:00",
       "metrics": {
         "mae_ms": 1059.8,
         "rmse_ms": 2948.6,
         "pi80_coverage": 0.8077,
         "pi80_width_ms": 2505.7,
         "sample_size": 16369,
-        "latency_ms": 1.363,
+        "latency_ms": 1.001,
         "val_mae_ms": 1000.1,
         "dataset_sha256": "49f32661a0a92256d8c3f2b225860e33292bf09cfc0e97908124d43152168b2e"
       },
@@ -1693,14 +1693,14 @@
       "leakage_audit_passed": true,
       "artifact_path": null,
       "notes": "3-lap causal median pace baseline (next_lap_conditional_green_ms).",
-      "created_at": "2026-12-15T08:57:10.380853+00:00",
+      "created_at": "2026-12-15T12:37:15.255177+00:00",
       "metrics": {
         "mae_ms": 1396.9,
         "rmse_ms": 5586.5,
         "pi80_coverage": 0.7902,
         "pi80_width_ms": 1554.0,
         "sample_size": 16369,
-        "latency_ms": 0.03
+        "latency_ms": 0.019
       },
       "feature_schema": [
         "rolling3_median_ms"
@@ -1716,7 +1716,7 @@
       "leakage_audit_passed": true,
       "artifact_path": null,
       "notes": "Naive previous-lap persistence (next_lap_conditional_green_ms).",
-      "created_at": "2026-12-15T08:57:10.379694+00:00",
+      "created_at": "2026-12-15T12:37:15.254374+00:00",
       "metrics": {
         "mae_ms": 667.1,
         "rmse_ms": 2746.0,
@@ -1739,14 +1739,14 @@
       "leakage_audit_passed": true,
       "artifact_path": "/Users/sarthakkanodia/.gemini/antigravity/scratch/apex-intelligence/data/models/lap-uncond-hgb-v1.pkl",
       "notes": "Native-NaN Histogram GBDT + Q10/Q90 (next_lap_unconditional_ms).",
-      "created_at": "2026-12-15T08:57:08.115241+00:00",
+      "created_at": "2026-12-15T12:37:13.591484+00:00",
       "metrics": {
         "mae_ms": 1394.9,
         "rmse_ms": 5081.6,
         "pi80_coverage": 0.8144,
         "pi80_width_ms": 3975.4,
         "sample_size": 17455,
-        "latency_ms": 54.457,
+        "latency_ms": 35.318,
         "val_mae_ms": 925.7,
         "dataset_sha256": "35f713e7f7feced6aeaaa3113565e69e1111726eb84ad2020fdde01b17917eed"
       },
@@ -1773,14 +1773,14 @@
       "leakage_audit_passed": true,
       "artifact_path": "/Users/sarthakkanodia/.gemini/antigravity/scratch/apex-intelligence/data/models/lap-uncond-ridge-v1.pkl",
       "notes": "Imputer-in-pipeline linear + conformal PI80 (next_lap_unconditional_ms).",
-      "created_at": "2026-12-15T08:57:08.114182+00:00",
+      "created_at": "2026-12-15T12:37:13.590780+00:00",
       "metrics": {
         "mae_ms": 2154.4,
         "rmse_ms": 5621.8,
         "pi80_coverage": 0.7923,
         "pi80_width_ms": 3545.4,
         "sample_size": 17455,
-        "latency_ms": 0.993,
+        "latency_ms": 1.125,
         "val_mae_ms": 1790.6,
         "dataset_sha256": "35f713e7f7feced6aeaaa3113565e69e1111726eb84ad2020fdde01b17917eed"
       },
@@ -1807,14 +1807,14 @@
       "leakage_audit_passed": true,
       "artifact_path": null,
       "notes": "3-lap causal median pace baseline (next_lap_unconditional_ms).",
-      "created_at": "2026-12-15T08:57:08.113055+00:00",
+      "created_at": "2026-12-15T12:37:13.589975+00:00",
       "metrics": {
         "mae_ms": 2234.8,
         "rmse_ms": 7343.8,
         "pi80_coverage": 0.7805,
         "pi80_width_ms": 1954.0,
         "sample_size": 17455,
-        "latency_ms": 0.03
+        "latency_ms": 0.026
       },
       "feature_schema": [
         "rolling3_median_ms"
@@ -1830,7 +1830,7 @@
       "leakage_audit_passed": true,
       "artifact_path": null,
       "notes": "Naive previous-lap persistence (next_lap_unconditional_ms).",
-      "created_at": "2026-12-15T08:57:08.111613+00:00",
+      "created_at": "2026-12-15T12:37:13.589262+00:00",
       "metrics": {
         "mae_ms": 1430.6,
         "rmse_ms": 5459.6,
@@ -1853,7 +1853,7 @@
       "leakage_audit_passed": true,
       "artifact_path": "/Users/sarthakkanodia/.gemini/antigravity/scratch/apex-intelligence/data/models/ovt-ensemble-v1.pkl",
       "notes": "Val-tuned blend weights=(0.45, 0.55, 0.0).",
-      "created_at": "2026-12-15T08:57:05.907963+00:00",
+      "created_at": "2026-12-15T12:37:11.419627+00:00",
       "metrics": {
         "roc_auc": 0.8939,
         "pr_auc": 0.5416,
@@ -1862,7 +1862,7 @@
         "ece": 0.0285,
         "base_rate": 0.0913,
         "sample_size": 10097,
-        "latency_ms": 0.026,
+        "latency_ms": 0.015,
         "calibration_curve": [
           {
             "bin_mid": 0.062,
@@ -1984,7 +1984,7 @@
       "leakage_audit_passed": true,
       "artifact_path": "/Users/sarthakkanodia/.gemini/antigravity/scratch/apex-intelligence/data/models/ovt-competing-risk-v1.pkl",
       "notes": "Discrete-time cause-specific hazard over [h=1..3].",
-      "created_at": "2026-12-15T08:57:05.906835+00:00",
+      "created_at": "2026-12-15T12:37:11.418987+00:00",
       "metrics": {
         "roc_auc": 0.8695,
         "pr_auc": 0.477,
@@ -1993,7 +1993,7 @@
         "ece": 0.0354,
         "base_rate": 0.0913,
         "sample_size": 10097,
-        "latency_ms": 5.219,
+        "latency_ms": 3.099,
         "calibration_curve": [
           {
             "bin_mid": 0.062,
@@ -2115,7 +2115,7 @@
       "leakage_audit_passed": true,
       "artifact_path": "/Users/sarthakkanodia/.gemini/antigravity/scratch/apex-intelligence/data/models/ovt-extratrees-v1.pkl",
       "notes": "Randomized ExtraTrees ensemble.",
-      "created_at": "2026-12-15T08:57:05.905782+00:00",
+      "created_at": "2026-12-15T12:37:11.418392+00:00",
       "metrics": {
         "roc_auc": 0.8507,
         "pr_auc": 0.4586,
@@ -2124,7 +2124,7 @@
         "ece": 0.0581,
         "base_rate": 0.0913,
         "sample_size": 10097,
-        "latency_ms": 41.415,
+        "latency_ms": 29.34,
         "calibration_curve": [
           {
             "bin_mid": 0.062,
@@ -2205,7 +2205,7 @@
       "leakage_audit_passed": true,
       "artifact_path": "/Users/sarthakkanodia/.gemini/antigravity/scratch/apex-intelligence/data/models/ovt-hgb-v1.pkl",
       "notes": "Native-NaN Histogram GBDT.",
-      "created_at": "2026-12-15T08:57:05.904532+00:00",
+      "created_at": "2026-12-15T12:37:11.417732+00:00",
       "metrics": {
         "roc_auc": 0.896,
         "pr_auc": 0.546,
@@ -2214,7 +2214,7 @@
         "ece": 0.0239,
         "base_rate": 0.0913,
         "sample_size": 10097,
-        "latency_ms": 27.792,
+        "latency_ms": 10.456,
         "calibration_curve": [
           {
             "bin_mid": 0.062,
@@ -2336,7 +2336,7 @@
       "leakage_audit_passed": true,
       "artifact_path": "/Users/sarthakkanodia/.gemini/antigravity/scratch/apex-intelligence/data/models/ovt-rf-v1.pkl",
       "notes": "Depth-constrained Random Forest with missingness flags.",
-      "created_at": "2026-12-15T08:57:05.902816+00:00",
+      "created_at": "2026-12-15T12:37:11.416976+00:00",
       "metrics": {
         "roc_auc": 0.89,
         "pr_auc": 0.5375,
@@ -2345,7 +2345,7 @@
         "ece": 0.0389,
         "base_rate": 0.0913,
         "sample_size": 10097,
-        "latency_ms": 39.283,
+        "latency_ms": 28.787,
         "calibration_curve": [
           {
             "bin_mid": 0.062,
@@ -2438,7 +2438,7 @@
       "leakage_audit_passed": true,
       "artifact_path": "/Users/sarthakkanodia/.gemini/antigravity/scratch/apex-intelligence/data/models/ovt-logreg-v1.pkl",
       "notes": "Imputer-in-pipeline regularized logistic model.",
-      "created_at": "2026-12-15T08:57:05.901743+00:00",
+      "created_at": "2026-12-15T12:37:11.416387+00:00",
       "metrics": {
         "roc_auc": 0.8659,
         "pr_auc": 0.4741,
@@ -2447,7 +2447,7 @@
         "ece": 0.0303,
         "base_rate": 0.0913,
         "sample_size": 10097,
-        "latency_ms": 1.231,
+        "latency_ms": 1.063,
         "calibration_curve": [
           {
             "bin_mid": 0.062,
@@ -2552,7 +2552,7 @@
       "leakage_audit_passed": true,
       "artifact_path": null,
       "notes": "Domain heuristic combining gap & closing speed.",
-      "created_at": "2026-12-15T08:57:05.900452+00:00",
+      "created_at": "2026-12-15T12:37:11.415663+00:00",
       "metrics": {
         "roc_auc": 0.8077,
         "pr_auc": 0.2683,
@@ -2561,7 +2561,7 @@
         "ece": 0.1718,
         "base_rate": 0.0913,
         "sample_size": 10097,
-        "latency_ms": 0.115,
+        "latency_ms": 0.092,
         "calibration_curve": [
           {
             "bin_mid": 0.062,
@@ -2637,7 +2637,7 @@
       "leakage_audit_passed": true,
       "artifact_path": null,
       "notes": "Constant historical base-rate benchmark.",
-      "created_at": "2026-12-15T08:57:05.899097+00:00",
+      "created_at": "2026-12-15T12:37:11.414908+00:00",
       "metrics": {
         "roc_auc": 0.5,
         "pr_auc": 0.0913,
@@ -2646,7 +2646,7 @@
         "ece": 0.0241,
         "base_rate": 0.0913,
         "sample_size": 10097,
-        "latency_ms": 0.005,
+        "latency_ms": 0.004,
         "calibration_curve": [
           {
             "bin_mid": 0.062,
@@ -2714,7 +2714,7 @@
     {
       "finding_id": "RES-002",
       "status": "VALIDATED",
-      "n": 2273,
+      "n": 3605,
       "q_bh": 2e-06
     },
     {
@@ -2736,6 +2736,6 @@
       "championship_forecasting",
       "autonomous_discovery"
     ],
-    "openapi_path_count": 49
+    "openapi_path_count": 50
   }
 }

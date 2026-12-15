@@ -1,0 +1,956 @@
+{
+  "criteria_spec_version": "1.0.0-frozen",
+  "frozen_criteria_sha256": "c200aa9118dd28b4d3e7649018e25620f4ad5a583011a20b1455c920305987c6",
+  "input_schemas": {
+    "overtaking_multi_horizon": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "APEX Validation Input Schema \u2014 overtaking_multi_horizon",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "race_id",
+          "season",
+          "circuit_id",
+          "forecast_ts_s",
+          "outcome_ts_s",
+          "p_next_corner",
+          "p_next_sector",
+          "p_next_lap",
+          "p_next_3_laps",
+          "y_next_corner",
+          "y_next_sector",
+          "y_next_lap",
+          "y_next_3_laps",
+          "base_p_next_corner",
+          "base_p_next_sector",
+          "base_p_next_lap",
+          "base_p_next_3_laps"
+        ],
+        "properties": {
+          "race_id": {
+            "type": "string"
+          },
+          "season": {
+            "type": "integer"
+          },
+          "circuit_id": {
+            "type": "string"
+          },
+          "forecast_ts_s": {
+            "type": "number"
+          },
+          "outcome_ts_s": {
+            "type": "number"
+          },
+          "p_next_corner": {
+            "type": "number"
+          },
+          "p_next_sector": {
+            "type": "number"
+          },
+          "p_next_lap": {
+            "type": "number"
+          },
+          "p_next_3_laps": {
+            "type": "number"
+          },
+          "y_next_corner": {
+            "type": "number"
+          },
+          "y_next_sector": {
+            "type": "number"
+          },
+          "y_next_lap": {
+            "type": "number"
+          },
+          "y_next_3_laps": {
+            "type": "number"
+          },
+          "base_p_next_corner": {
+            "type": "number"
+          },
+          "base_p_next_sector": {
+            "type": "number"
+          },
+          "base_p_next_lap": {
+            "type": "number"
+          },
+          "base_p_next_3_laps": {
+            "type": "number"
+          }
+        },
+        "additionalProperties": true
+      },
+      "acceptance_criteria": {
+        "model_family": "overtaking_multi_horizon",
+        "primary_metric": "mean_horizon_brier",
+        "lower_is_better": true,
+        "mandatory_baselines": [
+          "horizon_climatology",
+          "independent_per_horizon_logit"
+        ],
+        "min_samples": 150,
+        "min_race_clusters": 5,
+        "max_ece": 0.08,
+        "pi90_coverage_band": null,
+        "min_skill_over_baseline": 0.05,
+        "require_ci_beats_baseline": true,
+        "max_era_skill_drop": 0.1,
+        "required_columns": [
+          "race_id",
+          "season",
+          "circuit_id",
+          "forecast_ts_s",
+          "outcome_ts_s",
+          "p_next_corner",
+          "p_next_sector",
+          "p_next_lap",
+          "p_next_3_laps",
+          "y_next_corner",
+          "y_next_sector",
+          "y_next_lap",
+          "y_next_3_laps",
+          "base_p_next_corner",
+          "base_p_next_sector",
+          "base_p_next_lap",
+          "base_p_next_3_laps"
+        ],
+        "invariants": [
+          "horizon_monotonicity_zero_violations",
+          "causal_timestamp_order"
+        ]
+      }
+    },
+    "competing_risks_attack_defence": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "APEX Validation Input Schema \u2014 competing_risks_attack_defence",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "race_id",
+          "season",
+          "circuit_id",
+          "duration_steps",
+          "event_cause",
+          "cif_pass",
+          "cif_defend",
+          "cif_pit",
+          "cif_sc",
+          "surv_ongoing",
+          "base_cif_pass",
+          "base_cif_defend",
+          "base_cif_pit",
+          "base_cif_sc"
+        ],
+        "properties": {
+          "race_id": {
+            "type": "string"
+          },
+          "season": {
+            "type": "integer"
+          },
+          "circuit_id": {
+            "type": "string"
+          },
+          "duration_steps": {
+            "type": "integer"
+          },
+          "event_cause": {
+            "type": "string"
+          },
+          "cif_pass": {
+            "type": "number"
+          },
+          "cif_defend": {
+            "type": "number"
+          },
+          "cif_pit": {
+            "type": "number"
+          },
+          "cif_sc": {
+            "type": "number"
+          },
+          "surv_ongoing": {
+            "type": "number"
+          },
+          "base_cif_pass": {
+            "type": "number"
+          },
+          "base_cif_defend": {
+            "type": "number"
+          },
+          "base_cif_pit": {
+            "type": "number"
+          },
+          "base_cif_sc": {
+            "type": "number"
+          }
+        },
+        "additionalProperties": true
+      },
+      "acceptance_criteria": {
+        "model_family": "competing_risks_attack_defence",
+        "primary_metric": "ipcw_pass_brier",
+        "lower_is_better": true,
+        "mandatory_baselines": [
+          "aalen_johansen_marginal_cif"
+        ],
+        "min_samples": 150,
+        "min_race_clusters": 5,
+        "max_ece": 0.1,
+        "pi90_coverage_band": null,
+        "min_skill_over_baseline": 0.05,
+        "require_ci_beats_baseline": true,
+        "max_era_skill_drop": 0.1,
+        "required_columns": [
+          "race_id",
+          "season",
+          "circuit_id",
+          "duration_steps",
+          "event_cause",
+          "cif_pass",
+          "cif_defend",
+          "cif_pit",
+          "cif_sc",
+          "surv_ongoing",
+          "base_cif_pass",
+          "base_cif_defend",
+          "base_cif_pit",
+          "base_cif_sc"
+        ],
+        "invariants": [
+          "simplex_conservation_lt_1e-4",
+          "explicit_censoring_handling",
+          "ipcw_weighted_ece"
+        ]
+      }
+    },
+    "next_lap_time": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "APEX Validation Input Schema \u2014 next_lap_time",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "race_id",
+          "season",
+          "circuit_id",
+          "lap_number",
+          "y_lap_time_s",
+          "pred_lap_time_s",
+          "pi90_low_s",
+          "pi90_high_s",
+          "base_persistence_s",
+          "base_ols_s"
+        ],
+        "properties": {
+          "race_id": {
+            "type": "string"
+          },
+          "season": {
+            "type": "integer"
+          },
+          "circuit_id": {
+            "type": "string"
+          },
+          "lap_number": {
+            "type": "integer"
+          },
+          "y_lap_time_s": {
+            "type": "number"
+          },
+          "pred_lap_time_s": {
+            "type": "number"
+          },
+          "pi90_low_s": {
+            "type": "number"
+          },
+          "pi90_high_s": {
+            "type": "number"
+          },
+          "base_persistence_s": {
+            "type": "number"
+          },
+          "base_ols_s": {
+            "type": "number"
+          }
+        },
+        "additionalProperties": true
+      },
+      "acceptance_criteria": {
+        "model_family": "next_lap_time",
+        "primary_metric": "mae_s",
+        "lower_is_better": true,
+        "mandatory_baselines": [
+          "fuel_adjusted_persistence",
+          "expanding_ols_linear"
+        ],
+        "min_samples": 200,
+        "min_race_clusters": 5,
+        "max_ece": null,
+        "pi90_coverage_band": [
+          0.84,
+          0.95
+        ],
+        "min_skill_over_baseline": 0.03,
+        "require_ci_beats_baseline": true,
+        "max_era_skill_drop": 0.15,
+        "required_columns": [
+          "race_id",
+          "season",
+          "circuit_id",
+          "lap_number",
+          "y_lap_time_s",
+          "pred_lap_time_s",
+          "pi90_low_s",
+          "pi90_high_s",
+          "base_persistence_s",
+          "base_ols_s"
+        ],
+        "invariants": [
+          "pi90_low_le_high",
+          "pi90_coverage_consistent_with_84_95"
+        ]
+      }
+    },
+    "tyre_degradation_and_cliff": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "APEX Validation Input Schema \u2014 tyre_degradation_and_cliff",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "race_id",
+          "season",
+          "circuit_id",
+          "tyre_age",
+          "y_lap_time_s",
+          "pred_lap_time_s",
+          "pi90_low_s",
+          "pi90_high_s",
+          "base_ols_s",
+          "y_cliff_3laps",
+          "p_cliff_3laps",
+          "base_p_cliff_3laps"
+        ],
+        "properties": {
+          "race_id": {
+            "type": "string"
+          },
+          "season": {
+            "type": "integer"
+          },
+          "circuit_id": {
+            "type": "string"
+          },
+          "tyre_age": {
+            "type": "integer"
+          },
+          "y_lap_time_s": {
+            "type": "number"
+          },
+          "pred_lap_time_s": {
+            "type": "number"
+          },
+          "pi90_low_s": {
+            "type": "number"
+          },
+          "pi90_high_s": {
+            "type": "number"
+          },
+          "base_ols_s": {
+            "type": "number"
+          },
+          "y_cliff_3laps": {
+            "type": "number"
+          },
+          "p_cliff_3laps": {
+            "type": "number"
+          },
+          "base_p_cliff_3laps": {
+            "type": "number"
+          }
+        },
+        "additionalProperties": true
+      },
+      "acceptance_criteria": {
+        "model_family": "tyre_degradation_and_cliff",
+        "primary_metric": "cliff_brier",
+        "lower_is_better": true,
+        "mandatory_baselines": [
+          "compound_age_cliff_climatology",
+          "expanding_ols_pace"
+        ],
+        "min_samples": 180,
+        "min_race_clusters": 5,
+        "max_ece": 0.09,
+        "pi90_coverage_band": [
+          0.84,
+          0.95
+        ],
+        "min_skill_over_baseline": 0.05,
+        "require_ci_beats_baseline": true,
+        "max_era_skill_drop": 0.12,
+        "required_columns": [
+          "race_id",
+          "season",
+          "circuit_id",
+          "tyre_age",
+          "y_lap_time_s",
+          "pred_lap_time_s",
+          "pi90_low_s",
+          "pi90_high_s",
+          "base_ols_s",
+          "y_cliff_3laps",
+          "p_cliff_3laps",
+          "base_p_cliff_3laps"
+        ],
+        "invariants": [
+          "pi90_coverage_consistent_with_84_95",
+          "cliff_prob_in_0_1"
+        ]
+      }
+    },
+    "opponent_pit_stop": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "APEX Validation Input Schema \u2014 opponent_pit_stop",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "race_id",
+          "season",
+          "circuit_id",
+          "lap_number",
+          "laps_remaining",
+          "y_pitted",
+          "p_pit",
+          "base_p_pit"
+        ],
+        "properties": {
+          "race_id": {
+            "type": "string"
+          },
+          "season": {
+            "type": "integer"
+          },
+          "circuit_id": {
+            "type": "string"
+          },
+          "lap_number": {
+            "type": "integer"
+          },
+          "laps_remaining": {
+            "type": "integer"
+          },
+          "y_pitted": {
+            "type": "number"
+          },
+          "p_pit": {
+            "type": "number"
+          },
+          "base_p_pit": {
+            "type": "number"
+          }
+        },
+        "additionalProperties": true
+      },
+      "acceptance_criteria": {
+        "model_family": "opponent_pit_stop",
+        "primary_metric": "brier",
+        "lower_is_better": true,
+        "mandatory_baselines": [
+          "compound_median_pit_window_kernel"
+        ],
+        "min_samples": 250,
+        "min_race_clusters": 5,
+        "max_ece": 0.06,
+        "pi90_coverage_band": null,
+        "min_skill_over_baseline": 0.02,
+        "require_ci_beats_baseline": true,
+        "max_era_skill_drop": 0.1,
+        "required_columns": [
+          "race_id",
+          "season",
+          "circuit_id",
+          "lap_number",
+          "laps_remaining",
+          "y_pitted",
+          "p_pit",
+          "base_p_pit"
+        ],
+        "invariants": [
+          "final_lap_zero_strategic_pit_hazard",
+          "prob_in_0_1"
+        ]
+      }
+    },
+    "race_strategy_simulation": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "APEX Validation Input Schema \u2014 race_strategy_simulation",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "race_id",
+          "season",
+          "circuit_id",
+          "driver_id",
+          "actual_rank_0idx",
+          "pred_win_prob",
+          "pred_podium_prob",
+          "pred_points_prob",
+          "rps_model",
+          "rps_static_baseline",
+          "rps_uncoupled_baseline"
+        ],
+        "properties": {
+          "race_id": {
+            "type": "string"
+          },
+          "season": {
+            "type": "integer"
+          },
+          "circuit_id": {
+            "type": "string"
+          },
+          "driver_id": {
+            "type": "string"
+          },
+          "actual_rank_0idx": {
+            "type": "integer"
+          },
+          "pred_win_prob": {
+            "type": "number"
+          },
+          "pred_podium_prob": {
+            "type": "number"
+          },
+          "pred_points_prob": {
+            "type": "number"
+          },
+          "rps_model": {
+            "type": "number"
+          },
+          "rps_static_baseline": {
+            "type": "number"
+          },
+          "rps_uncoupled_baseline": {
+            "type": "number"
+          }
+        },
+        "additionalProperties": true
+      },
+      "acceptance_criteria": {
+        "model_family": "race_strategy_simulation",
+        "primary_metric": "mean_rps",
+        "lower_is_better": true,
+        "mandatory_baselines": [
+          "static_current_order",
+          "uncoupled_pace_rollout"
+        ],
+        "min_samples": 100,
+        "min_race_clusters": 5,
+        "max_ece": 0.09,
+        "pi90_coverage_band": null,
+        "min_skill_over_baseline": 0.05,
+        "require_ci_beats_baseline": true,
+        "max_era_skill_drop": 0.12,
+        "required_columns": [
+          "race_id",
+          "season",
+          "circuit_id",
+          "driver_id",
+          "actual_rank_0idx",
+          "pred_win_prob",
+          "pred_podium_prob",
+          "pred_points_prob",
+          "rps_model",
+          "rps_static_baseline",
+          "rps_uncoupled_baseline"
+        ],
+        "invariants": [
+          "win_le_podium_le_points",
+          "doubly_stochastic_rank_conservation"
+        ]
+      }
+    },
+    "driver_constructor_separation": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "APEX Validation Input Schema \u2014 driver_constructor_separation",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "race_id",
+          "season",
+          "circuit_id",
+          "driver_id",
+          "constructor_id",
+          "y_pace_residual_s",
+          "pred_pace_residual_s",
+          "base_raw_driver_s",
+          "base_car_only_s"
+        ],
+        "properties": {
+          "race_id": {
+            "type": "string"
+          },
+          "season": {
+            "type": "integer"
+          },
+          "circuit_id": {
+            "type": "string"
+          },
+          "driver_id": {
+            "type": "string"
+          },
+          "constructor_id": {
+            "type": "string"
+          },
+          "y_pace_residual_s": {
+            "type": "number"
+          },
+          "pred_pace_residual_s": {
+            "type": "number"
+          },
+          "base_raw_driver_s": {
+            "type": "number"
+          },
+          "base_car_only_s": {
+            "type": "number"
+          }
+        },
+        "additionalProperties": true
+      },
+      "acceptance_criteria": {
+        "model_family": "driver_constructor_separation",
+        "primary_metric": "rmse_s",
+        "lower_is_better": true,
+        "mandatory_baselines": [
+          "raw_driver_mean",
+          "car_season_only_mean"
+        ],
+        "min_samples": 120,
+        "min_race_clusters": 5,
+        "max_ece": null,
+        "pi90_coverage_band": null,
+        "min_skill_over_baseline": 0.05,
+        "require_ci_beats_baseline": true,
+        "max_era_skill_drop": 0.15,
+        "required_columns": [
+          "race_id",
+          "season",
+          "circuit_id",
+          "driver_id",
+          "constructor_id",
+          "y_pace_residual_s",
+          "pred_pace_residual_s",
+          "base_raw_driver_s",
+          "base_car_only_s"
+        ],
+        "invariants": [
+          "bipartite_identifiability_audited"
+        ]
+      }
+    },
+    "championship_forecasting": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "APEX Validation Input Schema \u2014 championship_forecasting",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "race_id",
+          "season",
+          "entity_id",
+          "entity_type",
+          "y_won_title",
+          "p_title_model",
+          "p_title_static_baseline",
+          "pred_expected_pts",
+          "y_final_pts"
+        ],
+        "properties": {
+          "race_id": {
+            "type": "string"
+          },
+          "season": {
+            "type": "integer"
+          },
+          "entity_id": {
+            "type": "string"
+          },
+          "entity_type": {
+            "type": "string"
+          },
+          "y_won_title": {
+            "type": "number"
+          },
+          "p_title_model": {
+            "type": "number"
+          },
+          "p_title_static_baseline": {
+            "type": "number"
+          },
+          "pred_expected_pts": {
+            "type": "number"
+          },
+          "y_final_pts": {
+            "type": "number"
+          }
+        },
+        "additionalProperties": true
+      },
+      "acceptance_criteria": {
+        "model_family": "championship_forecasting",
+        "primary_metric": "title_brier",
+        "lower_is_better": true,
+        "mandatory_baselines": [
+          "static_standings_extrapolation",
+          "uncorrelated_teammate_sim"
+        ],
+        "min_samples": 40,
+        "min_race_clusters": 4,
+        "max_ece": 0.1,
+        "pi90_coverage_band": null,
+        "min_skill_over_baseline": 0.03,
+        "require_ci_beats_baseline": false,
+        "max_era_skill_drop": 0.15,
+        "required_columns": [
+          "race_id",
+          "season",
+          "entity_id",
+          "entity_type",
+          "y_won_title",
+          "p_title_model",
+          "p_title_static_baseline",
+          "pred_expected_pts",
+          "y_final_pts"
+        ],
+        "invariants": [
+          "title_probs_sum_to_1_per_snapshot",
+          "points_accounting_consistent"
+        ]
+      }
+    },
+    "regulation_era_transfer": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "APEX Validation Input Schema \u2014 regulation_era_transfer",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "race_id",
+          "season",
+          "circuit_id",
+          "y_true",
+          "p_transfer",
+          "p_source_only",
+          "p_target_only",
+          "p_unweighted_pooled"
+        ],
+        "properties": {
+          "race_id": {
+            "type": "string"
+          },
+          "season": {
+            "type": "integer"
+          },
+          "circuit_id": {
+            "type": "string"
+          },
+          "y_true": {
+            "type": "number"
+          },
+          "p_transfer": {
+            "type": "number"
+          },
+          "p_source_only": {
+            "type": "number"
+          },
+          "p_target_only": {
+            "type": "number"
+          },
+          "p_unweighted_pooled": {
+            "type": "number"
+          }
+        },
+        "additionalProperties": true
+      },
+      "acceptance_criteria": {
+        "model_family": "regulation_era_transfer",
+        "primary_metric": "target_holdout_brier",
+        "lower_is_better": true,
+        "mandatory_baselines": [
+          "source_only_zero_shot",
+          "target_only",
+          "unweighted_pooled"
+        ],
+        "min_samples": 120,
+        "min_race_clusters": 4,
+        "max_ece": 0.09,
+        "pi90_coverage_band": null,
+        "min_skill_over_baseline": 0.02,
+        "require_ci_beats_baseline": true,
+        "max_era_skill_drop": 0.1,
+        "required_columns": [
+          "race_id",
+          "season",
+          "circuit_id",
+          "y_true",
+          "p_transfer",
+          "p_source_only",
+          "p_target_only",
+          "p_unweighted_pooled"
+        ],
+        "invariants": [
+          "zero_validation_reuse",
+          "race_grouped_chronological_isolation"
+        ]
+      }
+    },
+    "anomaly_and_autonomous_discovery": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "APEX Validation Input Schema \u2014 anomaly_and_autonomous_discovery",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "race_id",
+          "season",
+          "record_id",
+          "p_value",
+          "fdr_q_value",
+          "flagged_model",
+          "flagged_naive_baseline",
+          "y_true_anomaly"
+        ],
+        "properties": {
+          "race_id": {
+            "type": "string"
+          },
+          "season": {
+            "type": "integer"
+          },
+          "record_id": {
+            "type": "string"
+          },
+          "p_value": {
+            "type": "number"
+          },
+          "fdr_q_value": {
+            "type": "number"
+          },
+          "flagged_model": {
+            "type": "number"
+          },
+          "flagged_naive_baseline": {
+            "type": "number"
+          },
+          "y_true_anomaly": {
+            "type": "number"
+          }
+        },
+        "additionalProperties": true
+      },
+      "acceptance_criteria": {
+        "model_family": "anomaly_and_autonomous_discovery",
+        "primary_metric": "empirical_fdr",
+        "lower_is_better": true,
+        "mandatory_baselines": [
+          "naive_2sigma_or_unadjusted_p05"
+        ],
+        "min_samples": 80,
+        "min_race_clusters": 4,
+        "max_ece": null,
+        "pi90_coverage_band": null,
+        "min_skill_over_baseline": 0.05,
+        "require_ci_beats_baseline": false,
+        "max_era_skill_drop": 0.1,
+        "required_columns": [
+          "race_id",
+          "season",
+          "record_id",
+          "p_value",
+          "fdr_q_value",
+          "flagged_model",
+          "flagged_naive_baseline",
+          "y_true_anomaly"
+        ],
+        "invariants": [
+          "fdr_controlled_at_or_below_ceiling",
+          "negative_results_preserved"
+        ]
+      }
+    }
+  },
+  "output_report_schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "APEX ModelValidationReport Output Schema",
+    "type": "object",
+    "required": [
+      "run_id",
+      "evaluated_at_utc",
+      "model_id",
+      "model_version",
+      "model_family",
+      "provenance",
+      "criteria_spec_version",
+      "criteria_sha256",
+      "sample_size",
+      "race_clusters",
+      "seasons_covered",
+      "metrics",
+      "baseline_comparisons",
+      "calibration",
+      "invariants",
+      "gate_checks",
+      "defects",
+      "recommended_state",
+      "promotion_rationale",
+      "limitations"
+    ],
+    "properties": {
+      "provenance": {
+        "type": "string",
+        "enum": [
+          "OBSERVED",
+          "DERIVED",
+          "SIMULATION",
+          "SYNTHETIC_TEST_FIXTURE",
+          "SYNTHETIC_DEFECT_INJECTION",
+          "UNAVAILABLE"
+        ]
+      },
+      "recommended_state": {
+        "type": "string",
+        "enum": [
+          "OPERATIONALLY_VALIDATED",
+          "RESEARCH_ONLY",
+          "INSUFFICIENT_EVIDENCE",
+          "FAILED_VALIDATION",
+          "SUSPENDED_DUE_TO_DETERIORATION"
+        ]
+      },
+      "criteria_spec_version": {
+        "type": "string"
+      },
+      "criteria_sha256": {
+        "type": "string",
+        "minLength": 64,
+        "maxLength": 64
+      },
+      "sample_size": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "race_clusters": {
+        "type": "integer",
+        "minimum": 0
+      }
+    }
+  }
+}

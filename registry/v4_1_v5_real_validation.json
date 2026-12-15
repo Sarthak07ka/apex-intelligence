@@ -1,0 +1,882 @@
+{
+  "generated_at_utc": "2026-12-15T12:44:02.687773+00:00",
+  "data_scope": "DEVELOPMENT_PARTITION_ONLY (2022-01..2025-22)",
+  "quarantined_codex_holdout_untouched": true,
+  "quarantined_races_count": 25,
+  "v4_1_real_data": {
+    "m5_tyre_cliff_conformal": {
+      "status": "EVALUATED_ON_DEV_PARTITION",
+      "calibration_partition": "2022-2024_clean_stints",
+      "evaluation_partition": "2025_R01_R22_clean_stints",
+      "calibration": {
+        "calibration_scores_n": 15697,
+        "target_coverage": 0.9,
+        "calibrated_conformal_multiplier": 3.8342,
+        "gaussian_nominal_z90": 1.64485
+      },
+      "benchmark": {
+        "eval_laps": 13483,
+        "conformal_calibrated": true,
+        "pi90_multiplier_used": 3.8342,
+        "kalman_state_space_mae_s": 0.5131,
+        "persistence_baseline_mae_s": 0.451,
+        "expanding_ols_linear_mae_s": 0.7037,
+        "kalman_pi90_empirical_coverage": 0.8929,
+        "pi90_calibration_status": "WITHIN_84_95_TARGET_BAND",
+        "meets_pi90_acceptance_band": true,
+        "beats_persistence": false,
+        "beats_expanding_ols": true
+      },
+      "promotion_decision": "REMAINS_RESEARCH_ONLY"
+    },
+    "m7_corner_anomaly_discovery": {
+      "total_corners_evaluated": 892,
+      "fdr_method": "BY",
+      "race_demeaned": true,
+      "flagged_anomalies_count": 55,
+      "summary": {
+        "status": "OK",
+        "method": "AFFINE_EQUIVARIANT_FAST_MCD_HARDIN_ROCKE_F",
+        "fdr_method": "BY",
+        "race_block_demeaned": true,
+        "n": 892,
+        "dimensions": 4,
+        "fdr_alpha": 0.05,
+        "flagged_count": 55,
+        "calibration_assumptions": "Hardin-Rocke finite-sample scaled F approximation assumes multivariate Gaussianity/ellipticity and independent rows (or BY-FDR / within-race demeaning under race-block dependence); empirical null calibration is approximate under heavy-tailed non-elliptical telemetry."
+      },
+      "top_10_anomalies": [
+        {
+          "record_id": "2024-08_monaco_T2",
+          "mcd_mahalanobis_d2": 136.416,
+          "finite_sample_f_p_value": 0.0,
+          "fdr_q_value": 0.0,
+          "status": "CANDIDATE_ANOMALY_REQUIRES_INVESTIGATION"
+        },
+        {
+          "record_id": "2023-13_zandvoort_T8",
+          "mcd_mahalanobis_d2": 105.725,
+          "finite_sample_f_p_value": 0.0,
+          "fdr_q_value": 0.0,
+          "status": "CANDIDATE_ANOMALY_REQUIRES_INVESTIGATION"
+        },
+        {
+          "record_id": "2024-19_americas_T19",
+          "mcd_mahalanobis_d2": 97.77,
+          "finite_sample_f_p_value": 0.0,
+          "fdr_q_value": 0.0,
+          "status": "CANDIDATE_ANOMALY_REQUIRES_INVESTIGATION"
+        },
+        {
+          "record_id": "2024-23_losail_T1",
+          "mcd_mahalanobis_d2": 95.096,
+          "finite_sample_f_p_value": 0.0,
+          "fdr_q_value": 0.0,
+          "status": "CANDIDATE_ANOMALY_REQUIRES_INVESTIGATION"
+        },
+        {
+          "record_id": "2024-02_jeddah_T22",
+          "mcd_mahalanobis_d2": 90.883,
+          "finite_sample_f_p_value": 0.0,
+          "fdr_q_value": 0.0,
+          "status": "CANDIDATE_ANOMALY_REQUIRES_INVESTIGATION"
+        },
+        {
+          "record_id": "2023-02_jeddah_T13",
+          "mcd_mahalanobis_d2": 85.926,
+          "finite_sample_f_p_value": 0.0,
+          "fdr_q_value": 0.0,
+          "status": "CANDIDATE_ANOMALY_REQUIRES_INVESTIGATION"
+        },
+        {
+          "record_id": "2025-14_hungaroring_T14",
+          "mcd_mahalanobis_d2": 83.972,
+          "finite_sample_f_p_value": 0.0,
+          "fdr_q_value": 0.0,
+          "status": "CANDIDATE_ANOMALY_REQUIRES_INVESTIGATION"
+        },
+        {
+          "record_id": "2023-11_hungaroring_T14",
+          "mcd_mahalanobis_d2": 77.72,
+          "finite_sample_f_p_value": 0.0,
+          "fdr_q_value": 0.0,
+          "status": "CANDIDATE_ANOMALY_REQUIRES_INVESTIGATION"
+        },
+        {
+          "record_id": "2024-13_hungaroring_T14",
+          "mcd_mahalanobis_d2": 77.04,
+          "finite_sample_f_p_value": 0.0,
+          "fdr_q_value": 0.0,
+          "status": "CANDIDATE_ANOMALY_REQUIRES_INVESTIGATION"
+        },
+        {
+          "record_id": "2025-05_jeddah_T4",
+          "mcd_mahalanobis_d2": 76.032,
+          "finite_sample_f_p_value": 0.0,
+          "fdr_q_value": 0.0,
+          "status": "CANDIDATE_ANOMALY_REQUIRES_INVESTIGATION"
+        }
+      ]
+    },
+    "m9_regulation_transfer": {
+      "scope_note": "Evaluated on 2022-23 -> 2024-25 R22 dev sub-era transfer; true 2026 regulation era transfer reserved strictly for untouched Codex audit.",
+      "result": {
+        "validation_isolation_audit": {
+          "inner_cv_partition": "X_tgt_train_ONLY",
+          "calibration_partition": "X_tgt_val_STRICTLY_DISJOINT",
+          "preprocessing_fitted_in_fold": true,
+          "cv_scheme": "RACE_GROUPED_5_FOLD_CV",
+          "race_grouped_enforced": true,
+          "chronological_order_verified": true,
+          "holdout_signature": "57cf3749c8f84971fff8"
+        },
+        "selected_hyperparams": {
+          "alpha_invariant": 1.0,
+          "kappa_reg_sensitive": 0.05
+        },
+        "reg_sensitive_features": [
+          "overtaking_aid_eligible"
+        ],
+        "calibrated_temperature": 0.928,
+        "feature_psi_shift": {
+          "gap_s": 0.0059,
+          "closing_rate_mps": 0.0006,
+          "tyre_age_delta": 0.0243,
+          "overtaking_aid_eligible": 0.0019,
+          "traffic_ahead_flag": 0.0012
+        },
+        "holdout_comparison": {
+          "laplace_fisher_transfer": {
+            "brier": 0.0671,
+            "log_loss": 0.2345,
+            "ece": 0.01557
+          },
+          "source_only_baseline": {
+            "brier": 0.0703,
+            "log_loss": 0.2462,
+            "ece": 0.04638
+          },
+          "target_only_baseline": {
+            "brier": 0.0673,
+            "log_loss": 0.2368,
+            "ece": 0.02064
+          },
+          "unweighted_pooled_baseline": {
+            "brier": 0.0688,
+            "log_loss": 0.2415,
+            "ece": 0.03716
+          }
+        },
+        "transfer_beats_source_only": true,
+        "transfer_beats_target_only": true,
+        "transfer_beats_unweighted_pooled": true
+      }
+    }
+  },
+  "v5_real_data": {
+    "programme_a_vehicle_physics": {
+      "sample_lap": "2025_R01_BOR_L39",
+      "n_samples": 204,
+      "inverse_dynamics": {
+        "status": "OK",
+        "n_samples": 31,
+        "specific_power_W_per_kg": {
+          "name": "P_eff_over_m",
+          "value": 400.0,
+          "se": 49.477,
+          "ci95": [
+            400.0,
+            550.369
+          ],
+          "identifiability": "POINT_IDENTIFIED",
+          "units": "W/kg",
+          "confounding_note": "Identifiable ratio assuming flat track, zero headwind, full deployment, constant mass; individual power & mass are unidentifiable."
+        },
+        "drag_proxy_inv_m": {
+          "name": "0.5_rho_Cd_A_over_m",
+          "value": 0.000693,
+          "se": 0.000178,
+          "ci95": [
+            0.000494,
+            0.001259
+          ],
+          "identifiability": "PROXY_ONLY_CONFOUNDED",
+          "units": "1/m",
+          "confounding_note": "Confounded with ambient air density rho, headwind, active-aero flap state, and undisclosed fuel mass."
+        },
+        "rolling_resistance_coeff": 0.03,
+        "model_rmse_mps2": 3.4714,
+        "constant_accel_baseline_rmse_mps2": 3.7683,
+        "beats_baseline": true,
+        "zero_grade_assumed": true,
+        "unidentifiable_parameters": [
+          "vehicle_mass_kg (fuel load varies continuously and is undisclosed)",
+          "individual_drag_coefficient_C_D_and_frontal_area_A (only C_D*A/m ratio appears)",
+          "individual_downforce_C_L_vs_tyre_friction_mu (only mu*C_L*A/m product appears in a_y(v))",
+          "battery_state_of_charge_MJ_and_ICE_vs_MGUK_exact_split",
+          "brake_bias_hydraulic_pressure_and_suspension_ride_height_map"
+        ]
+      },
+      "aero_ggv": {
+        "status": "OK",
+        "mechanical_grip_proxy_mu0": 1.785,
+        "aero_downforce_grip_proxy_k_down_inv_m": 0.0,
+        "envelope_identifiability": "PROXY_ONLY_CONFOUNDED",
+        "envelope_rmse_mps2": 2.626,
+        "constant_grip_baseline_rmse_mps2": 2.626,
+        "beats_constant_grip_baseline": false,
+        "effective_braking_peak_g": 1.557,
+        "effective_braking_mean_g": 1.26,
+        "traction_limit_low_speed_g": null,
+        "ggv_p98_combined_g": 2.165
+      }
+    },
+    "programme_c_driver_constructor_separation": {
+      "panel_driver_races": 1745,
+      "train_driver_races_2022_2024": 1322,
+      "test_driver_races_2025_r01_r22": 423,
+      "identifiability": {
+        "n_drivers": 31,
+        "n_car_seasons": 40,
+        "connected_components": 2,
+        "fully_connected_for_relative_fe": false,
+        "bridge_transfer_drivers": [
+          "ALB",
+          "ALO",
+          "BEA",
+          "BOT",
+          "COL",
+          "DEV",
+          "DOO",
+          "GAS",
+          "HAM",
+          "HUL",
+          "LAW",
+          "LEC",
+          "MAG",
+          "NOR",
+          "OCO",
+          "PER",
+          "PIA",
+          "RIC",
+          "RUS",
+          "SAI",
+          "SAR",
+          "STR",
+          "TSU",
+          "VER",
+          "ZHO"
+        ],
+        "unregularized_fe_rank": 69,
+        "unregularized_nullspace_dim": 2,
+        "identifiability_status": "SET_IDENTIFIED_BOUNDS",
+        "warning": "2 disconnected components detected! Cross-component driver-vs-car separation is UNIDENTIFIABLE without transfer bridges and relies on the prior variance ratio."
+      },
+      "fit_summary": {
+        "n_train": 1322,
+        "identifiability_audit": {
+          "n_drivers": 28,
+          "n_car_seasons": 30,
+          "connected_components": 4,
+          "fully_connected_for_relative_fe": false,
+          "bridge_transfer_drivers": [
+            "ALB",
+            "ALO",
+            "BEA",
+            "BOT",
+            "DEV",
+            "GAS",
+            "HAM",
+            "HUL",
+            "LAW",
+            "LEC",
+            "MAG",
+            "NOR",
+            "OCO",
+            "PER",
+            "PIA",
+            "RIC",
+            "RUS",
+            "SAI",
+            "SAR",
+            "STR",
+            "TSU",
+            "VER",
+            "ZHO"
+          ],
+          "unregularized_fe_rank": 54,
+          "unregularized_nullspace_dim": 4,
+          "identifiability_status": "SET_IDENTIFIED_BOUNDS",
+          "warning": "4 disconnected components detected! Cross-component driver-vs-car separation is UNIDENTIFIABLE without transfer bridges and relies on the prior variance ratio."
+        },
+        "teammate_contrasts": [
+          {
+            "constructor_id": "alfa",
+            "season": 2023,
+            "driver_a": "BOT",
+            "driver_b": "ZHO",
+            "shared_races": 22,
+            "delta_a_minus_b_s": 1.1528,
+            "se_s": 1.0771,
+            "ci95_s": [
+              -0.9583,
+              3.264
+            ],
+            "identifiability": "POINT_IDENTIFIED"
+          },
+          {
+            "constructor_id": "alfa_romeo",
+            "season": 2022,
+            "driver_a": "BOT",
+            "driver_b": "ZHO",
+            "shared_races": 20,
+            "delta_a_minus_b_s": -0.6252,
+            "se_s": 0.3705,
+            "ci95_s": [
+              -1.3515,
+              0.101
+            ],
+            "identifiability": "POINT_IDENTIFIED"
+          },
+          {
+            "constructor_id": "alphatauri",
+            "season": 2022,
+            "driver_a": "GAS",
+            "driver_b": "TSU",
+            "shared_races": 21,
+            "delta_a_minus_b_s": -0.3032,
+            "se_s": 0.219,
+            "ci95_s": [
+              -0.7325,
+              0.1261
+            ],
+            "identifiability": "POINT_IDENTIFIED"
+          },
+          {
+            "constructor_id": "alpine",
+            "season": 2022,
+            "driver_a": "ALO",
+            "driver_b": "OCO",
+            "shared_races": 22,
+            "delta_a_minus_b_s": 0.6457,
+            "se_s": 0.807,
+            "ci95_s": [
+              -0.9361,
+              2.2275
+            ],
+            "identifiability": "POINT_IDENTIFIED"
+          },
+          {
+            "constructor_id": "alpine",
+            "season": 2023,
+            "driver_a": "GAS",
+            "driver_b": "OCO",
+            "shared_races": 22,
+            "delta_a_minus_b_s": 0.4911,
+            "se_s": 1.0224,
+            "ci95_s": [
+              -1.5128,
+              2.4949
+            ],
+            "identifiability": "POINT_IDENTIFIED"
+          },
+          {
+            "constructor_id": "aston_martin",
+            "season": 2023,
+            "driver_a": "ALO",
+            "driver_b": "STR",
+            "shared_races": 21,
+            "delta_a_minus_b_s": -0.4559,
+            "se_s": 0.138,
+            "ci95_s": [
+              -0.7264,
+              -0.1855
+            ],
+            "identifiability": "POINT_IDENTIFIED"
+          },
+          {
+            "constructor_id": "aston_martin",
+            "season": 2024,
+            "driver_a": "ALO",
+            "driver_b": "STR",
+            "shared_races": 23,
+            "delta_a_minus_b_s": -0.4386,
+            "se_s": 0.2779,
+            "ci95_s": [
+              -0.9832,
+              0.106
+            ],
+            "identifiability": "POINT_IDENTIFIED"
+          },
+          {
+            "constructor_id": "ferrari",
+            "season": 2022,
+            "driver_a": "LEC",
+            "driver_b": "SAI",
+            "shared_races": 19,
+            "delta_a_minus_b_s": -1.0563,
+            "se_s": 0.8965,
+            "ci95_s": [
+              -2.8134,
+              0.7009
+            ],
+            "identifiability": "POINT_IDENTIFIED"
+          },
+          {
+            "constructor_id": "ferrari",
+            "season": 2023,
+            "driver_a": "LEC",
+            "driver_b": "SAI",
+            "shared_races": 19,
+            "delta_a_minus_b_s": -0.1484,
+            "se_s": 0.2446,
+            "ci95_s": [
+              -0.6279,
+              0.3311
+            ],
+            "identifiability": "POINT_IDENTIFIED"
+          },
+          {
+            "constructor_id": "haas",
+            "season": 2023,
+            "driver_a": "HUL",
+            "driver_b": "MAG",
+            "shared_races": 21,
+            "delta_a_minus_b_s": -0.1753,
+            "se_s": 0.0812,
+            "ci95_s": [
+              -0.3344,
+              -0.0162
+            ],
+            "identifiability": "POINT_IDENTIFIED"
+          },
+          {
+            "constructor_id": "haas_f1_team",
+            "season": 2022,
+            "driver_a": "MAG",
+            "driver_b": "MSC",
+            "shared_races": 20,
+            "delta_a_minus_b_s": 0.0462,
+            "se_s": 0.1415,
+            "ci95_s": [
+              -0.2313,
+              0.3236
+            ],
+            "identifiability": "POINT_IDENTIFIED"
+          },
+          {
+            "constructor_id": "mclaren",
+            "season": 2022,
+            "driver_a": "NOR",
+            "driver_b": "RIC",
+            "shared_races": 21,
+            "delta_a_minus_b_s": -0.3047,
+            "se_s": 0.1405,
+            "ci95_s": [
+              -0.5801,
+              -0.0292
+            ],
+            "identifiability": "POINT_IDENTIFIED"
+          },
+          {
+            "constructor_id": "mclaren",
+            "season": 2023,
+            "driver_a": "NOR",
+            "driver_b": "PIA",
+            "shared_races": 21,
+            "delta_a_minus_b_s": 1.0732,
+            "se_s": 1.5904,
+            "ci95_s": [
+              -2.044,
+              4.1904
+            ],
+            "identifiability": "POINT_IDENTIFIED"
+          },
+          {
+            "constructor_id": "mclaren",
+            "season": 2024,
+            "driver_a": "NOR",
+            "driver_b": "PIA",
+            "shared_races": 24,
+            "delta_a_minus_b_s": -0.3152,
+            "se_s": 0.1173,
+            "ci95_s": [
+              -0.545,
+              -0.0854
+            ],
+            "identifiability": "POINT_IDENTIFIED"
+          },
+          {
+            "constructor_id": "mercedes",
+            "season": 2022,
+            "driver_a": "HAM",
+            "driver_b": "RUS",
+            "shared_races": 20,
+            "delta_a_minus_b_s": -0.189,
+            "se_s": 0.2958,
+            "ci95_s": [
+              -0.7687,
+              0.3907
+            ],
+            "identifiability": "POINT_IDENTIFIED"
+          },
+          {
+            "constructor_id": "mercedes",
+            "season": 2023,
+            "driver_a": "HAM",
+            "driver_b": "RUS",
+            "shared_races": 21,
+            "delta_a_minus_b_s": -0.1922,
+            "se_s": 0.0995,
+            "ci95_s": [
+              -0.3872,
+              0.0028
+            ],
+            "identifiability": "POINT_IDENTIFIED"
+          },
+          {
+            "constructor_id": "mercedes",
+            "season": 2024,
+            "driver_a": "HAM",
+            "driver_b": "RUS",
+            "shared_races": 24,
+            "delta_a_minus_b_s": 0.3876,
+            "se_s": 0.3696,
+            "ci95_s": [
+              -0.3369,
+              1.112
+            ],
+            "identifiability": "POINT_IDENTIFIED"
+          },
+          {
+            "constructor_id": "red_bull",
+            "season": 2023,
+            "driver_a": "PER",
+            "driver_b": "VER",
+            "shared_races": 22,
+            "delta_a_minus_b_s": 1.4026,
+            "se_s": 0.9639,
+            "ci95_s": [
+              -0.4866,
+              3.2918
+            ],
+            "identifiability": "POINT_IDENTIFIED"
+          },
+          {
+            "constructor_id": "red_bull",
+            "season": 2024,
+            "driver_a": "PER",
+            "driver_b": "VER",
+            "shared_races": 22,
+            "delta_a_minus_b_s": 0.5313,
+            "se_s": 0.1919,
+            "ci95_s": [
+              0.1551,
+              0.9074
+            ],
+            "identifiability": "POINT_IDENTIFIED"
+          },
+          {
+            "constructor_id": "red_bull_racing",
+            "season": 2022,
+            "driver_a": "PER",
+            "driver_b": "VER",
+            "shared_races": 22,
+            "delta_a_minus_b_s": 0.2766,
+            "se_s": 0.2116,
+            "ci95_s": [
+              -0.138,
+              0.6913
+            ],
+            "identifiability": "POINT_IDENTIFIED"
+          },
+          {
+            "constructor_id": "sauber",
+            "season": 2024,
+            "driver_a": "BOT",
+            "driver_b": "ZHO",
+            "shared_races": 24,
+            "delta_a_minus_b_s": -0.4554,
+            "se_s": 0.3224,
+            "ci95_s": [
+              -1.0873,
+              0.1766
+            ],
+            "identifiability": "POINT_IDENTIFIED"
+          },
+          {
+            "constructor_id": "williams",
+            "season": 2023,
+            "driver_a": "ALB",
+            "driver_b": "SAR",
+            "shared_races": 21,
+            "delta_a_minus_b_s": -1.0118,
+            "se_s": 0.7327,
+            "ci95_s": [
+              -2.4478,
+              0.4243
+            ],
+            "identifiability": "POINT_IDENTIFIED"
+          }
+        ]
+      },
+      "out_of_sample_2025_benchmark": {
+        "test_n": 423,
+        "hierarchical_separation_rmse_s": 2.1661,
+        "raw_driver_mean_baseline_rmse_s": 2.0893,
+        "car_season_only_baseline_rmse_s": 2.1129,
+        "beats_raw_driver_baseline": false,
+        "beats_car_only_baseline": false
+      },
+      "prior_sensitivity_max_shift_s": 0.7562,
+      "top_teammate_contrasts_count": 29,
+      "sample_teammate_contrasts": [
+        {
+          "constructor_id": "alfa",
+          "season": 2023,
+          "driver_a": "BOT",
+          "driver_b": "ZHO",
+          "shared_races": 22,
+          "delta_a_minus_b_s": 1.1528,
+          "se_s": 1.0771,
+          "ci95_s": [
+            -0.9583,
+            3.264
+          ],
+          "identifiability": "POINT_IDENTIFIED"
+        },
+        {
+          "constructor_id": "alfa_romeo",
+          "season": 2022,
+          "driver_a": "BOT",
+          "driver_b": "ZHO",
+          "shared_races": 20,
+          "delta_a_minus_b_s": -0.6252,
+          "se_s": 0.3705,
+          "ci95_s": [
+            -1.3515,
+            0.101
+          ],
+          "identifiability": "POINT_IDENTIFIED"
+        },
+        {
+          "constructor_id": "alphatauri",
+          "season": 2022,
+          "driver_a": "GAS",
+          "driver_b": "TSU",
+          "shared_races": 21,
+          "delta_a_minus_b_s": -0.3032,
+          "se_s": 0.219,
+          "ci95_s": [
+            -0.7325,
+            0.1261
+          ],
+          "identifiability": "POINT_IDENTIFIED"
+        },
+        {
+          "constructor_id": "alpine",
+          "season": 2022,
+          "driver_a": "ALO",
+          "driver_b": "OCO",
+          "shared_races": 22,
+          "delta_a_minus_b_s": 0.6457,
+          "se_s": 0.807,
+          "ci95_s": [
+            -0.9361,
+            2.2275
+          ],
+          "identifiability": "POINT_IDENTIFIED"
+        },
+        {
+          "constructor_id": "alpine",
+          "season": 2023,
+          "driver_a": "GAS",
+          "driver_b": "OCO",
+          "shared_races": 22,
+          "delta_a_minus_b_s": 0.4911,
+          "se_s": 1.0224,
+          "ci95_s": [
+            -1.5128,
+            2.4949
+          ],
+          "identifiability": "POINT_IDENTIFIED"
+        },
+        {
+          "constructor_id": "aston_martin",
+          "season": 2023,
+          "driver_a": "ALO",
+          "driver_b": "STR",
+          "shared_races": 21,
+          "delta_a_minus_b_s": -0.4559,
+          "se_s": 0.138,
+          "ci95_s": [
+            -0.7264,
+            -0.1855
+          ],
+          "identifiability": "POINT_IDENTIFIED"
+        },
+        {
+          "constructor_id": "aston_martin",
+          "season": 2024,
+          "driver_a": "ALO",
+          "driver_b": "STR",
+          "shared_races": 23,
+          "delta_a_minus_b_s": -0.4386,
+          "se_s": 0.2779,
+          "ci95_s": [
+            -0.9832,
+            0.106
+          ],
+          "identifiability": "POINT_IDENTIFIED"
+        },
+        {
+          "constructor_id": "aston_martin",
+          "season": 2025,
+          "driver_a": "ALO",
+          "driver_b": "STR",
+          "shared_races": 20,
+          "delta_a_minus_b_s": 0.0299,
+          "se_s": 0.2711,
+          "ci95_s": [
+            -0.5016,
+            0.5613
+          ],
+          "identifiability": "POINT_IDENTIFIED"
+        },
+        {
+          "constructor_id": "ferrari",
+          "season": 2022,
+          "driver_a": "LEC",
+          "driver_b": "SAI",
+          "shared_races": 19,
+          "delta_a_minus_b_s": -1.0563,
+          "se_s": 0.8965,
+          "ci95_s": [
+            -2.8134,
+            0.7009
+          ],
+          "identifiability": "POINT_IDENTIFIED"
+        },
+        {
+          "constructor_id": "ferrari",
+          "season": 2023,
+          "driver_a": "LEC",
+          "driver_b": "SAI",
+          "shared_races": 19,
+          "delta_a_minus_b_s": -0.1484,
+          "se_s": 0.2446,
+          "ci95_s": [
+            -0.6279,
+            0.3311
+          ],
+          "identifiability": "POINT_IDENTIFIED"
+        }
+      ]
+    },
+    "programme_d_autonomous_discovery": {
+      "framework_ready": true,
+      "example_confirmation_protocol": "Discovery/Confirmation strictly separated across seasons + Benjamini-Yekutieli FDR + E-values.",
+      "note": "Registered hypotheses tested via existing RES-001..006 + BY-FDR gate."
+    }
+  },
+  "independent_validation_framework": {
+    "driver_constructor_separation": {
+      "recommended_state": "FAILED_VALIDATION",
+      "sample_size": 423,
+      "race_clusters": 22,
+      "metrics": {
+        "rmse_s": 2.1661,
+        "mae_s": 1.0129,
+        "rmse_ci95": {
+          "point": 2.16611,
+          "ci95_low": 1.18784,
+          "ci95_high": 3.29464,
+          "se": 0.57275,
+          "race_clusters": 22,
+          "status": "VALID_RACE_CLUSTER_BOOTSTRAP"
+        }
+      },
+      "defects_count": 5,
+      "defects": [
+        {
+          "defect_id": "INV-M7-BIPARTITE",
+          "category": "identifiability_limitation",
+          "severity": "WARNING",
+          "message": "Bipartite graph has 9 disconnected components; cross-component attribution relies on prior variance ratios.",
+          "evidence": {
+            "connected_components": 9
+          }
+        },
+        {
+          "defect_id": "ADV-12A_raw_driver_mean",
+          "category": "underperforms_simple_baseline",
+          "severity": "CRITICAL",
+          "message": "Candidate model underperforms simpler baseline 'raw_driver_mean' (model=4.69204, baseline=4.36532).",
+          "evidence": {
+            "model_mean": 4.69204,
+            "baseline_mean": 4.36532,
+            "mean_improvement": -0.32672,
+            "relative_skill": -0.0748,
+            "improvement_ci95": [
+              -1.20409,
+              1.0233
+            ],
+            "cluster_bootstrap_p_value": 0.71571,
+            "race_wilcoxon_p_value": 0.9914,
+            "ci95_strictly_beats_baseline": false,
+            "point_beats_baseline": false,
+            "race_clusters": 22,
+            "status": "VALID_RACE_CLUSTER_COMPARISON"
+          }
+        },
+        {
+          "defect_id": "ADV-12A_car_season_only_mean",
+          "category": "underperforms_simple_baseline",
+          "severity": "CRITICAL",
+          "message": "Candidate model underperforms simpler baseline 'car_season_only_mean' (model=4.69204, baseline=4.46425).",
+          "evidence": {
+            "model_mean": 4.69204,
+            "baseline_mean": 4.46425,
+            "mean_improvement": -0.22779,
+            "relative_skill": -0.051,
+            "improvement_ci95": [
+              -1.10967,
+              1.01657
+            ],
+            "cluster_bootstrap_p_value": 0.6783,
+            "race_wilcoxon_p_value": 0.97875,
+            "ci95_strictly_beats_baseline": false,
+            "point_beats_baseline": false,
+            "race_clusters": 22,
+            "status": "VALID_RACE_CLUSTER_COMPARISON"
+          }
+        },
+        {
+          "defect_id": "ADV-06_CIRCUIT_ID",
+          "category": "group_overfitting",
+          "severity": "HIGH",
+          "message": "Skill over baseline collapses (remaining imp=-0.5849) once single best circuit_id='silverstone' (imp=7.8077) is removed.",
+          "evidence": {
+            "group_col": "circuit_id",
+            "dominant_group": "silverstone",
+            "dominant_group_imp": 7.80766,
+            "remaining_imp": -0.58492
+          }
+        },
+        {
+          "defect_id": "ADV-06_DRIVER_ID",
+          "category": "group_overfitting",
+          "severity": "HIGH",
+          "message": "Skill over baseline collapses (remaining imp=-0.4603) once single best driver_id='BOR' (imp=4.4570) is removed.",
+          "evidence": {
+            "group_col": "driver_id",
+            "dominant_group": "BOR",
+            "dominant_group_imp": 4.45702,
+            "remaining_imp": -0.46028
+          }
+        }
+      ],
+      "rationale": "Failed validation due to 2 CRITICAL defect(s): ['ADV-12A_raw_driver_mean', 'ADV-12A_car_season_only_mean']."
+    }
+  }
+}

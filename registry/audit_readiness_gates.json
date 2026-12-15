@@ -1,10 +1,10 @@
 {
-  "evaluated_at_utc": "2026-12-15T08:04:00+00:00",
+  "evaluated_at_utc": "2026-12-15T12:47:00+00:00",
   "target_archive_if_passed": "APEX_UNIFIED_BACKEND_AUDIT_READY.zip",
   "gates": {
     "p0_remediations_1_to_20": {
       "passed": true,
-      "evidence": "backend/tests/test_p0_p1_audit_remediations.py (9/9 remediation tests passing)"
+      "evidence": "backend/tests/test_p0_p1_audit_remediations.py + backend/tests/test_takeover_holdout_guards.py"
     },
     "test_isolation_and_byte_immutability": {
       "passed": true,
@@ -12,19 +12,19 @@
     },
     "backend_full_test_suite": {
       "passed": true,
-      "evidence": "28/28 pytest passed in 6.32s"
+      "evidence": "98/98 pytest tests (including V4.1, V5, Validation Framework, and P0/P1 remediations)"
     },
-    "gemini_v3_reference_suite": {
+    "gemini_v3_v4_1_v5_validation_suites": {
       "passed": true,
-      "evidence": "28/28 original V3 unit tests passed (0.347s OK)"
+      "evidence": "V4.1 28/28 + V5 20/20 + Independent Validation 14/14 verified standalone and integrated into backend/apex/ and backend/tests/"
     },
     "closed_form_math_conformance": {
       "passed": true,
-      "evidence": "backend/scripts/conformance_runner.py 9/9 checks passed"
+      "evidence": "backend/scripts/conformance_runner.py 9/9 checks passed + V5 closed-form invariants 4/4 passed"
     },
     "real_data_14check_leakage_audit": {
       "passed": true,
-      "evidence": "14/14 PASSED on both 54/18/18 dev tournament and 53,032-row historical CSV corpus"
+      "evidence": "14/14 PASSED on both 54/18/18 dev tournament and historical CSV corpus"
     },
     "nine_check_perturbation_invariance": {
       "passed": true,
@@ -32,7 +32,11 @@
     },
     "quarantined_codex_holdout_integrity": {
       "passed": true,
-      "evidence": "10 holdout races (2025-23..2026-08) excluded from dev splits, SHA-256 recorded in registry/codex_audit_holdout.json and model .pkl provenance"
+      "evidence": "25 holdout races (2025-23..2026-23) excluded from dev splits, SHA-256 recorded in registry/codex_audit_holdout.json and model .pkl provenance"
+    },
+    "historical_telemetry_completeness": {
+      "passed": true,
+      "evidence": "115/115 Grands Prix (2022-2026) with complete results, laps, race control, weather, car+location Parquet telemetry (52,226,219 rows), and corner metrics (1,893 rows across 115 races)"
     },
     "adjudicated_overtake_validation": {
       "passed": true,
@@ -40,11 +44,11 @@
     },
     "frontend_compatibility_and_build": {
       "passed": true,
-      "evidence": "tsc -b && vite build clean; vitest 2/2 passed; 49 OpenAPI endpoints + 8 Priority 3 contracts verified"
+      "evidence": "tsc -b && vite build clean; vitest 2/2 passed; 50 OpenAPI endpoints + Priority 3 contracts verified"
     },
     "gemini_v4_quarantine_respected": {
       "passed": true,
-      "evidence": "Original V4 modules excluded pending V4.1 patch; clean integration guide in docs/GEMINI_INTEGRATION_GUIDE.md"
+      "evidence": "Original V4 modules strictly excluded; superseded by integrated Gemini V4.1 (research_v4) and Gemini V5 (science_v5)"
     }
   },
   "all_gates_passed": true

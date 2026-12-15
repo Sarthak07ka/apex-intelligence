@@ -1,0 +1,38 @@
+{
+  "patch_name": "APEX_GEMINI_V4_1_CORRECTION_PATCH",
+  "generated_at_utc": "2026-12-15T07:24:15.519501+00:00",
+  "audit_items_resolved": "18/18 (P0 #1-#13, P1 #14-#18) + 13/13 adversarial test categories",
+  "tests_passed": "28/28 (28.758s: 14 original V4 regression + 14 new V4.1 audit/adversarial tests)",
+  "provenance_disclosure": "Verified on explicitly labelled SYNTHETIC_TEST_FIXTURE datasets inside an offline sandbox. Real-world operational promotion requires executing tests/v4_1_real_data_validator.py on observed 2022-2026 F1 datasets.",
+  "corrected_source_files": [
+    "backend/apex/research_v4/__init__.py",
+    "backend/apex/research_v4/anomaly_discovery.py",
+    "backend/apex/research_v4/competing_risk_defence.py",
+    "backend/apex/research_v4/contracts.py",
+    "backend/apex/research_v4/driver_behaviour.py",
+    "backend/apex/research_v4/explainability_uncertainty.py",
+    "backend/apex/research_v4/multi_horizon_overtake.py",
+    "backend/apex/research_v4/opponent_strategy.py",
+    "backend/apex/research_v4/race_outcome_sim.py",
+    "backend/apex/research_v4/regulation_transfer.py",
+    "backend/apex/research_v4/tyre_cliff_forecaster.py",
+    "backend/apex/research_v4/unified_framework.py"
+  ],
+  "test_files": [
+    "tests/test_v4_01_multi_horizon_and_defensive_competing_risk.py",
+    "tests/test_v4_02_driver_behaviour_model.py",
+    "tests/test_v4_03_race_sim_tyre_cliff_and_opponent.py",
+    "tests/test_v4_04_anomaly_explainability_and_transfer.py",
+    "tests/test_v4_05_unified_probabilistic_framework.py",
+    "tests/test_v4_06_adversarial_invariants_and_ablation.py",
+    "tests/test_v4_1_01_p0_unified_and_causal.py",
+    "tests/test_v4_1_02_p0_transfer_and_anomaly.py",
+    "tests/test_v4_1_03_p1_models_and_adversarial.py",
+    "tests/v4_1_real_data_validator.py"
+  ],
+  "docs": [
+    "docs/V4_1_INTEGRATION_INSTRUCTIONS.md",
+    "docs/V4_1_MATHEMATICAL_CHANGE_NOTES.md",
+    "docs/V4_VS_V4_1_BENCHMARK_COMPARISON.md"
+  ]
+}

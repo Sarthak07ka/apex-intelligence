@@ -154,7 +154,22 @@ INTEGRATION_CONTRACT_REGISTRY: Dict[str, Any] = {
         "autonomous_discovery",
     ],
     "reserved_future_modules": {
-        "gemini_v4_1": "Mathematical correction patch for research/discovery modules (original V4 quarantined per instruction).",
-        "gemini_v5": "Pending Phase V5 research/forecasting integration.",
+        "gemini_v4_1": "Integrated into apex.research_v4 (original V4 quarantined per instruction).",
+        "gemini_v5": "Integrated into apex.science_v5.",
+    },
+    "integrated_research_modules": {
+        "gemini_v4_1": {
+            "status": "INTEGRATED",
+            "package": "apex.research_v4",
+            "quarantined_predecessor": "Original V4 strictly excluded per mandate.",
+        },
+        "gemini_v5": {
+            "status": "INTEGRATED",
+            "package": "apex.science_v5",
+        },
+        "independent_validation_framework": {
+            "status": "INTEGRATED",
+            "package": "apex.validation",
+        },
     },
 }

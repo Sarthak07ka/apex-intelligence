@@ -209,3 +209,18 @@ def list_v2_interfaces() -> dict:
 @router.get("/contracts")
 def get_integration_contracts() -> dict:
     return INTEGRATION_CONTRACT_REGISTRY
+
+
+@router.get("/research/v4-1-v5-validation")
+def get_v4_1_v5_real_validation() -> dict:
+    from apex.api.deps import sanitize_nonfinite_json
+    from apex.validation.schemas import CRITERIA_SPEC_VERSION
+
+    p = settings.apex_registry_dir / "v4_1_v5_real_validation.json"
+    if not p.exists():
+        return {
+            "status": "INTEGRATED_AWAITING_REAL_DATA_RUN",
+            "modules": INTEGRATION_CONTRACT_REGISTRY.get("integrated_research_modules", {}),
+            "frozen_criteria_version": CRITERIA_SPEC_VERSION,
+        }
+    return sanitize_nonfinite_json(json.loads(p.read_text(encoding="utf-8")))

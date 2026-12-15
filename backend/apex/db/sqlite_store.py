@@ -310,7 +310,15 @@ class SQLiteStore:
     def get_circuit(self, circuit_id: str) -> Optional[Dict[str, Any]]:
         with self.connection() as conn:
             row = conn.execute(
-                "SELECT * FROM circuits_registry WHERE circuit_id = ? ORDER BY season_to DESC LIMIT 1",
+                """
+                SELECT * FROM circuits_registry
+                WHERE circuit_id = ?
+                ORDER BY
+                    (CASE WHEN corners_json IS NOT NULL AND corners_json != '[]' AND geometry_json IS NOT NULL AND geometry_json != '[]' THEN 1 ELSE 0 END) DESC,
+                    season_to DESC,
+                    updated_at DESC
+                LIMIT 1
+                """,
                 (circuit_id,),
             ).fetchone()
             if not row:
