@@ -1,5 +1,5 @@
 {
-  "updated_at_utc": "2026-12-15T09:25:18.185826+00:00",
+  "updated_at_utc": "2026-12-15T09:26:25.813389+00:00",
   "branch": "backend/development",
   "base_commit": "eff96db",
   "completed": [
@@ -94,11 +94,16 @@
   "active_background_jobs": [
     {
       "pid": 50088,
-      "command": "backend/scripts/expand_all_remaining_telemetry.py --phase openf1_tel --seasons 2025 --telemetry-limit 11"
+      "command": "2025 telemetry acquisition, existing Antigravity job"
+    },
+    {
+      "pid": 51232,
+      "command": "takeover_pipeline.py --wait-pid 50088; launchctl label com.apex.takeover.pipeline; then remaining 2025/2026 acquisition, processing, coverage, regression"
     }
   ],
   "latest_git_commit_before_checkpoint": "eff96db",
   "blockers": [
     "No frozen, independently scored observed prediction export yet for Gemini independent validation; do not treat model metadata or descriptive panel as proof of predictive skill."
-  ]
+  ],
+  "latest_git_commit_at_registry_update": "293d5d1c4d01978edb01d3a3da4440eb4aeb385a"
 }
