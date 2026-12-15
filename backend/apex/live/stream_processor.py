@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hashlib
+import json
 import pickle
 import time
 from collections import deque
@@ -34,11 +36,14 @@ class LiveStreamProcessor:
 
         self._seen_keys: Deque[Tuple[str, str, str]] = deque(maxlen=4000)
         self._seen_set: set[Tuple[str, str, str]] = set()
+        self._seen_hashes: Dict[Tuple[str, str, str], str] = {}
+        self._conflicted_drivers: set[str] = set()
         self._last_channel_ts: Dict[str, str] = {}
         self._last_update_wall: float = time.monotonic()
         self._stats = {
             "events_processed": 0,
             "duplicates_dropped": 0,
+            "conflicting_duplicates_detected": 0,
             "out_of_order_dropped": 0,
             "backpressure_dropped": 0,
             "sequence_gaps_detected": 0,
@@ -105,6 +110,7 @@ class LiveStreamProcessor:
                 self.forecasts.clear()
                 self._pending_horizon_checks.clear()
                 self._causal_matchers.clear()
+                self._conflicted_drivers.clear()
                 self._last_channel_ts.clear()
                 self._stats["session_transitions"] += 1
                 self._stats["events_processed"] += 1
@@ -112,16 +118,28 @@ class LiveStreamProcessor:
 
             drv_key = str(p.get("driver_code") or p.get("driver_number") or "GLOBAL")
             dedup_k = (ch, drv_key, ev_ts)
+            payload_hash = hashlib.sha256(json.dumps(p, sort_keys=True, default=str).encode("utf-8")).hexdigest()[:16]
 
-            # Deduplicate identical messages
+            # Deduplicate identical messages; ABSTAIN on conflicting same-timestamp duplicates (P1-06)
             if dedup_k in self._seen_set:
+                prev_hash = self._seen_hashes.get(dedup_k)
+                if prev_hash is not None and prev_hash != payload_hash:
+                    self._stats["conflicting_duplicates_detected"] += 1
+                    res_drv = self._resolve_driver_code(p)
+                    self._conflicted_drivers.add(res_drv)
+                    self._conflicted_drivers.add(drv_key)
+                    if res_drv in self.drivers:
+                        self.drivers[res_drv]["conflict_abstained"] = True
+                    continue
                 self._stats["duplicates_dropped"] += 1
                 continue
             if len(self._seen_keys) == self._seen_keys.maxlen:
                 oldest = self._seen_keys.popleft()
                 self._seen_set.discard(oldest)
+                self._seen_hashes.pop(oldest, None)
             self._seen_keys.append(dedup_k)
             self._seen_set.add(dedup_k)
+            self._seen_hashes[dedup_k] = payload_hash
 
             # Out-of-order protection with bounded late-arrival jitter watermark
             chan_drv_k = f"{ch}:{drv_key}"
@@ -353,6 +371,26 @@ class LiveStreamProcessor:
                 }
             )
 
+            # Order-invariant conflict abstention: never predict using ambiguous same-timestamp packets
+            att_conflict = att["driver_code"] in self._conflicted_drivers or str(att.get("driver_number")) in self._conflicted_drivers
+            dfn_conflict = dfn["driver_code"] in self._conflicted_drivers or str(dfn.get("driver_number")) in self._conflicted_drivers
+            if att_conflict or dfn_conflict:
+                forecasts.append(
+                    {
+                        "attacker": att["driver_code"],
+                        "defender": dfn["driver_code"],
+                        "lap_number": lap_n,
+                        "interval_s": None,
+                        "closing_rate_s": None,
+                        "predicted_prob": None,
+                        "model_id": self._overtake_model_meta["model_id"] if self._overtake_model_meta else "abstained",
+                        "validation_status": "ABSTAINED",
+                        "abstained": True,
+                        "abstention_reason": "CONFLICTING_DUPLICATE_TELEMETRY",
+                    }
+                )
+                continue
+
             # Generate operational overtake forecast using exact 16-col missingness schema
             if self._overtake_artifact is not None and not is_neut and lap_n >= 3:
                 x_vec = np.array(
@@ -433,7 +471,11 @@ class LiveStreamProcessor:
                     )
 
         self.active_encounters = encounters
-        self.forecasts = sorted(forecasts, key=lambda x: x["predicted_prob"], reverse=True)
+        self.forecasts = sorted(
+            forecasts,
+            key=lambda x: (x["predicted_prob"] is not None, x["predicted_prob"] or -1.0),
+            reverse=True,
+        )
 
     def _emit_alert(
         self,
@@ -467,7 +509,7 @@ class LiveStreamProcessor:
             conn_state = "DISCONNECTED"
         elif freshness_s > 15.0 and not p_health.get("paused", False):
             conn_state = "STALE"
-        elif self._stats["duplicates_dropped"] > 0 or self._stats["out_of_order_dropped"] > 0:
+        elif self._stats["duplicates_dropped"] > 0 or self._stats["out_of_order_dropped"] > 0 or self._stats["conflicting_duplicates_detected"] > 0:
             conn_state = "DEGRADED_RECOVERED"
         else:
             conn_state = "HEALTHY"
@@ -476,6 +518,7 @@ class LiveStreamProcessor:
             self.drivers.values(),
             key=lambda d: (d.get("position") is None, d.get("position") or 999),
         )
+        non_abstained = [f for f in self.forecasts if not f.get("abstained") and f.get("predicted_prob") is not None]
         return {
             "mode": "HISTORICAL_EMULATOR" if self.provider.is_emulated else "LIVE_STREAM",
             "session": self.provider.get_session_metadata(),
@@ -485,8 +528,9 @@ class LiveStreamProcessor:
             "stats": self._stats,
             "intelligence_radar": {
                 "active_close_battles": len(self.active_encounters),
-                "high_probability_threats": sum(1 for f in self.forecasts if f["predicted_prob"] >= 0.52),
-                "top_threat": self.forecasts[0] if self.forecasts else None,
+                "high_probability_threats": sum(1 for f in non_abstained if f["predicted_prob"] >= 0.52),
+                "abstained_forecasts": sum(1 for f in self.forecasts if f.get("abstained")),
+                "top_threat": non_abstained[0] if non_abstained else None,
                 "active_alerts": len(self.alerts),
             },
             "timing_tower": tower,

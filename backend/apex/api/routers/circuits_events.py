@@ -4,7 +4,7 @@ from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Query
 
-from apex.api.deps import get_duck, get_sqlite
+from apex.api.deps import get_duck, get_sqlite, sanitize_nonfinite_json
 from apex.processing.circuits import CircuitIntelligenceEngine
 from apex.processing.incidents import IncidentIntelligenceEngine
 from apex.processing.overtakes import OvertakeIntelligenceEngine
@@ -61,18 +61,20 @@ def get_circuit_intelligence(circuit_id: str) -> dict:
     duck = get_duck()
     eng = CircuitIntelligenceEngine(sqlite, duck)
     net = eng.get_opportunity_network(circuit_id)
-    if not net["circuit"]:
-        raise HTTPException(status_code=404, detail="Circuit not found")
+    if not net["circuit"] or str(net["circuit"].get("circuit_id")) != circuit_id:
+        raise HTTPException(status_code=404 if not net["circuit"] else 409, detail="Circuit not found or identity mismatch")
     fp = eng.get_circuit_fingerprint(circuit_id)
     races = duck.query(
         "SELECT season, round_number, race_name, race_date, status FROM races WHERE circuit_id=? ORDER BY season DESC",
         [circuit_id],
     )
-    return {
-        **net,
-        "fingerprint": fp,
-        "historical_races": races,
-    }
+    return sanitize_nonfinite_json(
+        {
+            **net,
+            "fingerprint": fp,
+            "historical_races": races,
+        }
+    )
 
 
 @router.get("/circuits/{circuit_id}/corners/{corner_number}")
@@ -174,7 +176,9 @@ def get_overtake_autopsy(overtake_id: str) -> dict:
     res = eng.get_autopsy(overtake_id)
     if not res["found"]:
         raise HTTPException(status_code=404, detail="Overtake not found")
-    return res
+    if str((res.get("overtake") or {}).get("overtake_id")) != overtake_id:
+        raise HTTPException(status_code=409, detail="Overtake identity mismatch")
+    return sanitize_nonfinite_json(res)
 
 
 @router.get("/encounters")

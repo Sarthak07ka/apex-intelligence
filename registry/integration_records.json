@@ -45,9 +45,9 @@
       "policy": "Original Gemini V4 research modules strictly excluded until Gemini V4.1 mathematical correction patch and V5 are delivered and independently verified against backend/apex/contracts.py."
     }
   },
-  "remaining_limitations": [
-    "High-frequency car+location Parquet telemetry covers 50/100 lap-processed races (all 22/22 2023 and 24/24 2024 races, 3/24 2025 races, 1/8 2026 races; 2022 lacks OpenF1 3.7 Hz car telemetry).",
-    "2025 R07 Emilia Romagna GP has 1,207 lap timing rows ingested via OpenF1 while session_results table is empty (23/24 results in 2025).",
-    "Live 8-channel OpenF1 ingest and auth-expiry recovery are verified under offline/mocked fault injection and HistoricalStreamEmulator rather than an active Formula 1 GP weekend."
+      "remaining_limitations": [
+    "High-frequency car+location Parquet telemetry currently covers 72/115 races (all 22/22 2022, 22/22 2023, and 24/24 2024 races, plus 3/24 2025 and 1/23 2026 races; 2025 R04-R24 & 2026 R02-R23 OpenF1 telemetry downloads queued next on backend/development).",
+    "No Gemini V4.1 or V5 archives were present on the local host (Downloads/Documents/Desktop); original V4 research modules remain excluded pending V4.1 patch delivery.",
+    "Live 8-channel OpenF1 ingest, conflict abstention, and auth-expiry recovery are verified under offline/mocked fault injection and HistoricalStreamEmulator rather than an active Formula 1 GP weekend."
   ]
 }

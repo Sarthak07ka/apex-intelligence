@@ -1,15 +1,15 @@
 {
-  "generated_at_utc": "2026-12-15T08:01:17.878156+00:00",
+  "generated_at_utc": "2026-12-15T08:57:21.910254+00:00",
   "season_summary": {
     "2022": {
       "races": 22,
       "results_races": 22,
       "lap_races": 22,
-      "telemetry_races": 0,
+      "telemetry_races": 22,
       "rc_races": 22,
       "wx_races": 22,
       "total_laps": 23577,
-      "total_telemetry_rows": 0,
+      "total_telemetry_rows": 18497818,
       "holdout_races": 0
     },
     "2023": {
@@ -36,7 +36,7 @@
     },
     "2025": {
       "races": 24,
-      "results_races": 23,
+      "results_races": 24,
       "lap_races": 24,
       "telemetry_races": 3,
       "rc_races": 24,
@@ -48,21 +48,241 @@
     "2026": {
       "races": 23,
       "results_races": 23,
-      "lap_races": 8,
+      "lap_races": 23,
       "telemetry_races": 1,
-      "rc_races": 8,
-      "wx_races": 8,
-      "total_laps": 9329,
+      "rc_races": 23,
+      "wx_races": 23,
+      "total_laps": 26907,
       "total_telemetry_rows": 342870,
       "holdout_races": 23
     }
   },
   "telemetry_missingness_summary": {
-    "telemetry_races_measured": 50,
+    "telemetry_races_measured": 72,
     "mean_speed_nan_pct": 0.0,
-    "mean_xy_nan_pct": 0.005,
+    "mean_xy_nan_pct": 0.003,
     "mean_brake_nan_pct": 0.0,
     "per_race": [
+      {
+        "season": 2022,
+        "round_number": 1,
+        "rows": 874073,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.0,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2022,
+        "round_number": 2,
+        "rows": 642130,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.0,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2022,
+        "round_number": 3,
+        "rows": 729496,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.0,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2022,
+        "round_number": 4,
+        "rows": 772555,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.0,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2022,
+        "round_number": 5,
+        "rows": 793399,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.0,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2022,
+        "round_number": 6,
+        "rows": 846638,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.0,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2022,
+        "round_number": 7,
+        "rows": 988207,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.0,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2022,
+        "round_number": 8,
+        "rows": 758669,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.0,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2022,
+        "round_number": 9,
+        "rows": 789697,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.0,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2022,
+        "round_number": 10,
+        "rows": 1013547,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.0,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2022,
+        "round_number": 11,
+        "rows": 719722,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.0,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2022,
+        "round_number": 12,
+        "rows": 744128,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.0,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2022,
+        "round_number": 13,
+        "rows": 899962,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.0,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2022,
+        "round_number": 14,
+        "rows": 714432,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.0,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2022,
+        "round_number": 15,
+        "rows": 851654,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.0,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2022,
+        "round_number": 16,
+        "rows": 670193,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.0,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2022,
+        "round_number": 17,
+        "rows": 901712,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.0,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2022,
+        "round_number": 18,
+        "rows": 1491488,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.0,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2022,
+        "round_number": 19,
+        "rows": 830681,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.0,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2022,
+        "round_number": 20,
+        "rows": 887018,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.0,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2022,
+        "round_number": 21,
+        "rows": 796270,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.0,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
+      {
+        "season": 2022,
+        "round_number": 22,
+        "rows": 782147,
+        "speed_nan_pct": 0.0,
+        "xy_nan_pct": 0.0,
+        "brake_nan_pct": 0.0,
+        "gear_nan_pct": 0.0,
+        "dist_nan_pct": 0.0
+      },
       {
         "season": 2023,
         "round_number": 1,
@@ -584,7 +804,7 @@
       },
       "CHECK-03": {
         "status": "PASSED",
-        "detail": "Disjoint races (49/15/10)."
+        "detail": "Disjoint races (49/15/25)."
       },
       "CHECK-04": {
         "status": "PASSED",
@@ -608,7 +828,7 @@
       },
       "CHECK-09": {
         "status": "PASSED",
-        "detail": "Holdout guard touch 1/5 (sig=8a794d3e989b0456)."
+        "detail": "Holdout guard touch 1/5 (sig=7d4274845338e6c9)."
       },
       "CHECK-10": {
         "status": "PASSED",
@@ -631,9 +851,9 @@
         "detail": "No nonlinear target proxy detected."
       }
     },
-    "rows_audited": 53032,
+    "rows_audited": 60258,
     "dev_races": 90,
-    "holdout_races": 10,
+    "holdout_races": 25,
     "conformance_csv_audit_status": "PASSED_14_CHECK_LEAKAGE_AUDIT",
     "conformance_csv_passed": true
   },
@@ -649,7 +869,7 @@
     "competing_risk_ipcw_exact_weights": true
   },
   "holdout_integrity": {
-    "frozen_at_utc": "2026-12-15T07:59:21.060295+00:00",
+    "frozen_at_utc": "2026-12-15T08:57:01.605222+00:00",
     "status": "UNTOUCHED_EXTERNAL_CODEX_AUDIT",
     "policy": "Excluded strictly from train, hyperparameter tuning, calibration, and internal holdout winner selection.",
     "quarantined_races": [
@@ -662,26 +882,41 @@
       "2026-05",
       "2026-06",
       "2026-07",
-      "2026-08"
+      "2026-08",
+      "2026-09",
+      "2026-10",
+      "2026-11",
+      "2026-12",
+      "2026-13",
+      "2026-14",
+      "2026-15",
+      "2026-16",
+      "2026-17",
+      "2026-18",
+      "2026-19",
+      "2026-20",
+      "2026-21",
+      "2026-22",
+      "2026-23"
     ],
     "row_counts": {
-      "overtake_rows": 4960,
-      "laptime_rows": 9875,
-      "outcome_rows": 11551
+      "overtake_rows": 12186,
+      "laptime_rows": 24840,
+      "outcome_rows": 29128
     },
     "sha256_fingerprints": {
-      "overtake": "d7a5357926cafa87a926a8c4ec6b562e300c6a7015046024d33c58f8bb8e8773",
-      "laptime": "dabdef0aab8b64a6dcb813f91be78e36ec8ea84d9eede1eecdf63a5214b24e31",
-      "outcome": "1ef202c88a4a4cd4bae30f2c586a1deef36ad6441ce01eb3b377b4a2bf59fad2"
+      "overtake": "fb757f2efdf83f84f9de94fb4e0c5106965e49709ae616107ce5ef63b6139e75",
+      "laptime": "92c0ce1b9a8846b21a5260bb1973b78ca74b6ab26a146f1b48188e65e9ec3a4d",
+      "outcome": "89e321d89c76c9c112f6068f0ebd1550adea39a4b21a57ea251aeb5b10df502b"
     },
     "regulation_era_drift_2022_25_vs_2026": {
       "status": "STABLE",
-      "max_psi": 0.0438,
+      "max_psi": 0.0229,
       "feature_psi": {
-        "interval_s": 0.0021,
-        "closing_rate_s": 0.0112,
-        "pace_delta_last_lap_s": 0.0154,
-        "tyre_age_delta": 0.0438
+        "interval_s": 0.0092,
+        "closing_rate_s": 0.0135,
+        "pace_delta_last_lap_s": 0.0151,
+        "tyre_age_delta": 0.0229
       }
     }
   },
@@ -696,78 +931,78 @@
       "leakage_audit_passed": true,
       "artifact_path": "/Users/sarthakkanodia/.gemini/antigravity/scratch/apex-intelligence/data/models/out-hgb-v1.pkl",
       "notes": "Dynamic race-state Top-10 predictor (HistGradientBoosting).",
-      "created_at": "2026-12-15T07:59:27.202153+00:00",
+      "created_at": "2026-12-15T08:57:11.404283+00:00",
       "metrics": {
-        "roc_auc": 0.93,
-        "pr_auc": 0.9317,
-        "brier_score": 0.1014,
-        "log_loss": 0.3323,
-        "ece": 0.0105,
-        "base_rate": 0.5433,
-        "sample_size": 19760,
-        "latency_ms": 9.887,
+        "roc_auc": 0.9302,
+        "pr_auc": 0.9325,
+        "brier_score": 0.101,
+        "log_loss": 0.3315,
+        "ece": 0.0086,
+        "base_rate": 0.5442,
+        "sample_size": 19838,
+        "latency_ms": 11.535,
         "calibration_curve": [
           {
             "bin_mid": 0.062,
-            "mean_pred": 0.0485,
-            "empirical_freq": 0.0456,
-            "count": 5282
+            "mean_pred": 0.0487,
+            "empirical_freq": 0.0488,
+            "count": 5349
           },
           {
             "bin_mid": 0.188,
-            "mean_pred": 0.1771,
-            "empirical_freq": 0.1924,
-            "count": 1736
+            "mean_pred": 0.1764,
+            "empirical_freq": 0.1987,
+            "count": 1696
           },
           {
             "bin_mid": 0.312,
-            "mean_pred": 0.3125,
-            "empirical_freq": 0.3428,
-            "count": 1164
+            "mean_pred": 0.3107,
+            "empirical_freq": 0.3213,
+            "count": 1189
           },
           {
             "bin_mid": 0.438,
-            "mean_pred": 0.438,
-            "empirical_freq": 0.451,
-            "count": 776
+            "mean_pred": 0.4368,
+            "empirical_freq": 0.4512,
+            "count": 769
           },
           {
             "bin_mid": 0.562,
-            "mean_pred": 0.5617,
-            "empirical_freq": 0.5844,
-            "count": 794
+            "mean_pred": 0.5612,
+            "empirical_freq": 0.5954,
+            "count": 781
           },
           {
             "bin_mid": 0.688,
-            "mean_pred": 0.6889,
-            "empirical_freq": 0.6851,
-            "count": 994
+            "mean_pred": 0.6877,
+            "empirical_freq": 0.6652,
+            "count": 935
           },
           {
             "bin_mid": 0.812,
-            "mean_pred": 0.8232,
-            "empirical_freq": 0.7968,
-            "count": 1742
+            "mean_pred": 0.8221,
+            "empirical_freq": 0.8081,
+            "count": 1720
           },
           {
             "bin_mid": 0.938,
-            "mean_pred": 0.9387,
-            "empirical_freq": 0.946,
-            "count": 7272
+            "mean_pred": 0.94,
+            "empirical_freq": 0.945,
+            "count": 7399
           }
         ],
         "race_block_uncertainty": {
           "race_count": 18,
-          "brier_race_mean": 0.0982,
-          "brier_race_se": 0.0149,
+          "brier_race_mean": 0.0977,
+          "brier_race_se": 0.0151,
           "brier_ci95": [
-            0.0689,
-            0.1274
+            0.0681,
+            0.1273
           ]
         },
-        "val_brier": 0.0927,
-        "val_ece": 0.0191,
-        "dataset_sha256": "4ede03ffc8ee2f66354015fff703c0691261f2b8e042c1287aa4bdad76c778e0"
+        "val_brier": 0.0978,
+        "val_ece": 0.014,
+        "dataset_sha256": "9d8ea211ce426dad4e2e14d20ac676fc2f73b60d5e16becdf7dc5821736181ed"
       },
       "feature_schema": [
         "current_position",
@@ -792,78 +1027,78 @@
       "leakage_audit_passed": true,
       "artifact_path": "/Users/sarthakkanodia/.gemini/antigravity/scratch/apex-intelligence/data/models/out-logreg-v1.pkl",
       "notes": "Dynamic race-state Top-10 predictor (LogisticRegression).",
-      "created_at": "2026-12-15T07:59:27.201270+00:00",
+      "created_at": "2026-12-15T08:57:11.402979+00:00",
       "metrics": {
-        "roc_auc": 0.9192,
-        "pr_auc": 0.9227,
-        "brier_score": 0.1085,
-        "log_loss": 0.3614,
-        "ece": 0.0244,
-        "base_rate": 0.5433,
-        "sample_size": 19760,
-        "latency_ms": 1.383,
+        "roc_auc": 0.9184,
+        "pr_auc": 0.9223,
+        "brier_score": 0.109,
+        "log_loss": 0.3633,
+        "ece": 0.0248,
+        "base_rate": 0.5442,
+        "sample_size": 19838,
+        "latency_ms": 1.766,
         "calibration_curve": [
           {
             "bin_mid": 0.062,
-            "mean_pred": 0.0618,
-            "empirical_freq": 0.0552,
-            "count": 4399
+            "mean_pred": 0.061,
+            "empirical_freq": 0.0549,
+            "count": 4443
           },
           {
             "bin_mid": 0.188,
             "mean_pred": 0.1801,
-            "empirical_freq": 0.1308,
-            "count": 2179
+            "empirical_freq": 0.1351,
+            "count": 2161
           },
           {
             "bin_mid": 0.312,
-            "mean_pred": 0.3117,
-            "empirical_freq": 0.3095,
-            "count": 1357
+            "mean_pred": 0.3108,
+            "empirical_freq": 0.3258,
+            "count": 1375
           },
           {
             "bin_mid": 0.438,
-            "mean_pred": 0.4397,
-            "empirical_freq": 0.4393,
-            "count": 1284
+            "mean_pred": 0.4384,
+            "empirical_freq": 0.4356,
+            "count": 1313
           },
           {
             "bin_mid": 0.562,
-            "mean_pred": 0.5576,
-            "empirical_freq": 0.6187,
-            "count": 1078
+            "mean_pred": 0.5585,
+            "empirical_freq": 0.6246,
+            "count": 1039
           },
           {
             "bin_mid": 0.688,
-            "mean_pred": 0.6894,
-            "empirical_freq": 0.7879,
-            "count": 1221
+            "mean_pred": 0.6887,
+            "empirical_freq": 0.7852,
+            "count": 1178
           },
           {
             "bin_mid": 0.812,
-            "mean_pred": 0.8161,
-            "empirical_freq": 0.852,
-            "count": 1906
+            "mean_pred": 0.816,
+            "empirical_freq": 0.8496,
+            "count": 1921
           },
           {
             "bin_mid": 0.938,
-            "mean_pred": 0.9563,
-            "empirical_freq": 0.9424,
-            "count": 6336
+            "mean_pred": 0.9567,
+            "empirical_freq": 0.9416,
+            "count": 6408
           }
         ],
         "race_block_uncertainty": {
           "race_count": 18,
-          "brier_race_mean": 0.1053,
-          "brier_race_se": 0.0142,
+          "brier_race_mean": 0.1057,
+          "brier_race_se": 0.0144,
           "brier_ci95": [
-            0.0774,
-            0.1332
+            0.0775,
+            0.1339
           ]
         },
-        "val_brier": 0.1007,
-        "val_ece": 0.044,
-        "dataset_sha256": "4ede03ffc8ee2f66354015fff703c0691261f2b8e042c1287aa4bdad76c778e0"
+        "val_brier": 0.1054,
+        "val_ece": 0.0383,
+        "dataset_sha256": "9d8ea211ce426dad4e2e14d20ac676fc2f73b60d5e16becdf7dc5821736181ed"
       },
       "feature_schema": [
         "current_position",
@@ -888,61 +1123,61 @@
       "leakage_audit_passed": true,
       "artifact_path": null,
       "notes": "Logistic transform of current running position.",
-      "created_at": "2026-12-15T07:59:27.200495+00:00",
+      "created_at": "2026-12-15T08:57:11.401749+00:00",
       "metrics": {
-        "roc_auc": 0.914,
-        "pr_auc": 0.912,
-        "brier_score": 0.1135,
-        "log_loss": 0.4269,
-        "ece": 0.0571,
-        "base_rate": 0.5433,
-        "sample_size": 19760,
-        "latency_ms": 0.077,
+        "roc_auc": 0.912,
+        "pr_auc": 0.9105,
+        "brier_score": 0.1157,
+        "log_loss": 0.4337,
+        "ece": 0.0592,
+        "base_rate": 0.5442,
+        "sample_size": 19838,
+        "latency_ms": 0.157,
         "calibration_curve": [
           {
             "bin_mid": 0.062,
-            "mean_pred": 0.0345,
-            "empirical_freq": 0.0984,
-            "count": 6882
+            "mean_pred": 0.0347,
+            "empirical_freq": 0.1008,
+            "count": 6885
           },
           {
             "bin_mid": 0.188,
             "mean_pred": 0.2315,
-            "empirical_freq": 0.2404,
-            "count": 1069
+            "empirical_freq": 0.2565,
+            "count": 1076
           },
           {
             "bin_mid": 0.438,
             "mean_pred": 0.4013,
-            "empirical_freq": 0.4084,
-            "count": 1070
+            "empirical_freq": 0.4117,
+            "count": 1076
           },
           {
             "bin_mid": 0.562,
             "mean_pred": 0.5987,
-            "empirical_freq": 0.7001,
-            "count": 1067
+            "empirical_freq": 0.685,
+            "count": 1073
           },
           {
             "bin_mid": 0.812,
             "mean_pred": 0.7685,
-            "empirical_freq": 0.7572,
-            "count": 1071
+            "empirical_freq": 0.7604,
+            "count": 1077
           },
           {
             "bin_mid": 0.938,
             "mean_pred": 0.9719,
-            "empirical_freq": 0.9077,
-            "count": 8601
+            "empirical_freq": 0.905,
+            "count": 8651
           }
         ],
         "race_block_uncertainty": {
           "race_count": 18,
-          "brier_race_mean": 0.1097,
-          "brier_race_se": 0.0163,
+          "brier_race_mean": 0.1117,
+          "brier_race_se": 0.0166,
           "brier_ci95": [
-            0.0777,
-            0.1417
+            0.0792,
+            0.1442
           ]
         }
       },
@@ -960,14 +1195,14 @@
       "leakage_audit_passed": true,
       "artifact_path": "/Users/sarthakkanodia/.gemini/antigravity/scratch/apex-intelligence/data/models/lap-green-hgb-v1.pkl",
       "notes": "Native-NaN Histogram GBDT + Q10/Q90 (next_lap_conditional_green_ms).",
-      "created_at": "2026-12-15T07:59:26.510160+00:00",
+      "created_at": "2026-12-15T08:57:10.383489+00:00",
       "metrics": {
         "mae_ms": 637.1,
         "rmse_ms": 2744.1,
         "pi80_coverage": 0.8035,
         "pi80_width_ms": 2672.6,
         "sample_size": 16369,
-        "latency_ms": 36.814,
+        "latency_ms": 57.68,
         "val_mae_ms": 554.2,
         "dataset_sha256": "49f32661a0a92256d8c3f2b225860e33292bf09cfc0e97908124d43152168b2e"
       },
@@ -994,14 +1229,14 @@
       "leakage_audit_passed": true,
       "artifact_path": "/Users/sarthakkanodia/.gemini/antigravity/scratch/apex-intelligence/data/models/lap-green-ridge-v1.pkl",
       "notes": "Imputer-in-pipeline linear + conformal PI80 (next_lap_conditional_green_ms).",
-      "created_at": "2026-12-15T07:59:26.509436+00:00",
+      "created_at": "2026-12-15T08:57:10.382442+00:00",
       "metrics": {
         "mae_ms": 1059.8,
         "rmse_ms": 2948.6,
         "pi80_coverage": 0.8077,
         "pi80_width_ms": 2505.7,
         "sample_size": 16369,
-        "latency_ms": 0.988,
+        "latency_ms": 1.363,
         "val_mae_ms": 1000.1,
         "dataset_sha256": "49f32661a0a92256d8c3f2b225860e33292bf09cfc0e97908124d43152168b2e"
       },
@@ -1028,14 +1263,14 @@
       "leakage_audit_passed": true,
       "artifact_path": null,
       "notes": "3-lap causal median pace baseline (next_lap_conditional_green_ms).",
-      "created_at": "2026-12-15T07:59:26.508696+00:00",
+      "created_at": "2026-12-15T08:57:10.380853+00:00",
       "metrics": {
         "mae_ms": 1396.9,
         "rmse_ms": 5586.5,
         "pi80_coverage": 0.7902,
         "pi80_width_ms": 1554.0,
         "sample_size": 16369,
-        "latency_ms": 0.02
+        "latency_ms": 0.03
       },
       "feature_schema": [
         "rolling3_median_ms"
@@ -1051,7 +1286,7 @@
       "leakage_audit_passed": true,
       "artifact_path": null,
       "notes": "Naive previous-lap persistence (next_lap_conditional_green_ms).",
-      "created_at": "2026-12-15T07:59:26.508029+00:00",
+      "created_at": "2026-12-15T08:57:10.379694+00:00",
       "metrics": {
         "mae_ms": 667.1,
         "rmse_ms": 2746.0,
@@ -1074,14 +1309,14 @@
       "leakage_audit_passed": true,
       "artifact_path": "/Users/sarthakkanodia/.gemini/antigravity/scratch/apex-intelligence/data/models/lap-uncond-hgb-v1.pkl",
       "notes": "Native-NaN Histogram GBDT + Q10/Q90 (next_lap_unconditional_ms).",
-      "created_at": "2026-12-15T07:59:25.020649+00:00",
+      "created_at": "2026-12-15T08:57:08.115241+00:00",
       "metrics": {
         "mae_ms": 1394.9,
         "rmse_ms": 5081.6,
         "pi80_coverage": 0.8144,
         "pi80_width_ms": 3975.4,
         "sample_size": 17455,
-        "latency_ms": 36.551,
+        "latency_ms": 54.457,
         "val_mae_ms": 925.7,
         "dataset_sha256": "35f713e7f7feced6aeaaa3113565e69e1111726eb84ad2020fdde01b17917eed"
       },
@@ -1108,14 +1343,14 @@
       "leakage_audit_passed": true,
       "artifact_path": "/Users/sarthakkanodia/.gemini/antigravity/scratch/apex-intelligence/data/models/lap-uncond-ridge-v1.pkl",
       "notes": "Imputer-in-pipeline linear + conformal PI80 (next_lap_unconditional_ms).",
-      "created_at": "2026-12-15T07:59:25.019988+00:00",
+      "created_at": "2026-12-15T08:57:08.114182+00:00",
       "metrics": {
         "mae_ms": 2154.4,
         "rmse_ms": 5621.8,
         "pi80_coverage": 0.7923,
         "pi80_width_ms": 3545.4,
         "sample_size": 17455,
-        "latency_ms": 1.071,
+        "latency_ms": 0.993,
         "val_mae_ms": 1790.6,
         "dataset_sha256": "35f713e7f7feced6aeaaa3113565e69e1111726eb84ad2020fdde01b17917eed"
       },
@@ -1142,14 +1377,14 @@
       "leakage_audit_passed": true,
       "artifact_path": null,
       "notes": "3-lap causal median pace baseline (next_lap_unconditional_ms).",
-      "created_at": "2026-12-15T07:59:25.019294+00:00",
+      "created_at": "2026-12-15T08:57:08.113055+00:00",
       "metrics": {
         "mae_ms": 2234.8,
         "rmse_ms": 7343.8,
         "pi80_coverage": 0.7805,
         "pi80_width_ms": 1954.0,
         "sample_size": 17455,
-        "latency_ms": 0.02
+        "latency_ms": 0.03
       },
       "feature_schema": [
         "rolling3_median_ms"
@@ -1165,7 +1400,7 @@
       "leakage_audit_passed": true,
       "artifact_path": null,
       "notes": "Naive previous-lap persistence (next_lap_unconditional_ms).",
-      "created_at": "2026-12-15T07:59:25.018570+00:00",
+      "created_at": "2026-12-15T08:57:08.111613+00:00",
       "metrics": {
         "mae_ms": 1430.6,
         "rmse_ms": 5459.6,
@@ -1188,58 +1423,58 @@
       "leakage_audit_passed": true,
       "artifact_path": "/Users/sarthakkanodia/.gemini/antigravity/scratch/apex-intelligence/data/models/ovt-ensemble-v1.pkl",
       "notes": "Val-tuned blend weights=(0.45, 0.55, 0.0).",
-      "created_at": "2026-12-15T07:59:23.427959+00:00",
+      "created_at": "2026-12-15T08:57:05.907963+00:00",
       "metrics": {
-        "roc_auc": 0.8918,
-        "pr_auc": 0.5373,
-        "brier_score": 0.0592,
-        "log_loss": 0.2085,
-        "ece": 0.0309,
+        "roc_auc": 0.8939,
+        "pr_auc": 0.5416,
+        "brier_score": 0.0587,
+        "log_loss": 0.2067,
+        "ece": 0.0285,
         "base_rate": 0.0913,
         "sample_size": 10097,
-        "latency_ms": 0.014,
+        "latency_ms": 0.026,
         "calibration_curve": [
           {
             "bin_mid": 0.062,
             "mean_pred": 0.0428,
-            "empirical_freq": 0.0204,
-            "count": 7192
+            "empirical_freq": 0.0203,
+            "count": 7279
           },
           {
             "bin_mid": 0.188,
             "mean_pred": 0.1751,
-            "empirical_freq": 0.1247,
-            "count": 1524
+            "empirical_freq": 0.1295,
+            "count": 1475
           },
           {
             "bin_mid": 0.312,
-            "mean_pred": 0.3048,
-            "empirical_freq": 0.2257,
-            "count": 545
+            "mean_pred": 0.305,
+            "empirical_freq": 0.2482,
+            "count": 548
           },
           {
             "bin_mid": 0.438,
-            "mean_pred": 0.4293,
-            "empirical_freq": 0.4139,
+            "mean_pred": 0.43,
+            "empirical_freq": 0.4056,
             "count": 360
           },
           {
             "bin_mid": 0.562,
-            "mean_pred": 0.5609,
-            "empirical_freq": 0.5093,
-            "count": 214
+            "mean_pred": 0.5634,
+            "empirical_freq": 0.5641,
+            "count": 195
           },
           {
             "bin_mid": 0.688,
-            "mean_pred": 0.6846,
-            "empirical_freq": 0.7289,
-            "count": 166
+            "mean_pred": 0.6819,
+            "empirical_freq": 0.7451,
+            "count": 153
           },
           {
             "bin_mid": 0.812,
-            "mean_pred": 0.7968,
-            "empirical_freq": 0.8632,
-            "count": 95
+            "mean_pred": 0.7976,
+            "empirical_freq": 0.8837,
+            "count": 86
           },
           {
             "bin_mid": 0.938,
@@ -1250,12 +1485,22 @@
         ],
         "race_block_uncertainty": {
           "race_count": 18,
-          "brier_race_mean": 0.0622,
+          "brier_race_mean": 0.0617,
           "brier_race_se": 0.0034,
           "brier_ci95": [
-            0.0555,
-            0.0688
+            0.0551,
+            0.0684
           ]
+        },
+        "censoring_sensitivity": {
+          "total_n": 10097,
+          "retained_n": 9779,
+          "censored_n": 318,
+          "censoring_rate": 0.0315,
+          "conditional_retained_brier": 0.0596,
+          "unconditional_brier_best_case": 0.0585,
+          "unconditional_brier_worst_case": 0.0833,
+          "sensitivity_bound_width": 0.0247
         },
         "val_brier": 0.0644,
         "val_ece": 0.017,
@@ -1309,74 +1554,84 @@
       "leakage_audit_passed": true,
       "artifact_path": "/Users/sarthakkanodia/.gemini/antigravity/scratch/apex-intelligence/data/models/ovt-competing-risk-v1.pkl",
       "notes": "Discrete-time cause-specific hazard over [h=1..3].",
-      "created_at": "2026-12-15T07:59:23.427352+00:00",
+      "created_at": "2026-12-15T08:57:05.906835+00:00",
       "metrics": {
-        "roc_auc": 0.8682,
-        "pr_auc": 0.4775,
-        "brier_score": 0.064,
-        "log_loss": 0.2278,
-        "ece": 0.0395,
+        "roc_auc": 0.8695,
+        "pr_auc": 0.477,
+        "brier_score": 0.0636,
+        "log_loss": 0.2259,
+        "ece": 0.0354,
         "base_rate": 0.0913,
         "sample_size": 10097,
-        "latency_ms": 2.947,
+        "latency_ms": 5.219,
         "calibration_curve": [
           {
             "bin_mid": 0.062,
-            "mean_pred": 0.0488,
-            "empirical_freq": 0.022,
-            "count": 6736
+            "mean_pred": 0.0483,
+            "empirical_freq": 0.0223,
+            "count": 6853
           },
           {
             "bin_mid": 0.188,
-            "mean_pred": 0.1737,
-            "empirical_freq": 0.1156,
-            "count": 1972
+            "mean_pred": 0.1735,
+            "empirical_freq": 0.1252,
+            "count": 1917
           },
           {
             "bin_mid": 0.312,
-            "mean_pred": 0.3029,
-            "empirical_freq": 0.241,
-            "count": 610
+            "mean_pred": 0.3032,
+            "empirical_freq": 0.2474,
+            "count": 578
           },
           {
             "bin_mid": 0.438,
-            "mean_pred": 0.4292,
-            "empirical_freq": 0.3642,
-            "count": 302
+            "mean_pred": 0.4304,
+            "empirical_freq": 0.3689,
+            "count": 309
           },
           {
             "bin_mid": 0.562,
-            "mean_pred": 0.5589,
-            "empirical_freq": 0.4171,
-            "count": 187
+            "mean_pred": 0.5572,
+            "empirical_freq": 0.422,
+            "count": 173
           },
           {
             "bin_mid": 0.688,
-            "mean_pred": 0.6836,
-            "empirical_freq": 0.6491,
-            "count": 114
+            "mean_pred": 0.6848,
+            "empirical_freq": 0.686,
+            "count": 121
           },
           {
             "bin_mid": 0.812,
-            "mean_pred": 0.8129,
-            "empirical_freq": 0.77,
-            "count": 100
+            "mean_pred": 0.8123,
+            "empirical_freq": 0.8026,
+            "count": 76
           },
           {
             "bin_mid": 0.938,
-            "mean_pred": 0.9326,
-            "empirical_freq": 0.7895,
-            "count": 76
+            "mean_pred": 0.9358,
+            "empirical_freq": 0.7857,
+            "count": 70
           }
         ],
         "race_block_uncertainty": {
           "race_count": 18,
-          "brier_race_mean": 0.0671,
-          "brier_race_se": 0.0037,
+          "brier_race_mean": 0.0668,
+          "brier_race_se": 0.0036,
           "brier_ci95": [
-            0.0599,
-            0.0743
+            0.0597,
+            0.0739
           ]
+        },
+        "censoring_sensitivity": {
+          "total_n": 10097,
+          "retained_n": 9779,
+          "censored_n": 318,
+          "censoring_rate": 0.0315,
+          "conditional_retained_brier": 0.064,
+          "unconditional_brier_best_case": 0.063,
+          "unconditional_brier_worst_case": 0.0862,
+          "sensitivity_bound_width": 0.0231
         },
         "val_brier": 0.0703,
         "val_ece": 0.0185,
@@ -1430,50 +1685,60 @@
       "leakage_audit_passed": true,
       "artifact_path": "/Users/sarthakkanodia/.gemini/antigravity/scratch/apex-intelligence/data/models/ovt-extratrees-v1.pkl",
       "notes": "Randomized ExtraTrees ensemble.",
-      "created_at": "2026-12-15T07:59:23.426726+00:00",
+      "created_at": "2026-12-15T08:57:05.905782+00:00",
       "metrics": {
-        "roc_auc": 0.8486,
-        "pr_auc": 0.4509,
-        "brier_score": 0.0709,
-        "log_loss": 0.2529,
-        "ece": 0.0594,
+        "roc_auc": 0.8507,
+        "pr_auc": 0.4586,
+        "brier_score": 0.0708,
+        "log_loss": 0.2523,
+        "ece": 0.0581,
         "base_rate": 0.0913,
         "sample_size": 10097,
-        "latency_ms": 27.088,
+        "latency_ms": 41.415,
         "calibration_curve": [
           {
             "bin_mid": 0.062,
-            "mean_pred": 0.0585,
-            "empirical_freq": 0.0231,
-            "count": 5634
+            "mean_pred": 0.0581,
+            "empirical_freq": 0.0232,
+            "count": 5639
           },
           {
             "bin_mid": 0.188,
-            "mean_pred": 0.1775,
-            "empirical_freq": 0.113,
-            "count": 3762
+            "mean_pred": 0.1761,
+            "empirical_freq": 0.1147,
+            "count": 3791
           },
           {
             "bin_mid": 0.312,
-            "mean_pred": 0.2935,
-            "empirical_freq": 0.506,
-            "count": 664
+            "mean_pred": 0.2918,
+            "empirical_freq": 0.5159,
+            "count": 630
           },
           {
             "bin_mid": 0.438,
-            "mean_pred": 0.392,
+            "mean_pred": 0.3924,
             "empirical_freq": 0.8378,
             "count": 37
           }
         ],
         "race_block_uncertainty": {
           "race_count": 18,
-          "brier_race_mean": 0.0733,
+          "brier_race_mean": 0.0732,
           "brier_race_se": 0.004,
           "brier_ci95": [
             0.0654,
-            0.0813
+            0.0811
           ]
+        },
+        "censoring_sensitivity": {
+          "total_n": 10097,
+          "retained_n": 9779,
+          "censored_n": 318,
+          "censoring_rate": 0.0315,
+          "conditional_retained_brier": 0.0724,
+          "unconditional_brier_best_case": 0.0708,
+          "unconditional_brier_worst_case": 0.0945,
+          "sensitivity_bound_width": 0.0237
         },
         "val_brier": 0.079,
         "val_ece": 0.0352,
@@ -1510,58 +1775,58 @@
       "leakage_audit_passed": true,
       "artifact_path": "/Users/sarthakkanodia/.gemini/antigravity/scratch/apex-intelligence/data/models/ovt-hgb-v1.pkl",
       "notes": "Native-NaN Histogram GBDT.",
-      "created_at": "2026-12-15T07:59:23.426160+00:00",
+      "created_at": "2026-12-15T08:57:05.904532+00:00",
       "metrics": {
-        "roc_auc": 0.8944,
-        "pr_auc": 0.5413,
-        "brier_score": 0.059,
-        "log_loss": 0.2046,
-        "ece": 0.0263,
+        "roc_auc": 0.896,
+        "pr_auc": 0.546,
+        "brier_score": 0.0583,
+        "log_loss": 0.2027,
+        "ece": 0.0239,
         "base_rate": 0.0913,
         "sample_size": 10097,
-        "latency_ms": 9.524,
+        "latency_ms": 27.792,
         "calibration_curve": [
           {
             "bin_mid": 0.062,
-            "mean_pred": 0.0365,
+            "mean_pred": 0.0364,
             "empirical_freq": 0.0221,
-            "count": 7543
+            "count": 7597
           },
           {
             "bin_mid": 0.188,
-            "mean_pred": 0.1774,
-            "empirical_freq": 0.1459,
-            "count": 1090
+            "mean_pred": 0.178,
+            "empirical_freq": 0.1508,
+            "count": 1081
           },
           {
             "bin_mid": 0.312,
-            "mean_pred": 0.3054,
-            "empirical_freq": 0.1914,
-            "count": 512
+            "mean_pred": 0.3061,
+            "empirical_freq": 0.2074,
+            "count": 511
           },
           {
             "bin_mid": 0.438,
-            "mean_pred": 0.4365,
-            "empirical_freq": 0.3456,
-            "count": 327
+            "mean_pred": 0.4343,
+            "empirical_freq": 0.3502,
+            "count": 317
           },
           {
             "bin_mid": 0.562,
-            "mean_pred": 0.5589,
-            "empirical_freq": 0.4808,
-            "count": 260
+            "mean_pred": 0.5576,
+            "empirical_freq": 0.4938,
+            "count": 241
           },
           {
             "bin_mid": 0.688,
-            "mean_pred": 0.6841,
-            "empirical_freq": 0.6422,
-            "count": 232
+            "mean_pred": 0.684,
+            "empirical_freq": 0.6606,
+            "count": 218
           },
           {
             "bin_mid": 0.812,
-            "mean_pred": 0.7913,
-            "empirical_freq": 0.8281,
-            "count": 128
+            "mean_pred": 0.7924,
+            "empirical_freq": 0.8346,
+            "count": 127
           },
           {
             "bin_mid": 0.938,
@@ -1572,12 +1837,22 @@
         ],
         "race_block_uncertainty": {
           "race_count": 18,
-          "brier_race_mean": 0.0618,
+          "brier_race_mean": 0.0613,
           "brier_race_se": 0.0033,
           "brier_ci95": [
-            0.0554,
-            0.0683
+            0.0548,
+            0.0678
           ]
+        },
+        "censoring_sensitivity": {
+          "total_n": 10097,
+          "retained_n": 9779,
+          "censored_n": 318,
+          "censoring_rate": 0.0315,
+          "conditional_retained_brier": 0.0595,
+          "unconditional_brier_best_case": 0.0582,
+          "unconditional_brier_worst_case": 0.0841,
+          "sensitivity_bound_width": 0.0259
         },
         "val_brier": 0.0628,
         "val_ece": 0.0049,
@@ -1631,62 +1906,72 @@
       "leakage_audit_passed": true,
       "artifact_path": "/Users/sarthakkanodia/.gemini/antigravity/scratch/apex-intelligence/data/models/ovt-rf-v1.pkl",
       "notes": "Depth-constrained Random Forest with missingness flags.",
-      "created_at": "2026-12-15T07:59:23.425484+00:00",
+      "created_at": "2026-12-15T08:57:05.902816+00:00",
       "metrics": {
-        "roc_auc": 0.8895,
-        "pr_auc": 0.5348,
-        "brier_score": 0.0603,
-        "log_loss": 0.2152,
-        "ece": 0.0388,
+        "roc_auc": 0.89,
+        "pr_auc": 0.5375,
+        "brier_score": 0.0601,
+        "log_loss": 0.2147,
+        "ece": 0.0389,
         "base_rate": 0.0913,
         "sample_size": 10097,
-        "latency_ms": 26.93,
+        "latency_ms": 39.283,
         "calibration_curve": [
           {
             "bin_mid": 0.062,
-            "mean_pred": 0.0485,
+            "mean_pred": 0.0481,
             "empirical_freq": 0.0202,
-            "count": 7015
+            "count": 7016
           },
           {
             "bin_mid": 0.188,
-            "mean_pred": 0.1777,
-            "empirical_freq": 0.117,
-            "count": 1718
+            "mean_pred": 0.1774,
+            "empirical_freq": 0.1171,
+            "count": 1717
           },
           {
             "bin_mid": 0.312,
             "mean_pred": 0.3045,
-            "empirical_freq": 0.2633,
-            "count": 714
+            "empirical_freq": 0.2592,
+            "count": 710
           },
           {
             "bin_mid": 0.438,
-            "mean_pred": 0.4298,
-            "empirical_freq": 0.4516,
+            "mean_pred": 0.4296,
+            "empirical_freq": 0.4545,
             "count": 341
           },
           {
             "bin_mid": 0.562,
-            "mean_pred": 0.5633,
-            "empirical_freq": 0.7374,
-            "count": 198
+            "mean_pred": 0.563,
+            "empirical_freq": 0.735,
+            "count": 200
           },
           {
             "bin_mid": 0.688,
-            "mean_pred": 0.6623,
-            "empirical_freq": 0.8198,
-            "count": 111
+            "mean_pred": 0.6649,
+            "empirical_freq": 0.823,
+            "count": 113
           }
         ],
         "race_block_uncertainty": {
           "race_count": 18,
-          "brier_race_mean": 0.0632,
+          "brier_race_mean": 0.0631,
           "brier_race_se": 0.0032,
           "brier_ci95": [
-            0.0569,
-            0.0695
+            0.0567,
+            0.0694
           ]
+        },
+        "censoring_sensitivity": {
+          "total_n": 10097,
+          "retained_n": 9779,
+          "censored_n": 318,
+          "censoring_rate": 0.0315,
+          "conditional_retained_brier": 0.0612,
+          "unconditional_brier_best_case": 0.0601,
+          "unconditional_brier_worst_case": 0.0844,
+          "sensitivity_bound_width": 0.0243
         },
         "val_brier": 0.0651,
         "val_ece": 0.0281,
@@ -1723,58 +2008,58 @@
       "leakage_audit_passed": true,
       "artifact_path": "/Users/sarthakkanodia/.gemini/antigravity/scratch/apex-intelligence/data/models/ovt-logreg-v1.pkl",
       "notes": "Imputer-in-pipeline regularized logistic model.",
-      "created_at": "2026-12-15T07:59:23.424871+00:00",
+      "created_at": "2026-12-15T08:57:05.901743+00:00",
       "metrics": {
-        "roc_auc": 0.8644,
-        "pr_auc": 0.4742,
-        "brier_score": 0.0637,
-        "log_loss": 0.2258,
-        "ece": 0.0328,
+        "roc_auc": 0.8659,
+        "pr_auc": 0.4741,
+        "brier_score": 0.0634,
+        "log_loss": 0.2245,
+        "ece": 0.0303,
         "base_rate": 0.0913,
         "sample_size": 10097,
-        "latency_ms": 1.126,
+        "latency_ms": 1.231,
         "calibration_curve": [
           {
             "bin_mid": 0.062,
-            "mean_pred": 0.0439,
-            "empirical_freq": 0.0223,
-            "count": 6673
+            "mean_pred": 0.0438,
+            "empirical_freq": 0.0224,
+            "count": 6776
           },
           {
             "bin_mid": 0.188,
-            "mean_pred": 0.1723,
-            "empirical_freq": 0.1144,
-            "count": 2115
+            "mean_pred": 0.1715,
+            "empirical_freq": 0.1217,
+            "count": 2070
           },
           {
             "bin_mid": 0.312,
-            "mean_pred": 0.3028,
-            "empirical_freq": 0.2604,
-            "count": 603
+            "mean_pred": 0.3036,
+            "empirical_freq": 0.2748,
+            "count": 575
           },
           {
             "bin_mid": 0.438,
-            "mean_pred": 0.4341,
-            "empirical_freq": 0.3633,
-            "count": 300
+            "mean_pred": 0.434,
+            "empirical_freq": 0.3607,
+            "count": 305
           },
           {
             "bin_mid": 0.562,
-            "mean_pred": 0.5573,
-            "empirical_freq": 0.5193,
-            "count": 181
+            "mean_pred": 0.5598,
+            "empirical_freq": 0.548,
+            "count": 177
           },
           {
             "bin_mid": 0.688,
-            "mean_pred": 0.6897,
-            "empirical_freq": 0.7402,
-            "count": 127
+            "mean_pred": 0.6831,
+            "empirical_freq": 0.7944,
+            "count": 107
           },
           {
             "bin_mid": 0.812,
-            "mean_pred": 0.8057,
-            "empirical_freq": 0.7703,
-            "count": 74
+            "mean_pred": 0.8091,
+            "empirical_freq": 0.7619,
+            "count": 63
           },
           {
             "bin_mid": 0.938,
@@ -1785,12 +2070,22 @@
         ],
         "race_block_uncertainty": {
           "race_count": 18,
-          "brier_race_mean": 0.0668,
+          "brier_race_mean": 0.0666,
           "brier_race_se": 0.0036,
           "brier_ci95": [
-            0.0597,
-            0.0739
+            0.0595,
+            0.0737
           ]
+        },
+        "censoring_sensitivity": {
+          "total_n": 10097,
+          "retained_n": 9779,
+          "censored_n": 318,
+          "censoring_rate": 0.0315,
+          "conditional_retained_brier": 0.0641,
+          "unconditional_brier_best_case": 0.0631,
+          "unconditional_brier_worst_case": 0.0866,
+          "sensitivity_bound_width": 0.0235
         },
         "val_brier": 0.0706,
         "val_ece": 0.0148,
@@ -1827,7 +2122,7 @@
       "leakage_audit_passed": true,
       "artifact_path": null,
       "notes": "Domain heuristic combining gap & closing speed.",
-      "created_at": "2026-12-15T07:59:23.424206+00:00",
+      "created_at": "2026-12-15T08:57:05.900452+00:00",
       "metrics": {
         "roc_auc": 0.8077,
         "pr_auc": 0.2683,
@@ -1836,7 +2131,7 @@
         "ece": 0.1718,
         "base_rate": 0.0913,
         "sample_size": 10097,
-        "latency_ms": 0.106,
+        "latency_ms": 0.115,
         "calibration_curve": [
           {
             "bin_mid": 0.062,
@@ -1912,7 +2207,7 @@
       "leakage_audit_passed": true,
       "artifact_path": null,
       "notes": "Constant historical base-rate benchmark.",
-      "created_at": "2026-12-15T07:59:23.423450+00:00",
+      "created_at": "2026-12-15T08:57:05.899097+00:00",
       "metrics": {
         "roc_auc": 0.5,
         "pr_auc": 0.0913,
@@ -1965,37 +2260,37 @@
     {
       "finding_id": "RES-006",
       "status": "VALIDATED",
-      "n": 1715,
-      "q_bh": 0.0078
+      "n": 2034,
+      "q_bh": 0.00332
     },
     {
       "finding_id": "RES-005",
       "status": "VALIDATED",
-      "n": 11851,
+      "n": 13737,
       "q_bh": null
     },
     {
       "finding_id": "RES-004",
       "status": "VALIDATED",
-      "n": 1963,
+      "n": 1981,
       "q_bh": 0.0
     },
     {
       "finding_id": "RES-003",
       "status": "VALIDATED",
-      "n": 11851,
+      "n": 13737,
       "q_bh": null
     },
     {
       "finding_id": "RES-002",
       "status": "VALIDATED",
-      "n": 1606,
+      "n": 2273,
       "q_bh": 2e-06
     },
     {
       "finding_id": "RES-001",
       "status": "VALIDATED",
-      "n": 11851,
+      "n": 13737,
       "q_bh": 0.000667
     }
   ],

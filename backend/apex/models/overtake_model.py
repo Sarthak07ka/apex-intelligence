@@ -83,6 +83,7 @@ def evaluate_classifier(
     y_prob: np.ndarray,
     latency_ms: float,
     race_keys: Optional[np.ndarray] = None,
+    is_censored: Optional[np.ndarray] = None,
 ) -> Dict[str, Any]:
     y_prob_c = np.clip(y_prob, 1e-5, 1.0 - 1e-5)
     roc = roc_auc_score(y_true, y_prob_c) if len(np.unique(y_true)) > 1 else 0.5
@@ -103,6 +104,11 @@ def evaluate_classifier(
     }
     if race_keys is not None and len(race_keys) == len(y_true):
         out["race_block_uncertainty"] = race_block_brier_ci(race_keys, y_true, y_prob_c)
+    if is_censored is not None and len(is_censored) == len(y_true):
+        from apex.v2_interfaces import CompetingRiskEncounterModel
+        out["censoring_sensitivity"] = CompetingRiskEncounterModel.compute_censoring_brier_sensitivity_bounds(
+            y_prob_c, y_true, is_censored
+        )
     return out
 
 
@@ -383,13 +389,14 @@ def train_overtake_tournament(
     imp_sum = max(1e-9, float(imp_raw.sum()))
     importances = {col: round(float(imp / imp_sum), 4) for col, imp in zip(OVERTAKE_FEATURE_COLS, imp_raw)}
 
+    cens_te = test_df["is_censored"].to_numpy(dtype=bool) if "is_censored" in test_df.columns else None
     candidates = [
-        ("ovt-logreg-v1", "LogisticRegression", pv_lr, evaluate_classifier(y_te, p_lr_te, lat_lr, rk_te), "Imputer-in-pipeline regularized logistic model."),
-        ("ovt-rf-v1", "RandomForest", pv_rf, evaluate_classifier(y_te, p_rf_te, lat_rf, rk_te), "Depth-constrained Random Forest with missingness flags."),
-        ("ovt-hgb-v1", "HistGradientBoosting", pv_hgb, evaluate_classifier(y_te, p_hgb_te, lat_hgb, rk_te), "Native-NaN Histogram GBDT."),
-        ("ovt-extratrees-v1", "ExtraTrees", pv_et, evaluate_classifier(y_te, p_et_te, lat_et, rk_te), "Randomized ExtraTrees ensemble."),
-        ("ovt-competing-risk-v1", "CompetingRiskSurvival", pv_cr, evaluate_classifier(y_te, p_cr_te, lat_cr, rk_te), "Discrete-time cause-specific hazard over [h=1..3]."),
-        ("ovt-ensemble-v1", "CalibratedBlendEnsemble", pv_ens, evaluate_classifier(y_te, p_ens_te, lat_ens, rk_te), f"Val-tuned blend weights={best_w}."),
+        ("ovt-logreg-v1", "LogisticRegression", pv_lr, evaluate_classifier(y_te, p_lr_te, lat_lr, rk_te, cens_te), "Imputer-in-pipeline regularized logistic model."),
+        ("ovt-rf-v1", "RandomForest", pv_rf, evaluate_classifier(y_te, p_rf_te, lat_rf, rk_te, cens_te), "Depth-constrained Random Forest with missingness flags."),
+        ("ovt-hgb-v1", "HistGradientBoosting", pv_hgb, evaluate_classifier(y_te, p_hgb_te, lat_hgb, rk_te, cens_te), "Native-NaN Histogram GBDT."),
+        ("ovt-extratrees-v1", "ExtraTrees", pv_et, evaluate_classifier(y_te, p_et_te, lat_et, rk_te, cens_te), "Randomized ExtraTrees ensemble."),
+        ("ovt-competing-risk-v1", "CompetingRiskSurvival", pv_cr, evaluate_classifier(y_te, p_cr_te, lat_cr, rk_te, cens_te), "Discrete-time cause-specific hazard over [h=1..3]."),
+        ("ovt-ensemble-v1", "CalibratedBlendEnsemble", pv_ens, evaluate_classifier(y_te, p_ens_te, lat_ens, rk_te, cens_te), f"Val-tuned blend weights={best_w}."),
     ]
 
     best_op_id = None

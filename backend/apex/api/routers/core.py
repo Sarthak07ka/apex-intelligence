@@ -4,7 +4,7 @@ from typing import List, Optional
 
 from fastapi import APIRouter, HTTPException, Query
 
-from apex.api.deps import get_duck, get_sqlite
+from apex.api.deps import get_duck, get_sqlite, sanitize_nonfinite_json
 from apex.processing.reconstruction import RaceReconstructionEngine
 from apex.processing.telemetry import TelemetryEngine
 
@@ -137,6 +137,9 @@ def get_race_detail(season: int, round_number: int) -> dict:
     timeline = recon.get_race_timeline_summary(season, round_number)
     if not timeline["race"]:
         raise HTTPException(status_code=404, detail="Race not found")
+    race_meta = timeline["race"]
+    if int(race_meta.get("season", -1)) != season or int(race_meta.get("round_number", -1)) != round_number:
+        raise HTTPException(status_code=409, detail="Race artifact identity mismatch")
     results_r = duck.query(
         "SELECT * FROM session_results WHERE season=? AND round_number=? AND session_code='R' ORDER BY position NULLS LAST",
         [season, round_number],
@@ -145,11 +148,13 @@ def get_race_detail(season: int, round_number: int) -> dict:
         "SELECT * FROM session_results WHERE season=? AND round_number=? AND session_code='Q' ORDER BY position NULLS LAST",
         [season, round_number],
     )
-    return {
-        **timeline,
-        "race_results": results_r,
-        "qualifying_results": results_q,
-    }
+    return sanitize_nonfinite_json(
+        {
+            **timeline,
+            "race_results": results_r,
+            "qualifying_results": results_q,
+        }
+    )
 
 
 @router.get("/races/{season}/{round_number}/laps")
@@ -179,7 +184,10 @@ def get_race_laps(
 @router.get("/races/{season}/{round_number}/snapshot")
 def get_race_snapshot(season: int, round_number: int, t_s: float = Query(600.0, ge=0.0)) -> dict:
     recon = RaceReconstructionEngine(get_sqlite(), get_duck())
-    return recon.get_snapshot_at_time(season, round_number, t_s)
+    snap = recon.get_snapshot_at_time(season, round_number, t_s)
+    if snap.get("supported") and (int(snap.get("season", season)) != season or int(snap.get("round_number", round_number)) != round_number):
+        raise HTTPException(status_code=409, detail="Snapshot race identity mismatch")
+    return sanitize_nonfinite_json(snap)
 
 
 @router.get("/races/{season}/{round_number}/replay")
@@ -191,7 +199,10 @@ def get_race_replay(
     step_s: float = Query(1.0, ge=0.25, le=5.0),
 ) -> dict:
     recon = RaceReconstructionEngine(get_sqlite(), get_duck())
-    return recon.get_replay_keyframes(season, round_number, start_s, end_s, step_s)
+    rep = recon.get_replay_keyframes(season, round_number, start_s, end_s, step_s)
+    if rep.get("supported") and (int(rep.get("season", season)) != season or int(rep.get("round_number", round_number)) != round_number):
+        raise HTTPException(status_code=409, detail="Replay race identity mismatch")
+    return sanitize_nonfinite_json(rep)
 
 
 @router.get("/races/{season}/{round_number}/telemetry/compare")
@@ -203,4 +214,4 @@ def compare_telemetry(
     session_code: str = "R",
 ) -> dict:
     eng = TelemetryEngine(get_sqlite(), get_duck())
-    return eng.compare_lap_telemetry(season, round_number, drivers, lap_number, session_code)
+    return sanitize_nonfinite_json(eng.compare_lap_telemetry(season, round_number, drivers, lap_number, session_code))

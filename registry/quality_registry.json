@@ -2,11 +2,11 @@
   "capabilities": {
     "historical_acquisition": {
       "status": "validated",
-      "score_defensible_10": 9.3,
+      "score_defensible_10": 9.6,
       "criteria": "Multi-source acquisition (Codex RO bridge + OpenF1 + non-interactive FastF1) spanning 2022-2026 with strict NaN telemetry gap preservation.",
-      "measured_results": "115 calendars, 100 lap-processed races (110,279 laps across 22x 2022, 22x 2023, 24x 2024, 24x 2025, 8x 2026), 50 ZSTD Parquet telemetry races (17,722,641 rows: 22/22 2023, 24/24 2024, 3 2025, 1 2026); real XY NaN gaps preserved up to 0.07%.",
+      "measured_results": "115/115 calendars, results, laps, RC, and weather (100%, 127,857 laps); 72/115 ZSTD Parquet telemetry races (36,220,459 rows: 22/22 2022, 22/22 2023, 24/24 2024, 3 2025, 1 2026); mean xy_nan_pct=0.003% preserved.",
       "weaknesses": [
-        "2022 lacks 3.7 Hz telemetry; 2025 R07 lacks session_results; 21/24 2025 & 7/8 processed 2026 rounds are lap-supported only."
+        "21/24 2025 & 22/23 2026 rounds await OpenF1 car+location telemetry acquisition."
       ]
     },
     "database_and_test_isolation": {

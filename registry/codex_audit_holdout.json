@@ -1,5 +1,5 @@
 {
-  "frozen_at_utc": "2026-12-15T07:59:21.060295+00:00",
+  "frozen_at_utc": "2026-12-15T08:57:01.605222+00:00",
   "status": "UNTOUCHED_EXTERNAL_CODEX_AUDIT",
   "policy": "Excluded strictly from train, hyperparameter tuning, calibration, and internal holdout winner selection.",
   "quarantined_races": [
@@ -12,26 +12,41 @@
     "2026-05",
     "2026-06",
     "2026-07",
-    "2026-08"
+    "2026-08",
+    "2026-09",
+    "2026-10",
+    "2026-11",
+    "2026-12",
+    "2026-13",
+    "2026-14",
+    "2026-15",
+    "2026-16",
+    "2026-17",
+    "2026-18",
+    "2026-19",
+    "2026-20",
+    "2026-21",
+    "2026-22",
+    "2026-23"
   ],
   "row_counts": {
-    "overtake_rows": 4960,
-    "laptime_rows": 9875,
-    "outcome_rows": 11551
+    "overtake_rows": 12186,
+    "laptime_rows": 24840,
+    "outcome_rows": 29128
   },
   "sha256_fingerprints": {
-    "overtake": "d7a5357926cafa87a926a8c4ec6b562e300c6a7015046024d33c58f8bb8e8773",
-    "laptime": "dabdef0aab8b64a6dcb813f91be78e36ec8ea84d9eede1eecdf63a5214b24e31",
-    "outcome": "1ef202c88a4a4cd4bae30f2c586a1deef36ad6441ce01eb3b377b4a2bf59fad2"
+    "overtake": "fb757f2efdf83f84f9de94fb4e0c5106965e49709ae616107ce5ef63b6139e75",
+    "laptime": "92c0ce1b9a8846b21a5260bb1973b78ca74b6ab26a146f1b48188e65e9ec3a4d",
+    "outcome": "89e321d89c76c9c112f6068f0ebd1550adea39a4b21a57ea251aeb5b10df502b"
   },
   "regulation_era_drift_2022_25_vs_2026": {
     "status": "STABLE",
-    "max_psi": 0.0438,
+    "max_psi": 0.0229,
     "feature_psi": {
-      "interval_s": 0.0021,
-      "closing_rate_s": 0.0112,
-      "pace_delta_last_lap_s": 0.0154,
-      "tyre_age_delta": 0.0438
+      "interval_s": 0.0092,
+      "closing_rate_s": 0.0135,
+      "pace_delta_last_lap_s": 0.0151,
+      "tyre_age_delta": 0.0229
     }
   }
 }

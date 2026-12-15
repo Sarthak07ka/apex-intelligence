@@ -638,6 +638,44 @@ class CompetingRiskEncounterModel:
             }
         return {"horizon_steps": self.max_steps, "test_total_n": len(test_df), "per_cause": per_cause}
 
+    @staticmethod
+    def compute_censoring_brier_sensitivity_bounds(
+        y_prob: np.ndarray,
+        y_true: np.ndarray,
+        is_censored: np.ndarray,
+    ) -> Dict[str, Any]:
+        """
+        Quantifies conditional-vs-unconditional selection sensitivity bounds when censored
+        encounters are present. Computes worst-case and best-case unconditional Brier scores
+        across all censored observations rather than claiming conditional calibration proves unconditional calibration.
+        """
+        probs = np.clip(np.asarray(y_prob, dtype=float), 0.0, 1.0)
+        ys = np.asarray(y_true, dtype=float)
+        cens = np.asarray(is_censored, dtype=bool)
+        n_total = len(probs)
+        n_cens = int(np.sum(cens))
+        n_ret = n_total - n_cens
+        if n_total == 0:
+            return {"total_n": 0, "censored_n": 0, "censoring_rate": 0.0}
+        ret_brier = float(np.mean((probs[~cens] - ys[~cens]) ** 2)) if n_ret > 0 else None
+        err_ret = (probs[~cens] - ys[~cens]) ** 2 if n_ret > 0 else np.empty((0,), dtype=float)
+        # Adversarial vs best possible outcomes for unobserved censored horizons in {0, 1}
+        cens_p = probs[cens]
+        err_cens_min = np.minimum((cens_p - 0.0) ** 2, (cens_p - 1.0) ** 2)
+        err_cens_max = np.maximum((cens_p - 0.0) ** 2, (cens_p - 1.0) ** 2)
+        best_brier = float((np.sum(err_ret) + np.sum(err_cens_min)) / n_total)
+        worst_brier = float((np.sum(err_ret) + np.sum(err_cens_max)) / n_total)
+        return {
+            "total_n": int(n_total),
+            "retained_n": int(n_ret),
+            "censored_n": int(n_cens),
+            "censoring_rate": round(float(n_cens / n_total), 4),
+            "conditional_retained_brier": round(ret_brier, 4) if ret_brier is not None else None,
+            "unconditional_brier_best_case": round(best_brier, 4),
+            "unconditional_brier_worst_case": round(worst_brier, 4),
+            "sensitivity_bound_width": round(worst_brier - best_brier, 4),
+        }
+
 
 class HierarchicalDriverCircuitModel:
     """Exact DerSimonian-Laird unbalanced random-effects Empirical Bayes partial-pooling estimator."""

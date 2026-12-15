@@ -1,11 +1,11 @@
 {
-  "generated_at_utc": "2026-12-15T08:03:29.642233+00:00",
+  "generated_at_utc": "2026-12-15T08:58:35.717887+00:00",
   "model_artifact_count": 12,
   "artifacts": [
     {
       "file": "data/models/lap-green-hgb-v1.pkl",
       "bytes": 871264,
-      "sha256": "08f3681c180cacd77366e0be4584fc0421e6f109cd3c585971122fc814b3fd14",
+      "sha256": "ff981d2212fb6a80f440e1cbc699fdb60218373220024293511e835856398f1c",
       "provenance": {
         "model_id": "lap-green-hgb-v1",
         "target": "next_lap_conditional_green_ms",
@@ -14,14 +14,14 @@
         "val_races": 18,
         "test_races": 18,
         "codex_audit_excluded": true,
-        "codex_audit_holdout_sha256": "d7a5357926cafa87a926a8c4ec6b562e300c6a7015046024d33c58f8bb8e8773",
-        "trained_at_utc": "2026-12-15T07:59:26.505367+00:00"
+        "codex_audit_holdout_sha256": "fb757f2efdf83f84f9de94fb4e0c5106965e49709ae616107ce5ef63b6139e75",
+        "trained_at_utc": "2026-12-15T08:57:10.374518+00:00"
       }
     },
     {
       "file": "data/models/lap-green-ridge-v1.pkl",
       "bytes": 2480,
-      "sha256": "b2d5dc4890ba5d2afed68ff4ee1d290e055db05730c06cfaf97b9b4f8c07395f",
+      "sha256": "52cddcb4d53fdb5f6ec832716a51026fde541d65b30ece8994ee32f933e95473",
       "provenance": {
         "model_id": "lap-green-ridge-v1",
         "target": "next_lap_conditional_green_ms",
@@ -30,14 +30,14 @@
         "val_races": 18,
         "test_races": 18,
         "codex_audit_excluded": true,
-        "codex_audit_holdout_sha256": "d7a5357926cafa87a926a8c4ec6b562e300c6a7015046024d33c58f8bb8e8773",
-        "trained_at_utc": "2026-12-15T07:59:26.505047+00:00"
+        "codex_audit_holdout_sha256": "fb757f2efdf83f84f9de94fb4e0c5106965e49709ae616107ce5ef63b6139e75",
+        "trained_at_utc": "2026-12-15T08:57:10.374108+00:00"
       }
     },
     {
       "file": "data/models/lap-uncond-hgb-v1.pkl",
       "bytes": 874237,
-      "sha256": "67263384f0fe46e13356ddf90edb04a5e02ab307220f4f7ba17878222e1144b0",
+      "sha256": "b8c3094723738b9da589eb0d75430405d0e739ad823ccb3a12074486e28e6d62",
       "provenance": {
         "model_id": "lap-uncond-hgb-v1",
         "target": "next_lap_unconditional_ms",
@@ -46,14 +46,14 @@
         "val_races": 18,
         "test_races": 18,
         "codex_audit_excluded": true,
-        "codex_audit_holdout_sha256": "d7a5357926cafa87a926a8c4ec6b562e300c6a7015046024d33c58f8bb8e8773",
-        "trained_at_utc": "2026-12-15T07:59:25.015922+00:00"
+        "codex_audit_holdout_sha256": "fb757f2efdf83f84f9de94fb4e0c5106965e49709ae616107ce5ef63b6139e75",
+        "trained_at_utc": "2026-12-15T08:57:08.106307+00:00"
       }
     },
     {
       "file": "data/models/lap-uncond-ridge-v1.pkl",
       "bytes": 2477,
-      "sha256": "edabc3962cfef556e57925b142887c0398f458f442d96a96a52b10d01852c9b2",
+      "sha256": "f5ce7c0e6833e57de578684138d6ed5d1bd427c8a0c97a3c066bdc1ae5f82f5b",
       "provenance": {
         "model_id": "lap-uncond-ridge-v1",
         "target": "next_lap_unconditional_ms",
@@ -62,46 +62,46 @@
         "val_races": 18,
         "test_races": 18,
         "codex_audit_excluded": true,
-        "codex_audit_holdout_sha256": "d7a5357926cafa87a926a8c4ec6b562e300c6a7015046024d33c58f8bb8e8773",
-        "trained_at_utc": "2026-12-15T07:59:25.015649+00:00"
+        "codex_audit_holdout_sha256": "fb757f2efdf83f84f9de94fb4e0c5106965e49709ae616107ce5ef63b6139e75",
+        "trained_at_utc": "2026-12-15T08:57:08.105855+00:00"
       }
     },
     {
       "file": "data/models/out-hgb-v1.pkl",
       "bytes": 294901,
-      "sha256": "5514c158b8736eb608277b20b46e923bc3b99d49cf236bddf45fb82711d71a8d",
+      "sha256": "55390ed08852d0e8475295bcdff3f8449c5f298bdf578633636609b878e3c120",
       "provenance": {
         "model_id": "out-hgb-v1",
         "target": "top10_finish",
-        "dataset_sha256": "4ede03ffc8ee2f66354015fff703c0691261f2b8e042c1287aa4bdad76c778e0",
-        "train_races": 53,
+        "dataset_sha256": "9d8ea211ce426dad4e2e14d20ac676fc2f73b60d5e16becdf7dc5821736181ed",
+        "train_races": 54,
         "val_races": 18,
         "test_races": 18,
         "codex_audit_excluded": true,
-        "codex_audit_holdout_sha256": "d7a5357926cafa87a926a8c4ec6b562e300c6a7015046024d33c58f8bb8e8773",
-        "trained_at_utc": "2026-12-15T07:59:27.198688+00:00"
+        "codex_audit_holdout_sha256": "fb757f2efdf83f84f9de94fb4e0c5106965e49709ae616107ce5ef63b6139e75",
+        "trained_at_utc": "2026-12-15T08:57:11.399469+00:00"
       }
     },
     {
       "file": "data/models/out-logreg-v1.pkl",
       "bytes": 2517,
-      "sha256": "69ad378ad7a425197b2e8b17149a785f50b4cf8710863b468e034592d29e2494",
+      "sha256": "17cab4fb625d457e820dbfc3811081667611376e98fc89b523f913f011ece37f",
       "provenance": {
         "model_id": "out-logreg-v1",
         "target": "top10_finish",
-        "dataset_sha256": "4ede03ffc8ee2f66354015fff703c0691261f2b8e042c1287aa4bdad76c778e0",
-        "train_races": 53,
+        "dataset_sha256": "9d8ea211ce426dad4e2e14d20ac676fc2f73b60d5e16becdf7dc5821736181ed",
+        "train_races": 54,
         "val_races": 18,
         "test_races": 18,
         "codex_audit_excluded": true,
-        "codex_audit_holdout_sha256": "d7a5357926cafa87a926a8c4ec6b562e300c6a7015046024d33c58f8bb8e8773",
-        "trained_at_utc": "2026-12-15T07:59:27.172416+00:00"
+        "codex_audit_holdout_sha256": "fb757f2efdf83f84f9de94fb4e0c5106965e49709ae616107ce5ef63b6139e75",
+        "trained_at_utc": "2026-12-15T08:57:11.353660+00:00"
       }
     },
     {
       "file": "data/models/ovt-competing-risk-v1.pkl",
       "bytes": 6120,
-      "sha256": "489c9b538c71d3551560f3c6a51d9c28920af7f1b37eda589a0f9bacb3051d05",
+      "sha256": "69825c6444b2856569bb30434b205a4360b30e02154318dbc7c0d1698f3e159e",
       "provenance": {
         "model_id": "ovt-competing-risk-v1",
         "target": "overtake_3laps",
@@ -110,14 +110,14 @@
         "val_races": 18,
         "test_races": 18,
         "codex_audit_excluded": true,
-        "codex_audit_holdout_sha256": "d7a5357926cafa87a926a8c4ec6b562e300c6a7015046024d33c58f8bb8e8773",
-        "trained_at_utc": "2026-12-15T07:59:23.419345+00:00"
+        "codex_audit_holdout_sha256": "fb757f2efdf83f84f9de94fb4e0c5106965e49709ae616107ce5ef63b6139e75",
+        "trained_at_utc": "2026-12-15T08:57:05.889973+00:00"
       }
     },
     {
       "file": "data/models/ovt-ensemble-v1.pkl",
       "bytes": 2485299,
-      "sha256": "1fbc887748ed3b36ecc725ec096ce7abc5b928f50d7024167e6bc172e2087c81",
+      "sha256": "b4a4587a89c1aa8d30180e086589979848b8f0e07b8b7f224a810a543bf8abbd",
       "provenance": {
         "model_id": "ovt-ensemble-v1",
         "target": "overtake_3laps",
@@ -126,14 +126,14 @@
         "val_races": 18,
         "test_races": 18,
         "codex_audit_excluded": true,
-        "codex_audit_holdout_sha256": "d7a5357926cafa87a926a8c4ec6b562e300c6a7015046024d33c58f8bb8e8773",
-        "trained_at_utc": "2026-12-15T07:59:23.419505+00:00"
+        "codex_audit_holdout_sha256": "fb757f2efdf83f84f9de94fb4e0c5106965e49709ae616107ce5ef63b6139e75",
+        "trained_at_utc": "2026-12-15T08:57:05.890346+00:00"
       }
     },
     {
       "file": "data/models/ovt-extratrees-v1.pkl",
       "bytes": 2099016,
-      "sha256": "4224f32e451ccc444190a94b21846ae783f674518a5460bae9a28a2d1e4340fb",
+      "sha256": "9c3dc17a8d398fcbff11d040ffae20bee81aff2f43013547f46726fdcc91fdcc",
       "provenance": {
         "model_id": "ovt-extratrees-v1",
         "target": "overtake_3laps",
@@ -142,14 +142,14 @@
         "val_races": 18,
         "test_races": 18,
         "codex_audit_excluded": true,
-        "codex_audit_holdout_sha256": "d7a5357926cafa87a926a8c4ec6b562e300c6a7015046024d33c58f8bb8e8773",
-        "trained_at_utc": "2026-12-15T07:59:23.417152+00:00"
+        "codex_audit_holdout_sha256": "fb757f2efdf83f84f9de94fb4e0c5106965e49709ae616107ce5ef63b6139e75",
+        "trained_at_utc": "2026-12-15T08:57:05.884868+00:00"
       }
     },
     {
       "file": "data/models/ovt-hgb-v1.pkl",
       "bytes": 373457,
-      "sha256": "1ab3d85e15570977dc96cbe26afe6a75b05c83abe14dd0a05dfcb05c36ed333b",
+      "sha256": "94f511aa5ed3cacca514216f60feda7c60007a73ff4f7f667d6e291f139998ea",
       "provenance": {
         "model_id": "ovt-hgb-v1",
         "target": "overtake_3laps",
@@ -158,14 +158,14 @@
         "val_races": 18,
         "test_races": 18,
         "codex_audit_excluded": true,
-        "codex_audit_holdout_sha256": "d7a5357926cafa87a926a8c4ec6b562e300c6a7015046024d33c58f8bb8e8773",
-        "trained_at_utc": "2026-12-15T07:59:23.415817+00:00"
+        "codex_audit_holdout_sha256": "fb757f2efdf83f84f9de94fb4e0c5106965e49709ae616107ce5ef63b6139e75",
+        "trained_at_utc": "2026-12-15T08:57:05.882856+00:00"
       }
     },
     {
       "file": "data/models/ovt-logreg-v1.pkl",
       "bytes": 2879,
-      "sha256": "885eb185d49f2d0f05bb3309ca1e9ba4b2d6108359a9cc0663c2152b7e070ce1",
+      "sha256": "ca2ba1f8f4c94b2f4a9c55ce5ca24aa746337819a957e5680d5404717f7b18b1",
       "provenance": {
         "model_id": "ovt-logreg-v1",
         "target": "overtake_3laps",
@@ -174,14 +174,14 @@
         "val_races": 18,
         "test_races": 18,
         "codex_audit_excluded": true,
-        "codex_audit_holdout_sha256": "d7a5357926cafa87a926a8c4ec6b562e300c6a7015046024d33c58f8bb8e8773",
-        "trained_at_utc": "2026-12-15T07:59:23.412840+00:00"
+        "codex_audit_holdout_sha256": "fb757f2efdf83f84f9de94fb4e0c5106965e49709ae616107ce5ef63b6139e75",
+        "trained_at_utc": "2026-12-15T08:57:05.876235+00:00"
       }
     },
     {
       "file": "data/models/ovt-rf-v1.pkl",
       "bytes": 2120534,
-      "sha256": "744785dc25175c07a5ca88438804de3def758f8365b104ac66d2957c1776dd6e",
+      "sha256": "77440dc128f596404c4fae29e8079b36214140eb8d23fd24af155cd34f33c39e",
       "provenance": {
         "model_id": "ovt-rf-v1",
         "target": "overtake_3laps",
@@ -190,8 +190,8 @@
         "val_races": 18,
         "test_races": 18,
         "codex_audit_excluded": true,
-        "codex_audit_holdout_sha256": "d7a5357926cafa87a926a8c4ec6b562e300c6a7015046024d33c58f8bb8e8773",
-        "trained_at_utc": "2026-12-15T07:59:23.413155+00:00"
+        "codex_audit_holdout_sha256": "fb757f2efdf83f84f9de94fb4e0c5106965e49709ae616107ce5ef63b6139e75",
+        "trained_at_utc": "2026-12-15T08:57:05.876721+00:00"
       }
     }
   ]

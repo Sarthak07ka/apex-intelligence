@@ -439,3 +439,42 @@ def test_p1_regulations_and_priority3_api_contracts(isolate_test_environment) ->
     assert ch.status_code == 200
     assert ch.json()["envelope"]["model_version"]
     PredictionEnvelope(**ch.json()["envelope"])
+
+
+def test_p1_hardening_censoring_bounds_conflict_abstention_and_json_finiteness(tmp_path: Path) -> None:
+    """Verify censoring sensitivity bounds, conflicting duplicate telemetry abstention, and non-finite JSON guard."""
+    from apex.api.deps import sanitize_nonfinite_json
+
+    # 1. Censoring Brier sensitivity bounds: 0.01 forecast on retained y=0 looks tiny conditionally (0.0001),
+    # while 50% censoring widens worst-case unconditional Brier bound up to ~0.4901.
+    bounds = CompetingRiskEncounterModel.compute_censoring_brier_sensitivity_bounds(
+        np.array([0.01, 0.01]),
+        np.array([0.0, 1.0]),
+        np.array([False, True]),
+    )
+    assert bounds["conditional_retained_brier"] == 0.0001
+    assert bounds["unconditional_brier_worst_case"] >= 0.49
+    assert bounds["sensitivity_bound_width"] > 0.48
+
+    # 2. LiveStreamProcessor abstains when two payloads share (ch, drv, ev_ts) with conflicting content
+    class _StubProv(OpenF1LiveProvider):
+        def get_session_metadata(self, force_refresh: bool = False):
+            return {"session_key": 7777, "season": 2026, "round_number": 1}
+
+    sql = SQLiteStore(tmp_path / "conflict_ops.db")
+    prov = _StubProv(session_key=7777)
+    proc = LiveStreamProcessor(prov, sqlite=sql)
+    proc.process_events([
+        {"channel": "lap", "event_ts": "2026-03-01T14:10:00Z", "seq": 1, "payload": {"driver_code": "VER", "driver_number": 1, "lap_number": 10, "position": 1, "lap_time_ms": 88000.0, "interval_s": 0.0}},
+        {"channel": "lap", "event_ts": "2026-03-01T14:10:00Z", "seq": 2, "payload": {"driver_code": "NOR", "driver_number": 4, "lap_number": 10, "position": 2, "lap_time_ms": 87800.0, "interval_s": 0.7}},
+        # Conflicting duplicate packet at exact same timestamp for NOR!
+        {"channel": "lap", "event_ts": "2026-03-01T14:10:00Z", "seq": 3, "payload": {"driver_code": "NOR", "driver_number": 4, "lap_number": 10, "position": 2, "lap_time_ms": 95000.0, "interval_s": 2.9}},
+    ])
+    snap = proc.get_state_snapshot()
+    assert snap["stats"]["conflicting_duplicates_detected"] == 1
+    assert any(f.get("abstained") is True and f.get("abstention_reason") == "CONFLICTING_DUPLICATE_TELEMETRY" for f in snap["overtake_forecasts"])
+
+    # 3. Strict JSON finiteness sanitizer converts NaN/Inf to None cleanly
+    cleaned = sanitize_nonfinite_json({"x": float("nan"), "y": [1.0, float("inf"), float("-inf")], "ok": 42})
+    assert cleaned == {"x": None, "y": [1.0, None, None], "ok": 42}
+    json.dumps(cleaned, allow_nan=False)
