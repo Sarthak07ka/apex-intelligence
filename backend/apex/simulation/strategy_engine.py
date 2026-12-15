@@ -146,8 +146,9 @@ class StrategySimulator:
         )
         stop_map = {s.pit_lap: s.next_compound for s in parsed_stops}
 
-        # Run Correlated Monte Carlo simulation (AR(1) pace correlation + stint deg variance)
+        # Run Correlated Monte Carlo simulation (AR(1) pace correlation + Persistent Markov SC/VSC)
         ar_rho = 0.48
+        sc_continue_prob = 0.72  # Expected SC persistence = 1 / (1 - 0.72) = 3.57 laps
         sigma_innov = 220.0 * np.sqrt(1.0 - ar_rho ** 2)
         rng = np.random.default_rng(seed)
         sim_totals = np.zeros(n_monte_carlo)
@@ -158,17 +159,21 @@ class StrategySimulator:
             cur_comp = init_comp
             cur_age = init_age
             cum_s = elapsed_pre_s
-            sc_active_until = -1
+            sc_active = False
             ar_err_ms = 0.0
             deg_shock = float(np.clip(rng.normal(1.0, 0.14), 0.7, 1.4))
 
             for idx, ln in enumerate(range(from_lap, total_laps + 1)):
-                # Stochastic SC trigger
-                if ln > sc_active_until and ln > 2 and ln < total_laps - 2:
-                    if rng.random() < sc_probability_per_lap:
-                        sc_active_until = ln + int(rng.integers(2, 4))
+                # Persistent Markov Safety Car regime transition
+                if ln > 2 and ln < total_laps - 2:
+                    if sc_active:
+                        sc_active = bool(rng.random() < sc_continue_prob)
+                    else:
+                        sc_active = bool(rng.random() < sc_probability_per_lap)
+                else:
+                    sc_active = False
 
-                in_sc = ln <= sc_active_until
+                in_sc = sc_active
                 b_info = benchmarks.get(cur_comp)
                 deg_slope = (
                     (b_info["deg_p50_ms_per_lap"] if b_info else DEFAULT_DEG_MS.get(cur_comp, 60.0))
@@ -351,7 +356,13 @@ class StrategySimulator:
             mat = np.vstack(raw_matrix)  # (C, n_mc)
             oracle_per_rollout = np.min(mat, axis=0)
             for idx_c, cand in enumerate(candidates):
-                cand["expected_regret_s"] = round(float(np.mean(mat[idx_c] - oracle_per_rollout)), 2)
+                reg_vec = mat[idx_c] - oracle_per_rollout
+                tot_vec = np.sort(mat[idx_c])
+                k_tail = max(1, int(np.ceil(0.10 * len(tot_vec))))
+                tail_vec = tot_vec[len(tot_vec) - k_tail :]
+                cand["expected_regret_s"] = round(float(np.mean(reg_vec)), 2)
+                cand["expected_regret_mcse_s"] = round(float(np.std(reg_vec, ddof=1) / np.sqrt(len(reg_vec))), 3) if len(reg_vec) > 1 else 0.0
+                cand["cvar90_mcse_s"] = round(float(np.std(tail_vec, ddof=1) / np.sqrt(len(tail_vec))), 3) if len(tail_vec) > 1 else 0.0
 
         for i, a in enumerate(candidates):
             dominated = False
@@ -429,4 +440,124 @@ class StrategySimulator:
             },
             "adaptive_expected_time_s": round(ev_adaptive, 2),
             "expected_saving_vs_rigid_s": round(nominal["expected_total_time_s"] - ev_adaptive, 2),
+        }
+
+    def forecast_championship(
+        self,
+        season: int,
+        n_monte_carlo: int = 400,
+        seed: int = 42,
+    ) -> Dict[str, Any]:
+        """
+        Monte Carlo Drivers' & Constructors' Championship forecast grounded in observed
+        completed-season standings and remaining calendar races (explicit SIMULATION provenance).
+        """
+        from datetime import datetime, timezone
+        res_df = self.duck.query_df(
+            """
+            SELECT round_number, driver_code, constructor_id, position, points
+            FROM session_results
+            WHERE season=? AND session_code='R'
+            ORDER BY round_number, position
+            """,
+            [season],
+        )
+        races_df = self.duck.query_df(
+            "SELECT round_number, status FROM races WHERE season=? ORDER BY round_number",
+            [season],
+        )
+        from apex.contracts import PredictionEnvelope
+        as_of = datetime.now(timezone.utc).isoformat()
+        if res_df.empty or races_df.empty:
+            env = PredictionEnvelope(
+                model_version="championship-mc-v1",
+                as_of_timestamp=as_of,
+                provenance="UNAVAILABLE",
+                coverage="UNAVAILABLE",
+                abstained=True,
+                abstention_reason=f"No observed race classification records found for {season}.",
+            ).model_dump()
+            return {
+                "supported": False,
+                "abstained": True,
+                "abstention_reason": env["abstention_reason"],
+                "envelope": env,
+                "season": season,
+            }
+        completed_rounds = sorted(int(r) for r in res_df["round_number"].unique())
+        through_round = completed_rounds[-1]
+        total_sched = int(len(races_df))
+        remaining = max(0, total_sched - len(completed_rounds))
+
+        cur_drv = res_df.groupby("driver_code")["points"].sum().to_dict()
+        drv_team = res_df.sort_values("round_number").groupby("driver_code")["constructor_id"].last().to_dict()
+        drivers = sorted(cur_drv.keys())
+        mean_pts_by_d = {d: float(res_df[res_df["driver_code"] == d]["points"].mean()) for d in drivers}
+        std_pts_by_d = {d: max(2.5, float(res_df[res_df["driver_code"] == d]["points"].std() or 5.0)) for d in drivers}
+
+        rng = np.random.default_rng(seed)
+        drv_wins = {d: 0 for d in drivers}
+        con_wins: Dict[str, int] = {}
+        sim_drv_totals = {d: [] for d in drivers}
+
+        for _ in range(n_monte_carlo):
+            sim_pts = dict(cur_drv)
+            for _rem in range(remaining):
+                scores = {d: rng.normal(mean_pts_by_d[d], std_pts_by_d[d]) for d in drivers}
+                ranked = sorted(drivers, key=lambda d: scores[d], reverse=True)
+                pts_scale = [25.0, 18.0, 15.0, 12.0, 10.0, 8.0, 6.0, 4.0, 2.0, 1.0]
+                for idx_p, drv in enumerate(ranked[:10]):
+                    sim_pts[drv] += pts_scale[idx_p]
+            champ_d = max(drivers, key=lambda d: sim_pts[d])
+            drv_wins[champ_d] += 1
+            for d in drivers:
+                sim_drv_totals[d].append(sim_pts[d])
+            con_totals: Dict[str, float] = {}
+            for d, pt in sim_pts.items():
+                c = str(drv_team.get(d, "unknown"))
+                con_totals[c] = con_totals.get(c, 0.0) + pt
+            champ_c = max(con_totals.keys(), key=lambda c: con_totals[c])
+            con_wins[champ_c] = con_wins.get(champ_c, 0) + 1
+
+        driver_probs = [
+            {
+                "driver_code": d,
+                "constructor_id": str(drv_team.get(d, "unknown")),
+                "current_points": round(float(cur_drv[d]), 1),
+                "projected_mean_points": round(float(np.mean(sim_drv_totals[d])), 1),
+                "projected_p10": round(float(np.percentile(sim_drv_totals[d], 10)), 1),
+                "projected_p90": round(float(np.percentile(sim_drv_totals[d], 90)), 1),
+                "title_probability": round(drv_wins[d] / max(1, n_monte_carlo), 4),
+            }
+            for d in sorted(drivers, key=lambda x: (-drv_wins[x], -cur_drv[x]))
+        ]
+        constructor_probs = [
+            {"constructor_id": c, "title_probability": round(cnt / max(1, n_monte_carlo), 4)}
+            for c, cnt in sorted(con_wins.items(), key=lambda kv: -kv[1])
+        ]
+        cov_tier = "PARTIALLY_SUPPORTED" if remaining > 0 else "FULLY_SUPPORTED"
+        env_ok = PredictionEnvelope(
+            model_version="championship-mc-v1",
+            as_of_timestamp=as_of,
+            confidence=None,
+            confidence_is_calibrated=False,
+            uncertainty_metric="mc_p10_p90_points",
+            provenance="SIMULATION",
+            coverage=cov_tier,
+            abstained=False,
+        ).model_dump()
+        return {
+            "supported": True,
+            "abstained": False,
+            "provenance": "SIMULATION",
+            "model_version": "championship-mc-v1",
+            "as_of_timestamp": as_of,
+            "coverage": cov_tier,
+            "envelope": env_ok,
+            "season": season,
+            "through_round": through_round,
+            "remaining_rounds": remaining,
+            "n_monte_carlo": n_monte_carlo,
+            "driver_title_probs": driver_probs[:15],
+            "constructor_title_probs": constructor_probs,
         }

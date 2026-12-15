@@ -15,6 +15,55 @@ from apex.db.sqlite_store import SQLiteStore
 logger = logging.getLogger(__name__)
 
 
+# Official FIA pre-race Grand Prix scheduled race distances / lap counts
+# Used ONLY when circuit geometry length is absent; NEVER derived from post-race completed laps.
+_PRERACE_CIRCUIT_SCHEDULED_LAPS = {
+    "bahrain": 57,
+    "jeddah": 50,
+    "albert_park": 58,
+    "baku": 51,
+    "miami": 57,
+    "imola": 63,
+    "monaco": 78,
+    "catalunya": 66,
+    "villeneuve": 70,
+    "red_bull_ring": 71,
+    "silverstone": 52,
+    "hungaroring": 70,
+    "spa": 44,
+    "zandvoort": 72,
+    "monza": 53,
+    "marina_bay": 62,
+    "suzuka": 53,
+    "losail": 57,
+    "americas": 56,
+    "rodriguez": 71,
+    "interlagos": 71,
+    "vegas": 50,
+    "yas_marina": 58,
+    "shanghai": 56,
+    "ricard": 53,
+}
+
+
+def estimate_prerace_scheduled_laps(circuit_id: str, sqlite_store: SQLiteStore) -> Optional[int]:
+    """
+    Computes scheduled race distance strictly from pre-race FIA distance rule
+    (ceil(305000m / length_m), Monaco 260000m) or known circuit metadata — NEVER post-race laps!
+    """
+    cid = str(circuit_id or "").lower().strip()
+    if cid in _PRERACE_CIRCUIT_SCHEDULED_LAPS:
+        return _PRERACE_CIRCUIT_SCHEDULED_LAPS[cid]
+    circ = sqlite_store.get_circuit(cid)
+    if circ and circ.get("length_m") and float(circ["length_m"]) > 500.0:
+        import math
+        length_m = float(circ["length_m"])
+        target_dist = 260000.0 if "monaco" in cid else 305000.0
+        # FIA Article 5.4: minimum whole number of laps exceeding 305km (or 260km Monaco)
+        return int(math.ceil(target_dist / length_m))
+    return None
+
+
 def _clean_slug(val: str) -> str:
     return (
         val.lower()
@@ -168,12 +217,12 @@ class HistoricalAcquisitionPipeline:
                             delete_where="season=? AND round_number=? AND session_code='R' AND source='jolpica'",
                             params=[s, rnd],
                         )
-                        # Update race total_laps from winner
-                        max_laps = int(df["laps_completed"].max()) if not df.empty and df["laps_completed"].notna().any() else None
-                        if max_laps:
+                        # Preserve genuinely pre-race scheduled lap count (never overwrite from post-race winner laps!)
+                        sched_laps = estimate_prerace_scheduled_laps(cid, self.sqlite)
+                        if sched_laps:
                             self.duck.upsert_df(
                                 "races",
-                                pd.DataFrame([{**row, "total_laps": max_laps}]),
+                                pd.DataFrame([{**row, "total_laps": sched_laps}]),
                             )
                         self.tracker.mark_completed(rk, "jolpica", s, rnd, "R", "results", att, n)
                         self.sqlite.upsert_coverage(
@@ -346,7 +395,9 @@ class HistoricalAcquisitionPipeline:
         attempts = self.tracker.mark_running(task_key, "fastf1", season, round_number, session_code, "bundle")
         try:
             sess = self.fastf1.load_session(season, round_number, session_code, load_telemetry=load_telemetry)
-            bundle = self.fastf1.extract_session_bundle(sess, season, round_number, session_code, circuit_id)
+            bundle = self.fastf1.extract_session_bundle(
+                sess, season, round_number, session_code, circuit_id, load_telemetry=load_telemetry
+            )
 
             res_df = bundle["results"]
             laps_df = bundle["laps"]

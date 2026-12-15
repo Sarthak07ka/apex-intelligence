@@ -166,6 +166,7 @@ def test_drift_monitor_missing_telemetry_hmm_and_live_resilience(tmp_path):
 
     # Live provider 8-channel health + auth expiry resilience + 16-col StreamProcessor radar
     prov = OpenF1LiveProvider(session_key=9999)
+    prov._session_meta = {"session_key": 9999, "season": 2026, "round_number": 1}
     h = prov.health()
     assert h["is_live_provider_verified"] is False
     assert len(h["supported_channels"]) == 8

@@ -2,73 +2,71 @@
   "capabilities": {
     "historical_acquisition": {
       "status": "validated",
-      "score_defensible_10": 9.0,
-      "criteria": "Multi-source acquisition + read-only Codex/Default Project snapshots spanning 2022-2026 with telemetry gap preservation.",
-      "measured_results": "115 calendars/results, 83 lap-processed races (91,243 laps), 28 ZSTD Parquet telemetry races (97.22 MB) across 2022-2026; NaN telemetry gaps >2.5s preserved instead of forward-filled.",
+      "score_defensible_10": 9.3,
+      "criteria": "Multi-source acquisition (Codex RO bridge + OpenF1 + non-interactive FastF1) spanning 2022-2026 with strict NaN telemetry gap preservation.",
+      "measured_results": "115 calendars, 100 lap-processed races (110,279 laps across 22x 2022, 22x 2023, 24x 2024, 24x 2025, 8x 2026), 50 ZSTD Parquet telemetry races (17,722,641 rows: 22/22 2023, 24/24 2024, 3 2025, 1 2026); real XY NaN gaps preserved up to 0.07%.",
       "weaknesses": [
-        "2022 lacks public 3.7 Hz telemetry; 2025 R06-R22 hold results without raw lap rows."
+        "2022 lacks 3.7 Hz telemetry; 2025 R07 lacks session_results; 21/24 2025 & 7/8 processed 2026 rounds are lap-supported only."
       ]
     },
     "database_and_test_isolation": {
       "status": "validated",
-      "score_defensible_10": 9.3,
-      "criteria": "DuckDB+Parquet analytical latency <200ms, SQLite WAL ACID v2, zero production contamination by tests.",
-      "measured_results": "15.09 MB SQLite+DuckDB + 97.22 MB Parquet; /races 19.17 ms, /telemetry/compare 41.42 ms, /backtest warm 153.01 ms. SHA-256 byte-for-byte check proved 0 mismatches across 15 production artifacts after pytest.",
+      "score_defensible_10": 9.5,
+      "criteria": "DuckDB+Parquet analytical latency <200ms, SQLite WAL ACID v2, zero byte mutations across entire production state during pytest.",
+      "measured_results": "18.36 MB SQLite+DuckDB + 173.42 MB Parquet; /races 17.93 ms, /telemetry/compare 60.88 ms, /overview 77.38 ms, /backtest warm 138.28 ms. Full pytest suite + SHA-256 hash verification of DB/WAL/Parquet/models/registries.",
       "weaknesses": []
     },
     "circuit_intelligence": {
       "status": "validated",
-      "score_defensible_10": 8.9,
-      "criteria": "Heading-aware HMM Viterbi map matching, explicit telemetry gap handling, and corner research analytics.",
-      "measured_results": "39 circuits registered; 28 telemetry-mapped races populate 275 corner physics records and gap-closing cross-corner attribution.",
+      "score_defensible_10": 9.2,
+      "criteria": "Retrospective Viterbi HMM separated strictly from CausalOnlineHMMMapMatcher, spike-immune heading, race-grouped GroupKFold cross-corner network.",
+      "measured_results": "51 circuit layouts registered; 50 telemetry-mapped races populate 829 corner metrics and non-circular cross-corner origin detection.",
       "weaknesses": []
     },
     "overtaking_intelligence": {
       "status": "validated",
-      "score_defensible_10": 9.1,
-      "criteria": "Evidence-dependent confidence scoring, explicit UNRESOLVED abstention, non-circular cross-corner origin detection.",
-      "measured_results": "3,349 genuine passes + 16 explicit UNRESOLVED cases across 14,124 swaps and 10,248 encounters; 10-case precision/recall/F1 = 1.0.",
-      "weaknesses": [
-        "Sub-lap intra-lap temporary swaps without lap-boundary inversion remain harder to resolve without dense positional snapshots."
-      ]
+      "score_defensible_10": 9.2,
+      "criteria": "Evidence-tiered classifier (CORROBORATED/PROBABLE/UNRESOLVED), explicit uncalibrated heuristic disclosure, observation-based origins.",
+      "measured_results": "3,780 genuine passes + 5 explicit UNRESOLVED cases across 16,963 swaps and 11,851 discrete encounters; 10-case precision/recall/F1 = 1.0.",
+      "weaknesses": []
     },
     "predictive_intelligence": {
       "status": "validated",
-      "score_defensible_10": 9.3,
-      "criteria": "9-check zero-leakage causality, dual laptime cohorts, explicit missingness handling, embedded .pkl SHA-256 provenance, 44/14/15 + 10 untouched holdout.",
-      "measured_results": "Audit 0.0 delta across 4 datasets; PSI=0.0508 STABLE. ovt-rf-v1 AUC 0.8247 (Brier 0.0953, ECE 0.0289, n=8219); lap-uncond-hgb-v1 MAE 1284.1 ms (vs 1418.9 ms persistence); out-hgb-v1 AUC 0.9353.",
+      "score_defensible_10": 9.5,
+      "criteria": "14-check programmatic leakage audit (all 14 PASSED on real 53,032-row corpus), 9-check perturbation invariance, fail-closed empty dev guards, right-censored competing risks, 54/18/18 + 10 quarantined holdout.",
+      "measured_results": "14/14 PASSED + 9/9 checks 0.0 delta; PSI=0.0438 STABLE. ovt-hgb-v1 ROC-AUC 0.8944 (PR-AUC 0.5413, Brier 0.0590, ECE 0.0263, n=10,097); lap-uncond-hgb-v1 MAE 1394.9 ms (vs 1430.6 ms persistence); out-hgb-v1 ROC-AUC 0.9300 (ECE 0.0105).",
       "weaknesses": []
     },
     "strategy_and_reliability": {
       "status": "validated",
-      "score_defensible_10": 9.0,
-      "criteria": "CRN correlated Monte Carlo, expected regret & CVaR-90% Pareto optimization, adaptive decision tree, PU replacement scheduling.",
-      "measured_results": "200-run CRN Monte Carlo runs in 64.31 ms; adaptive tree and constructor PU reliability endpoints verified end-to-end.",
+      "score_defensible_10": 9.2,
+      "criteria": "Persistent Markov SC (p=0.72), CRN Monte Carlo, CVaR+MCSE, Adaptive Decision Trees, Championship Forecast, FIA 2026/2027 PU rules.",
+      "measured_results": "9/9 closed-form reference math checks passed; 200-run CRN Monte Carlo in 64.10 ms.",
       "weaknesses": []
     },
     "original_research": {
       "status": "validated",
       "score_defensible_10": 9.1,
-      "criteria": "BH FDR, Holm-Bonferroni, race-cluster permutation inference, non-circular binomial attribution, honest null findings.",
-      "measured_results": "RES-001 permutation p=0.0005 (+36.9 pp lift), RES-002 non-circular binomial p=1e-06 (21 short-lookback excluded), RES-006 honestly INCONCLUSIVE (r=-0.052, p=0.0523).",
+      "criteria": "BH FDR, Holm-Bonferroni, race-cluster inference, non-circular binomial/cluster tests, V4 research strictly quarantined until V4.1.",
+      "measured_results": "RES-001 permutation p=0.0005 (+37.0 pp lift), RES-002 race-clustered p=1e-06 (91.3% upstream origin), RES-004 Spearman rho=0.763.",
       "weaknesses": [
-        "Descriptive research scans all 83 processed races including the 2025-2026 predictive holdout range."
+        "Aggregate descriptive studies summarize all 100 processed races including 2025-2026 holdout span."
       ]
     },
     "live_intelligence": {
       "status": "validated_emulator",
-      "score_defensible_10": 8.6,
-      "criteria": "8-channel OpenF1 provider interface, 401/403 circuit breaker, aligned 16-feature stream scoring, SHA-256 forecast ledger.",
-      "measured_results": "Verified under HistoricalStreamEmulator outage/duplicate/auth faults; backpressure drop accounting and intelligence_radar tested.",
+      "score_defensible_10": 8.8,
+      "criteria": "401/403 token refresh, checkpoint/restore cursors, session transition reset, critical race_control/pit prioritization under backpressure, CausalOnlineHMMMapMatcher, 0-ResourceWarning Merkle SQLite ledger.",
+      "measured_results": "All unit/stress tests pass offline under fault injection and emulator replay.",
       "weaknesses": [
-        "Real active GP weekend live streaming cannot be exercised offline without live OpenF1 session access."
+        "Active live F1 race weekend streaming requires a paid OpenF1 API key and live session."
       ]
     },
-    "frontend_and_packaging": {
+    "contracts_and_frontend": {
       "status": "validated",
-      "score_defensible_10": 9.0,
-      "criteria": "Build & test integrity plus self-contained reproducible checkpoint export for external audit.",
-      "measured_results": "tsc -b && vite build clean, vitest 2/2 passed, integrated checkpoint ZIP verified in isolated environment.",
+      "score_defensible_10": 9.2,
+      "criteria": "8 Priority 3 versioned integration contracts with mandatory PredictionEnvelope, full OpenAPI contract, preserved React/Vite build & tests.",
+      "measured_results": "49 OpenAPI endpoints live; tsc -b && vite build clean; vitest 2/2 passed; Gemini V4.1/V5 integration guide documented.",
       "weaknesses": []
     }
   }

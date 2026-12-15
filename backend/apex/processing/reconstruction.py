@@ -263,15 +263,26 @@ class RaceReconstructionEngine:
             if valid.sum() < 2:
                 continue
             t_v, x_v, y_v, s_v = t_arr[valid], x_arr[valid], y_arr[valid], spd_arr[valid]
-            # Mask timestamps outside [t_v[0], t_v[-1]] or gaps > 3.0s
             idx_right = np.searchsorted(t_v, timestamps)
             idx_left = np.clip(idx_right - 1, 0, len(t_v) - 1)
             idx_r_c = np.clip(idx_right, 0, len(t_v) - 1)
             gap = np.minimum(np.abs(timestamps - t_v[idx_left]), np.abs(t_v[idx_r_c] - timestamps))
             in_bounds = (timestamps >= t_v[0]) & (timestamps <= t_v[-1]) & (gap <= 2.5)
-            xi = np.interp(timestamps, t_v, x_v)
-            yi = np.interp(timestamps, t_v, y_v)
-            si = np.interp(timestamps, t_v, np.nan_to_num(s_v, nan=0.0))
+            xi = np.interp(timestamps, t_v, x_v, left=np.nan, right=np.nan)
+            yi = np.interp(timestamps, t_v, y_v, left=np.nan, right=np.nan)
+
+            # Never replace missing speed with 0.0; interpolate ONLY across finite speed samples within 2.5s gaps
+            s_ok = np.isfinite(s_v) & np.isfinite(t_v)
+            if s_ok.sum() >= 2:
+                ts_v, ss_v = t_v[s_ok], s_v[s_ok]
+                ir_s = np.searchsorted(ts_v, timestamps)
+                il_s = np.clip(ir_s - 1, 0, len(ts_v) - 1)
+                irc_s = np.clip(ir_s, 0, len(ts_v) - 1)
+                sgap = np.minimum(np.abs(timestamps - ts_v[il_s]), np.abs(ts_v[irc_s] - timestamps))
+                si = np.where((timestamps >= ts_v[0]) & (timestamps <= ts_v[-1]) & (sgap <= 2.5), np.interp(timestamps, ts_v, ss_v, left=np.nan, right=np.nan), np.nan)
+            else:
+                si = np.full(len(timestamps), np.nan)
+
             interp_cache[drv] = {
                 "x": xi,
                 "y": yi,
@@ -312,9 +323,9 @@ class RaceReconstructionEngine:
 
                 ic = interp_cache.get(drv)
                 if ic is not None and ic["ok"][ti]:
-                    x = round(float(ic["x"][ti]), 1)
-                    y = round(float(ic["y"][ti]), 1)
-                    spd = round(float(ic["s"][ti]), 1)
+                    x = round(float(ic["x"][ti]), 1) if np.isfinite(ic["x"][ti]) else None
+                    y = round(float(ic["y"][ti]), 1) if np.isfinite(ic["y"][ti]) else None
+                    spd = round(float(ic["s"][ti]), 1) if np.isfinite(ic["s"][ti]) else None
                     prov = "observed" if ic["obs"][ti] else "interpolated"
                 else:
                     x = y = spd = None

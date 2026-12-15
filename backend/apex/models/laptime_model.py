@@ -60,6 +60,8 @@ def train_laptime_tournament(
     target_dir.mkdir(parents=True, exist_ok=True)
 
     train_df, val_df, test_df = chronological_race_split(df)
+    if train_df.empty or val_df.empty or test_df.empty:
+        return {"trained": False, "reason": "Fail-closed: insufficient development split after audit holdout quarantine.", "models": []}
     X_tr = train_df[LAPTIME_FEATURE_COLS].to_numpy(dtype=float)
     X_va = val_df[LAPTIME_FEATURE_COLS].to_numpy(dtype=float)
     X_te = test_df[LAPTIME_FEATURE_COLS].to_numpy(dtype=float)

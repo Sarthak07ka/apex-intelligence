@@ -115,13 +115,17 @@ def partition_codex_audit(df: pd.DataFrame) -> Tuple[pd.DataFrame, pd.DataFrame]
 
 
 def chronological_race_split(df: pd.DataFrame) -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Fail-closed chronological race-grouped split strictly excluding quarantined Codex audit races."""
     dev_df, _ = partition_codex_audit(df)
-    src = dev_df if not dev_df.empty else df
-    races = src[["season", "round_number", "race_key"]].drop_duplicates().sort_values(["season", "round_number"])
+    if dev_df.empty:
+        empty = df.iloc[0:0].copy()
+        return empty, empty, empty
+    races = dev_df[["season", "round_number", "race_key"]].drop_duplicates().sort_values(["season", "round_number"])
     keys = races["race_key"].tolist()
     n = len(keys)
     if n < 3:
-        return src, src, src
+        empty = dev_df.iloc[0:0].copy()
+        return dev_df, empty, empty
     i1 = max(1, int(round(n * 0.6)))
     i2 = max(i1 + 1, int(round(n * 0.8)))
     if i2 >= n:
@@ -131,9 +135,9 @@ def chronological_race_split(df: pd.DataFrame) -> Tuple[pd.DataFrame, pd.DataFra
     test_k = set(keys[i2:])
     assert not (train_k & val_k) and not (val_k & test_k) and not (train_k & test_k)
     return (
-        src[src["race_key"].isin(train_k)].copy(),
-        src[src["race_key"].isin(val_k)].copy(),
-        src[src["race_key"].isin(test_k)].copy(),
+        dev_df[dev_df["race_key"].isin(train_k)].copy(),
+        dev_df[dev_df["race_key"].isin(val_k)].copy(),
+        dev_df[dev_df["race_key"].isin(test_k)].copy(),
     )
 
 
@@ -204,6 +208,12 @@ def train_overtake_tournament(
     target_dir.mkdir(parents=True, exist_ok=True)
 
     train_df, val_df, test_df = chronological_race_split(df)
+    if train_df.empty or val_df.empty or test_df.empty:
+        return {
+            "trained": False,
+            "reason": "Fail-closed: insufficient development partition after excluding quarantined audit holdout.",
+            "models": [],
+        }
     X_tr, y_tr = train_df[OVERTAKE_FEATURE_COLS].to_numpy(dtype=float), train_df["target_overtake_3laps"].to_numpy()
     X_va, y_va = val_df[OVERTAKE_FEATURE_COLS].to_numpy(dtype=float), val_df["target_overtake_3laps"].to_numpy()
     X_te, y_te = test_df[OVERTAKE_FEATURE_COLS].to_numpy(dtype=float), test_df["target_overtake_3laps"].to_numpy()
@@ -323,8 +333,8 @@ def train_overtake_tournament(
     has_comp_col = "competing_event" in train_df.columns
     for h in (1, 2, 3):
         if has_comp_col:
-            at_risk = train_df[(train_df["event_horizon"] >= h) | (train_df["competing_event"] == "NO_PASS")]
-            y_h = ((at_risk["competing_event"] == "GENUINE_PASS") & (at_risk["event_horizon"] == h)).astype(int).to_numpy()
+            at_risk = train_df[train_df["event_horizon"] >= h]
+            y_h = ((at_risk["competing_event"].isin(["GENUINE_PASS", "PASS_CONVERTED"])) & (at_risk["event_horizon"] == h)).astype(int).to_numpy()
         else:
             at_risk = train_df
             y_h = (at_risk["target_overtake_1lap"] if h == 1 else at_risk["target_overtake_3laps"]).to_numpy()

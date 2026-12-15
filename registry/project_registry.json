@@ -1,35 +1,36 @@
 {
   "project": "APEX Intelligence",
-  "version": "1.2.0",
+  "version": "2.0.0",
   "initialized_at": "2026-12-14T23:36:00+05:30",
-  "latest_checkpoint": "APEX_INTEGRATED_BACKEND_CHECKPOINT",
-  "iteration_count": 36,
+  "latest_checkpoint": "APEX_UNIFIED_BACKEND_AUDIT_READY",
+  "iteration_count": 72,
   "requirements": [
     {
       "id": "REQ-01",
       "domain": "acquisition",
-      "title": "Historical Scope, Codex Snapshot Bridge & Multi-Source Reconciliation (2022-2026)",
+      "title": "Historical Scope, Codex Read-Only Bridge, OpenF1 & Non-Interactive FastF1 (2022-2026)",
       "status": "COMPLETE AND VALIDATED",
       "files": [
         "backend/apex/acquisition/pipeline.py",
         "backend/apex/acquisition/codex_bridge.py",
         "backend/apex/acquisition/openf1_pipeline.py",
-        "backend/scripts/import_codex_snapshot.py"
+        "backend/apex/acquisition/fastf1_client.py",
+        "backend/scripts/expand_historical_coverage.py"
       ],
       "tests": [
         "backend/tests/test_db_and_manifest.py",
-        "backend/tests/test_v2_and_codex_integration.py"
+        "backend/tests/test_p0_p1_audit_remediations.py"
       ],
-      "validation": "115 Grands Prix results (2022-2026), 83 lap-processed races (91,243 laps: all 22x 2022, 22x 2023, 24x 2024, 7x 2025, 8x 2026), and 28 full high-frequency ZSTD Parquet telemetry races (97.22 MB) preserving NaN gaps across >2.5s outages.",
+      "validation": "115 Grands Prix scheduled/calendared (2022-2026), 100 Grands Prix with full lap/RC/weather processing (110,279 laps: 22/22 2022, 22/22 2023, 24/24 2024, 24/24 2025, 8/23 2026), 50 ZSTD Parquet telemetry races (17,722,641 rows: 22/22 2023, 24/24 2024, 3 2025, 1 2026), preserving NaN telemetry gaps and nullable Int16/boolean columns.",
       "weaknesses": [
-        "2022 relies on Jolpica lap timings without 3.7 Hz telemetry; 2025 R06-R22 hold classification results without raw lap tables."
+        "2022 lacks public 3.7 Hz telemetry; 2025 R07 Emilia Romagna has 1,207 laps cleanly loaded while session_results table is empty; 21/24 2025 and 7/8 processed 2026 rounds remain lap-supported without telemetry Parquet."
       ],
       "blockers": []
     },
     {
       "id": "REQ-02",
       "domain": "database",
-      "title": "DuckDB + ZSTD Parquet + SQLite WAL Schema v2 & Test Isolation",
+      "title": "DuckDB + ZSTD Parquet + SQLite WAL Schema v2 & Complete Test Isolation",
       "status": "COMPLETE AND VALIDATED",
       "files": [
         "backend/apex/db/schemas.py",
@@ -43,53 +44,57 @@
         "backend/tests/test_db_and_manifest.py",
         "backend/tests/test_isolation_guard.py"
       ],
-      "validation": "15.09 MB SQLite+DuckDB + 97.22 MB Parquet. Benchmarked latencies: /races 19.17 ms, /telemetry/compare 41.42 ms, /overview 156.83 ms, /backtest warm 153.01 ms. Standalone SHA-256 test immutability check verified 0/15 mutations after pytest.",
+      "validation": "18.36 MB SQLite+DuckDB + 173.42 MB ZSTD Parquet. Benchmarked latencies: /races 17.93 ms, /telemetry/compare 60.88 ms, /overview 77.38 ms, /backtest warm 138.28 ms, /replay(300s) 608.61 ms. Isolation guard hashes DB/WAL/models/Parquet/registries with zero byte mutations.",
       "weaknesses": [],
       "blockers": []
     },
     {
       "id": "REQ-03",
       "domain": "circuits",
-      "title": "Heading-Aware HMM Viterbi Map Matching & Cross-Corner Network",
+      "title": "Retrospective Viterbi HMM, Strictly Causal Online HMM & Non-Circular Cross-Corner Network",
       "status": "COMPLETE AND VALIDATED",
       "files": [
         "backend/apex/processing/circuits.py",
         "backend/apex/processing/map_matching.py",
+        "backend/apex/processing/origin_detector.py",
         "backend/apex/v2_interfaces.py"
       ],
       "tests": [
         "backend/tests/test_processing_and_map_matching.py",
-        "backend/tests/test_v2_and_codex_integration.py"
+        "backend/tests/test_p0_p1_audit_remediations.py"
       ],
-      "validation": "39 circuit layouts registered; heading-aware Viterbi HMM trajectory matcher emits MISSING_TELEMETRY on telemetry NaN gaps and populates 275 corner research metrics.",
+      "validation": "51 circuit layout records registered; 829 corner physics metrics; retrospective HMMCurve vs CausalOnlineHMMMapMatcher strictly separated (P0 #18); race-grouped GroupKFold pre-event network lift implemented (P0 #15).",
       "weaknesses": [],
       "blockers": []
     },
     {
       "id": "REQ-04",
       "domain": "overtaking",
-      "title": "Evidence-Scored Overtake Classifier, Unresolved Abstention & Non-Circular Autopsies",
+      "title": "Evidence-Tiered Overtake Classifier, Unresolved Abstention & Observation-Based Autopsies",
       "status": "COMPLETE AND VALIDATED",
       "files": [
         "backend/apex/processing/overtakes.py",
         "backend/apex/processing/encounters.py",
+        "backend/apex/processing/origin_detector.py",
         "backend/scripts/validate_overtakes.py"
       ],
       "tests": [
         "backend/tests/test_processing_and_map_matching.py",
+        "backend/tests/test_p0_p1_audit_remediations.py",
         "backend/scripts/validate_overtakes.py"
       ],
-      "validation": "3,349 genuine passes and 16 explicit UNRESOLVED cases across 14,124 swaps and 10,248 encounters; telemetry gap-closing onset detector (RES-002 n=535, 91.8% upstream vs 8.2% completion zone); 10-case benchmark precision/recall/F1 = 1.0.",
+      "validation": "3,780 genuine passes and 5 explicit UNRESOLVED cases across 16,963 swaps and 11,851 discrete encounters; CORROBORATED/PROBABLE/UNRESOLVED evidence tiers flagged uncalibrated heuristic confidence; 10-case adjudicated benchmark precision/recall/F1 = 1.0.",
       "weaknesses": [],
       "blockers": []
     },
     {
       "id": "REQ-05",
       "domain": "predictive",
-      "title": "9-Check Zero-Leakage, Dual Lap Cohorts, Missingness Handling, Model Provenance & Codex Holdout",
+      "title": "14-Check Audit V3, 9-Check Invariance, Right-Censored Overtake Features, Dual Lap Cohorts & Quarantined Holdout",
       "status": "COMPLETE AND VALIDATED",
       "files": [
         "backend/apex/models/features.py",
+        "backend/apex/models/leakage_audit_v3.py",
         "backend/apex/models/overtake_model.py",
         "backend/apex/models/laptime_model.py",
         "backend/apex/models/outcome_model.py",
@@ -99,34 +104,37 @@
       ],
       "tests": [
         "backend/tests/test_leakage_and_models.py",
-        "backend/tests/test_v2_and_codex_integration.py"
+        "backend/tests/test_p0_p1_audit_remediations.py",
+        "backend/scripts/conformance_runner.py"
       ],
-      "validation": "9-check audit_zero_leakage passed (0.0 max_delta across 242 ovt / 162 lap-uncond / 162 lap-green / 269 outcome rows, same_lap_peer_independence=True). 44 train / 14 val / 15 test + 10 untouched Codex Audit Holdout races (4,821 ovt / 9,875 lap / 11,551 out; PSI max=0.0508 STABLE). Operational champions: ovt-rf-v1 (AUC 0.8247, Brier 0.0953, ECE 0.0289; shadow ovt-ensemble-v1 AUC 0.8160), lap-uncond-hgb-v1 (MAE 1284.1 ms vs 1418.9 ms persistence), out-hgb-v1 (AUC 0.9353, Brier 0.0972). Conditional cohort lap-green-hgb-v1 (MAE 1282.1 ms) quarantined as CONDITIONAL_GREEN_ONLY.",
+      "validation": "14/14 checks PASSED on BOTH dev tournament and 53,032-row real historical CSV export; 9/9 invariance checks 0.0 delta across 730 rows; 54 train / 18 val / 18 test + 10 untouched Codex Audit Holdout races (4,960 ovt / 9,875 lap / 11,551 out; PSI max=0.0438 STABLE). Operational champions: ovt-hgb-v1 (ROC-AUC 0.8944, PR-AUC 0.5413, Brier 0.0590, ECE 0.0263), lap-uncond-hgb-v1 (MAE 1394.9 ms vs 1430.6 ms persistence), out-hgb-v1 (ROC-AUC 0.9300, Brier 0.1014, ECE 0.0105).",
       "weaknesses": [],
       "blockers": []
     },
     {
       "id": "REQ-06",
       "domain": "strategy_reliability",
-      "title": "CRN Pareto Strategy Frontier, CVaR/Regret, Adaptive Tree & Reliability Optimization",
+      "title": "Persistent Markov SC, CRN Pareto Frontier, CVaR+MCSE, Championship Forecast & FIA 2026/2027 PU Reliability",
       "status": "COMPLETE AND VALIDATED",
       "files": [
         "backend/apex/simulation/strategy_engine.py",
         "backend/apex/processing/reliability.py",
+        "backend/apex/regulations.py",
         "backend/apex/v2_interfaces.py"
       ],
       "tests": [
         "backend/tests/test_strategy_and_live.py",
-        "backend/tests/test_v2_and_codex_integration.py"
+        "backend/tests/test_v2_and_codex_integration.py",
+        "backend/tests/test_p0_p1_audit_remediations.py"
       ],
-      "validation": "CRN (seed=42) 200-run Monte Carlo executes in 64.31 ms; non-dominated Pareto strategies expose expected_regret_s and cvar90_s; /api/v1/strategy/adaptive-tree and /api/v1/constructors/reliability/optimize verified end-to-end.",
+      "validation": "Persistent Markov SC (p=0.72), 200-run CRN Pareto Monte Carlo executes in 64.10 ms with cvar90_mcse_s & expected_regret_mcse_s, FIA 2026/2027 PU rules & smooth expected points verified 9/9 against closed-form reference math.",
       "weaknesses": [],
       "blockers": []
     },
     {
       "id": "REQ-07",
       "domain": "research",
-      "title": "Multiple-Testing Corrected Statistical Research (BH FDR, Holm, Race-Cluster Permutation)",
+      "title": "Multiple-Testing Corrected Statistical Research (BH FDR, Holm, Race-Cluster Tests)",
       "status": "COMPLETE AND VALIDATED",
       "files": [
         "backend/apex/research/statistical_studies.py",
@@ -135,7 +143,7 @@
       "tests": [
         "backend/tests/test_research_and_tyres.py"
       ],
-      "validation": "6 studies over 83 races with monotonic step-up q_value_bh and p_value_holm: RES-001 race-cluster permutation p=0.0005 (+36.9 pp lift), RES-002 non-circular binomial p=1e-06, RES-006 published honestly as INCONCLUSIVE_OR_NEGATIVE (r=-0.052, p=0.0523).",
+      "validation": "6 reproducible studies over 100 processed races with BH FDR q-values & Holm adjustment: RES-001 race-cluster permutation p=0.0005 (+37.0 pp), RES-002 race-clustered p=1e-06 (91.3% upstream), RES-004 Spearman rho=0.763, RES-006 weak r=-0.064 (p=0.0078). Original V4 research modules remain quarantined pending V4.1.",
       "weaknesses": [
         "Aggregate summary studies include the 2025-2026 races alongside earlier seasons; predictive models strictly quarantine 2025-23..2026-08."
       ],
@@ -144,40 +152,45 @@
     {
       "id": "REQ-08",
       "domain": "live",
-      "title": "8-Channel Live Telemetry Resilience, Auth Circuit Breaker & Intelligence Radar",
+      "title": "8-Channel Live Telemetry Resilience, Auth Recovery, Backpressure Priority & Merkle Forecast Ledger",
       "status": "PARTIALLY IMPLEMENTED",
       "files": [
         "backend/apex/live/providers.py",
         "backend/apex/live/emulator.py",
         "backend/apex/live/stream_processor.py",
-        "backend/apex/live/archiver.py"
+        "backend/apex/live/prospective_ledger.py"
       ],
       "tests": [
         "backend/tests/test_strategy_and_live.py",
-        "backend/tests/test_v2_and_codex_integration.py"
+        "backend/tests/test_v2_and_codex_integration.py",
+        "backend/tests/test_p0_p1_audit_remediations.py"
       ],
-      "validation": "8-channel OpenF1LiveProvider + 401/403 exponential backoff circuit breaker, 16-feature LiveStreamProcessor alignment, backpressure queue-drop counters, SHA-256 prospective forecast ledger, and intelligence_radar verified under emulator fault injection.",
+      "validation": "401/403 token refresh recovery, checkpoint/restore cursors, session transition reset, critical race_control/pit preservation under backpressure, CausalOnlineHMMMapMatcher step integration, and 0-ResourceWarning Merkle SQLite ledger verified.",
       "weaknesses": [
-        "Production prospective_forecasts table currently contains 0 rows until connected to an active race weekend or emulator run."
+        "Real active GP weekend live streaming requires live OpenF1 subscription token during an active race weekend."
       ],
       "blockers": [
-        "Live active GP session and paid OPENF1_API_KEY streaming unavailable offline."
+        "No live GP session running during offline evaluation window."
       ]
     },
     {
       "id": "REQ-09",
-      "domain": "frontend_packaging",
-      "title": "Frontend Integration Verification & Consolidated Checkpoint Packaging",
+      "domain": "contracts_and_packaging",
+      "title": "Priority 3 Integration Contracts (8 Domains), Frontend Verification & Audit Packaging",
       "status": "COMPLETE AND VALIDATED",
       "files": [
-        "scripts/package_integrated_checkpoint.py",
-        "registry/integration_records.json"
+        "backend/apex/contracts.py",
+        "backend/apex/api/routers/predictive_research.py",
+        "backend/apex/api/routers/intelligence_sim.py",
+        "docs/GEMINI_INTEGRATION_GUIDE.md",
+        "docs/UNIFIED_BACKEND_AUDIT_REPORT.md",
+        "scripts/package_unified_checkpoint.py"
       ],
       "tests": [
         "backend/tests",
         "frontend/src/api/client.test.ts"
       ],
-      "validation": "19/19 pytest passed (0 byte mutations across 15 production files), tsc -b && vite build clean, vitest 2/2 passed, and APEX_INTEGRATED_BACKEND_CHECKPOINT.zip verified in isolated extraction.",
+      "validation": "49 OpenAPI endpoints, /api/v1/contracts exposing 8 domain envelopes, /api/v1/championship/forecast live, tsc -b && vite build clean, vitest 2/2 passed.",
       "weaknesses": [],
       "blockers": []
     }

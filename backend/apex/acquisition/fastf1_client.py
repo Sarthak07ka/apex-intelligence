@@ -61,13 +61,27 @@ class FastF1Client:
         session_code: str = "R",
         load_telemetry: bool = True,
     ) -> fastf1.core.Session:
+        import os, sys
+
         session = fastf1.get_session(season, round_number, session_code)
-        session.load(
-            laps=True,
-            telemetry=load_telemetry,
-            weather=True,
-            messages=True,
-        )
+        # Never block background workers waiting for interactive F1 login prompts
+        orig_stdin = sys.stdin
+        try:
+            if not os.environ.get("F1_USERNAME") and sys.stdin is not None:
+                sys.stdin = open(os.devnull, "r", encoding="utf-8")
+            session.load(
+                laps=True,
+                telemetry=load_telemetry,
+                weather=True,
+                messages=True,
+            )
+        finally:
+            if sys.stdin is not orig_stdin:
+                try:
+                    sys.stdin.close()
+                except Exception:
+                    pass
+                sys.stdin = orig_stdin
         return session
 
     def extract_session_bundle(
@@ -77,12 +91,17 @@ class FastF1Client:
         round_number: int,
         session_code: str,
         circuit_id: str,
+        load_telemetry: bool = True,
     ) -> Dict[str, Any]:
         results_df = self._extract_results(session, season, round_number, session_code)
         laps_df = self._extract_laps(session, season, round_number, session_code, results_df)
         rc_df = self._extract_race_control(session, season, round_number, session_code)
         weather_df = self._extract_weather(session, season, round_number, session_code)
-        telemetry_df = self._extract_telemetry(session, season, round_number, session_code)
+        telemetry_df = (
+            self._extract_telemetry(session, season, round_number, session_code)
+            if load_telemetry
+            else pd.DataFrame()
+        )
         circuit_bundle = self._extract_circuit_geometry(session, season, circuit_id, laps_df)
 
         return {
@@ -254,7 +273,11 @@ class FastF1Client:
         if rc is None or rc.empty:
             return pd.DataFrame()
         rows: List[Dict[str, Any]] = []
-        t0 = session.t0_date
+        try:
+            t0 = session.t0_date
+        except Exception:
+            info = getattr(session, "session_info", None) or {}
+            t0 = info.get("StartDate") or (rc["Time"].dropna().min() if "Time" in rc.columns and not rc["Time"].dropna().empty else None)
         for _, r in rc.iterrows():
             utc_ts = r.get("Time")
             event_time_s = None
@@ -319,7 +342,11 @@ class FastF1Client:
         laps = getattr(session, "laps", None)
         if laps is None or laps.empty:
             return pd.DataFrame()
-        if not hasattr(session, "car_data") or not session.car_data:
+        try:
+            car_data = getattr(session, "car_data", None)
+        except Exception:
+            car_data = None
+        if not car_data:
             return pd.DataFrame()
 
         frames: List[pd.DataFrame] = []
@@ -368,10 +395,10 @@ class FastF1Client:
                         "throttle_pct": np.round(tel["Throttle"].to_numpy(dtype=np.float32), 1)
                         if "Throttle" in tel.columns
                         else np.nan,
-                        "brake": tel["Brake"].to_numpy(dtype=bool) if "Brake" in tel.columns else False,
-                        "gear": tel["nGear"].to_numpy(dtype=np.int16) if "nGear" in tel.columns else np.int16(0),
-                        "rpm": tel["RPM"].to_numpy(dtype=np.float32) if "RPM" in tel.columns else np.nan,
-                        "drs": tel["DRS"].to_numpy(dtype=np.int16) if "DRS" in tel.columns else np.int16(0),
+                        "brake": tel["Brake"].astype("boolean") if "Brake" in tel.columns else pd.Series(pd.NA, index=range(len(tel)), dtype="boolean"),
+                        "gear": pd.to_numeric(tel["nGear"], errors="coerce").astype("Int16") if "nGear" in tel.columns else pd.Series(pd.NA, index=range(len(tel)), dtype="Int16"),
+                        "rpm": pd.to_numeric(tel["RPM"], errors="coerce").to_numpy(dtype=np.float32) if "RPM" in tel.columns else np.nan,
+                        "drs": pd.to_numeric(tel["DRS"], errors="coerce").astype("Int16") if "DRS" in tel.columns else pd.Series(pd.NA, index=range(len(tel)), dtype="Int16"),
                         "x": np.round(tel["X"].to_numpy(dtype=np.float32), 1) if "X" in tel.columns else np.nan,
                         "y": np.round(tel["Y"].to_numpy(dtype=np.float32), 1) if "Y" in tel.columns else np.nan,
                         "z": np.round(tel["Z"].to_numpy(dtype=np.float32), 1) if "Z" in tel.columns else np.nan,

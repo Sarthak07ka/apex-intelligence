@@ -155,7 +155,7 @@ class HistoricalStreamEmulator(LiveStreamProvider):
                                 "speed_kmh": float(r["speed_kmh"]) if pd.notna(r["speed_kmh"]) else None,
                                 "gear": int(r["gear"]) if pd.notna(r["gear"]) else None,
                                 "throttle_pct": float(r["throttle_pct"]) if pd.notna(r["throttle_pct"]) else None,
-                                "brake": bool(r["brake"]),
+                                "brake": bool(r["brake"]) if pd.notna(r["brake"]) else None,
                                 "provenance": "observed" if str(r["provenance_source"]) != "interpolation" else "interpolated",
                             },
                         }

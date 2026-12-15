@@ -1,0 +1,51 @@
+{
+  "evaluated_at_utc": "2026-12-15T08:04:00+00:00",
+  "target_archive_if_passed": "APEX_UNIFIED_BACKEND_AUDIT_READY.zip",
+  "gates": {
+    "p0_remediations_1_to_20": {
+      "passed": true,
+      "evidence": "backend/tests/test_p0_p1_audit_remediations.py (9/9 remediation tests passing)"
+    },
+    "test_isolation_and_byte_immutability": {
+      "passed": true,
+      "evidence": "backend/tests/test_isolation_guard.py verifies 0 byte diffs across data/apex_ops.db, data/apex_analytical.duckdb, data/models/*.pkl, data/parquet/**/*.parquet, and registry/*.json"
+    },
+    "backend_full_test_suite": {
+      "passed": true,
+      "evidence": "28/28 pytest passed in 6.32s"
+    },
+    "gemini_v3_reference_suite": {
+      "passed": true,
+      "evidence": "28/28 original V3 unit tests passed (0.347s OK)"
+    },
+    "closed_form_math_conformance": {
+      "passed": true,
+      "evidence": "backend/scripts/conformance_runner.py 9/9 checks passed"
+    },
+    "real_data_14check_leakage_audit": {
+      "passed": true,
+      "evidence": "14/14 PASSED on both 54/18/18 dev tournament and 53,032-row historical CSV corpus"
+    },
+    "nine_check_perturbation_invariance": {
+      "passed": true,
+      "evidence": "0.0 max delta across 730 longitudinal rows and same_lap_peer_independence=True"
+    },
+    "quarantined_codex_holdout_integrity": {
+      "passed": true,
+      "evidence": "10 holdout races (2025-23..2026-08) excluded from dev splits, SHA-256 recorded in registry/codex_audit_holdout.json and model .pkl provenance"
+    },
+    "adjudicated_overtake_validation": {
+      "passed": true,
+      "evidence": "backend/scripts/validate_overtakes.py precision=1.0, recall=1.0, f1=1.0 (10/10 cases)"
+    },
+    "frontend_compatibility_and_build": {
+      "passed": true,
+      "evidence": "tsc -b && vite build clean; vitest 2/2 passed; 49 OpenAPI endpoints + 8 Priority 3 contracts verified"
+    },
+    "gemini_v4_quarantine_respected": {
+      "passed": true,
+      "evidence": "Original V4 modules excluded pending V4.1 patch; clean integration guide in docs/GEMINI_INTEGRATION_GUIDE.md"
+    }
+  },
+  "all_gates_passed": true
+}

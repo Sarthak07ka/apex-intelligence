@@ -19,19 +19,27 @@ def snapshot_production_hashes() -> Dict[str, str]:
     prod_data = ROOT_DIR / "data"
     prod_reg = ROOT_DIR / "registry"
     if prod_data.exists():
-        for name in ("apex_ops.db", "apex_analytical.duckdb"):
+        for name in ("apex_ops.db", "apex_ops.db-wal", "apex_analytical.duckdb", "apex_analytical.duckdb.wal"):
             p = prod_data / name
             if p.exists():
                 targets.append(p)
         m_dir = prod_data / "models"
         if m_dir.exists():
             targets.extend(sorted(m_dir.glob("*.pkl")))
+        pq_dir = prod_data / "parquet"
+        if pq_dir.exists():
+            targets.extend(sorted(pq_dir.rglob("*.parquet")))
     if prod_reg.exists():
         targets.extend(sorted(prod_reg.glob("*.json")))
+        targets.extend(sorted(prod_reg.glob("*.db")))
 
     out: Dict[str, str] = {}
     for p in targets:
-        out[str(p.relative_to(ROOT_DIR))] = hashlib.sha256(p.read_bytes()).hexdigest()
+        h = hashlib.sha256()
+        with p.open("rb") as fh:
+            for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+                h.update(chunk)
+        out[str(p.relative_to(ROOT_DIR))] = h.hexdigest()
     return out
 
 

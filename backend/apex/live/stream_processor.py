@@ -12,6 +12,7 @@ import numpy as np
 from apex.db.sqlite_store import SQLiteStore
 from apex.live.providers import LiveStreamProvider
 from apex.models.backtester import _predict_overtake_artifact
+from apex.v2_interfaces import CausalOnlineHMMMapMatcher
 
 
 class LiveStreamProcessor:
@@ -40,11 +41,15 @@ class LiveStreamProcessor:
             "duplicates_dropped": 0,
             "out_of_order_dropped": 0,
             "backpressure_dropped": 0,
+            "sequence_gaps_detected": 0,
+            "session_transitions": 0,
             "last_process_latency_ms": 0.0,
         }
+        self._last_seq_num: Optional[int] = None
         self._max_events_per_tick = 2500
         self._jitter_tolerance_s = 1.5
         self._pending_horizon_checks: Dict[str, Dict[str, Any]] = {}
+        self._causal_matchers: Dict[str, Any] = {}
         self._overtake_model_meta, self._overtake_artifact = self._load_operational_overtake_model()
 
     def _load_operational_overtake_model(self) -> Tuple[Optional[Dict[str, Any]], Any]:
@@ -70,14 +75,41 @@ class LiveStreamProcessor:
         if events:
             self._last_update_wall = time.monotonic()
             if len(events) > self._max_events_per_tick:
-                dropped = len(events) - self._max_events_per_tick
+                # Preserve ALL critical Race Control / Pit / Session Transition events under backpressure!
+                critical = [
+                    ev for ev in events
+                    if str(ev.get("channel")) in ("race_control", "pit", "session_transition", "session_status")
+                ]
+                non_crit = [
+                    ev for ev in events
+                    if str(ev.get("channel")) not in ("race_control", "pit", "session_transition", "session_status")
+                ]
+                keep_n = max(0, self._max_events_per_tick - len(critical))
+                dropped = max(0, len(non_crit) - keep_n)
                 self._stats["backpressure_dropped"] += dropped
-                events = events[-self._max_events_per_tick:]
+                events = critical + (non_crit[-keep_n:] if keep_n > 0 else [])
 
         for ev in events:
             ch = str(ev["channel"])
             ev_ts = str(ev["event_ts"])
             p = ev["payload"]
+            seq_val = ev.get("seq")
+            if isinstance(seq_val, int):
+                if self._last_seq_num is not None and seq_val > self._last_seq_num + 1:
+                    self._stats["sequence_gaps_detected"] += (seq_val - self._last_seq_num - 1)
+                self._last_seq_num = max(self._last_seq_num or 0, seq_val)
+
+            if ch == "session_transition":
+                self.drivers.clear()
+                self.active_encounters.clear()
+                self.forecasts.clear()
+                self._pending_horizon_checks.clear()
+                self._causal_matchers.clear()
+                self._last_channel_ts.clear()
+                self._stats["session_transitions"] += 1
+                self._stats["events_processed"] += 1
+                continue
+
             drv_key = str(p.get("driver_code") or p.get("driver_number") or "GLOBAL")
             dedup_k = (ch, drv_key, ev_ts)
 
@@ -163,20 +195,46 @@ class LiveStreamProcessor:
                 {"compound": comp, "tyre_age": age, "lap": st.get("lap_number")},
             )
 
+    def _resolve_driver_code(self, p: Dict[str, Any]) -> str:
+        if p.get("driver_code"):
+            return str(p["driver_code"])
+        dn = p.get("driver_number")
+        if dn is not None:
+            for code, info in self.drivers.items():
+                if info.get("driver_number") == dn:
+                    return code
+            return f"#{dn}"
+        return "UNKNOWN"
+
     def _apply_telemetry(self, p: Dict[str, Any]) -> None:
-        drv = str(p["driver_code"])
-        st = self.drivers.setdefault(drv, {"driver_code": drv})
+        drv = self._resolve_driver_code(p)
+        st = self.drivers.setdefault(drv, {"driver_code": drv, "driver_number": p.get("driver_number")})
+        x, y = p.get("x"), p.get("y")
         st.update(
             {
-                "x": p.get("x"),
-                "y": p.get("y"),
-                "speed_kmh": p.get("speed_kmh"),
-                "gear": p.get("gear"),
-                "throttle_pct": p.get("throttle_pct"),
+                "x": x,
+                "y": y,
+                "speed_kmh": p.get("speed_kmh") if p.get("speed_kmh") is not None else p.get("speed"),
+                "gear": p.get("gear") if p.get("gear") is not None else p.get("n_gear"),
+                "throttle_pct": p.get("throttle_pct") if p.get("throttle_pct") is not None else p.get("throttle"),
                 "brake": p.get("brake"),
                 "provenance": p.get("provenance", "observed"),
             }
         )
+        # Strictly causal forward-only online HMM map matching (Defect #18)
+        if x is not None and y is not None:
+            meta = self.provider.get_session_metadata()
+            cid = str(meta.get("circuit_id") or "")
+            if cid:
+                matcher_key = f"{cid}:{drv}"
+                if matcher_key not in self._causal_matchers:
+                    circ = self.sqlite.get_circuit(cid)
+                    self._causal_matchers[matcher_key] = CausalOnlineHMMMapMatcher(circ) if circ and circ.get("geometry") else None
+                m = self._causal_matchers.get(matcher_key)
+                if m is not None:
+                    matched = m.step(float(x), float(y))
+                    st["causal_corner"] = matched.get("nearest_corner")
+                    st["causal_phase"] = matched.get("phase")
 
     def _apply_weather(self, p: Dict[str, Any], session_key: str) -> None:
         prev_rain = self.weather.get("rainfall")

@@ -9,6 +9,7 @@ import json
 
 from apex.api.deps import get_duck, get_sqlite
 from apex.config import settings
+from apex.contracts import INTEGRATION_CONTRACT_REGISTRY
 from apex.live.archiver import LiveSessionArchiver
 from apex.models.backtester import HistoricalBacktester
 from apex.research.copilot import ResearchCopilotEngine
@@ -162,3 +163,8 @@ def get_codex_audit_holdout() -> dict:
 @router.get("/v2/interfaces")
 def list_v2_interfaces() -> dict:
     return {"registered_slots": v2_registry.slots()}
+
+
+@router.get("/contracts")
+def get_integration_contracts() -> dict:
+    return INTEGRATION_CONTRACT_REGISTRY

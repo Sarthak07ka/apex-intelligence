@@ -95,25 +95,44 @@ class TelemetryEngine:
         ref_time_grid = np.interp(grid, ref_df["lap_dist_m"].to_numpy(), ref_df["rel_time_s"].to_numpy())
 
         for drv, df in raw_traces.items():
-            d_arr = df["lap_dist_m"].to_numpy()
-            t_grid = np.interp(grid, d_arr, df["rel_time_s"].to_numpy())
-            spd_grid = np.interp(grid, d_arr, np.nan_to_num(df["speed_kmh"].to_numpy(), nan=0.0))
-            thr_grid = np.interp(grid, d_arr, np.nan_to_num(df["throttle_pct"].to_numpy(), nan=0.0))
-            brk_grid = np.interp(grid, d_arr, df["brake"].to_numpy(dtype=float))
-            gear_grid = np.round(np.interp(grid, d_arr, df["gear"].to_numpy(dtype=float)))
-            rpm_grid = np.interp(grid, d_arr, np.nan_to_num(df["rpm"].to_numpy(), nan=0.0))
+            d_arr = df["lap_dist_m"].to_numpy(dtype=float)
+            pos_idx = np.searchsorted(d_arr, grid)
+            left_d = np.where(pos_idx > 0, grid - d_arr[np.clip(pos_idx - 1, 0, len(d_arr) - 1)], np.inf)
+            right_d = np.where(pos_idx < len(d_arr), d_arr[np.clip(pos_idx, 0, len(d_arr) - 1)] - grid, np.inf)
+            nearest_dd = np.minimum(left_d, right_d)
+            in_bounds = (grid >= d_arr[0]) & (grid <= d_arr[-1]) & (nearest_dd <= 120.0)
+
+            def _interp_channel(col: str) -> np.ndarray:
+                vals = pd.to_numeric(df[col], errors="coerce").to_numpy(dtype=float)
+                ok = np.isfinite(vals) & np.isfinite(d_arr)
+                if ok.sum() < 2:
+                    return np.full(len(grid), np.nan)
+                dv, vv = d_arr[ok], vals[ok]
+                p_i = np.searchsorted(dv, grid)
+                ld = np.where(p_i > 0, grid - dv[np.clip(p_i - 1, 0, len(dv) - 1)], np.inf)
+                rd = np.where(p_i < len(dv), dv[np.clip(p_i, 0, len(dv) - 1)] - grid, np.inf)
+                ok_g = (grid >= dv[0]) & (grid <= dv[-1]) & (np.minimum(ld, rd) <= 120.0)
+                out = np.interp(grid, dv, vv, left=np.nan, right=np.nan)
+                return np.where(in_bounds & ok_g, out, np.nan)
+
+            t_grid = _interp_channel("rel_time_s")
+            spd_grid = _interp_channel("speed_kmh")
+            thr_grid = _interp_channel("throttle_pct")
+            brk_grid = _interp_channel("brake")
+            gear_grid = _interp_channel("gear")
+            rpm_grid = _interp_channel("rpm")
             delta_s = t_grid - ref_time_grid
 
             series[drv] = {
                 "lap_number": chosen_laps[drv],
                 "distance_m": [round(float(v), 1) for v in grid],
-                "speed_kmh": [round(float(v), 1) for v in spd_grid],
-                "throttle_pct": [round(float(v), 1) for v in thr_grid],
-                "brake": [int(v >= 0.5) for v in brk_grid],
-                "gear": [int(v) for v in gear_grid],
-                "rpm": [round(float(v), 0) for v in rpm_grid],
-                "delta_to_ref_s": [round(float(v), 3) for v in delta_s],
-                "rel_time_s": [round(float(v), 3) for v in t_grid],
+                "speed_kmh": [round(float(v), 1) if np.isfinite(v) else None for v in spd_grid],
+                "throttle_pct": [round(float(v), 1) if np.isfinite(v) else None for v in thr_grid],
+                "brake": [int(v >= 0.5) if np.isfinite(v) else None for v in brk_grid],
+                "gear": [int(round(v)) if np.isfinite(v) else None for v in gear_grid],
+                "rpm": [round(float(v), 0) if np.isfinite(v) else None for v in rpm_grid],
+                "delta_to_ref_s": [round(float(v), 3) if np.isfinite(v) else None for v in delta_s],
+                "rel_time_s": [round(float(v), 3) if np.isfinite(v) else None for v in t_grid],
             }
 
         # Fetch circuit corners for overlay annotations

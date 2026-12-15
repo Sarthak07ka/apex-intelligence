@@ -122,6 +122,8 @@ class HistoricalBacktester:
                     if is_neutralised
                     else ("Insufficient pace & prior interval history" if missing_core else None)
                 )
+                from datetime import datetime, timezone
+                as_of_ts = datetime.now(timezone.utc).isoformat()
                 rec = {
                     "attacker": str(row["attacker"]),
                     "defender": str(row["defender"]),
@@ -129,6 +131,7 @@ class HistoricalBacktester:
                     "closing_rate_s": round(float(row["closing_rate_s"]), 3) if pd.notna(row.get("closing_rate_s")) else None,
                     "tyre_age_delta": int(row["tyre_age_delta"]) if pd.notna(row.get("tyre_age_delta")) else None,
                     "predicted_prob": p_val,
+                    "confidence": p_val,
                     "shadow_prob": sh_val,
                     "shadow_model_id": shadow_meta["model_id"] if shadow_meta else None,
                     "ci_low": round(max(0.0, p_val - 0.14), 3),
@@ -138,6 +141,10 @@ class HistoricalBacktester:
                     "abstained": abstain,
                     "abstention_reason": reason,
                     "model_id": ovt_meta["model_id"],
+                    "model_version": ovt_meta.get("version", "1.2.0"),
+                    "as_of_timestamp": as_of_ts,
+                    "provenance": "PREDICTION",
+                    "coverage": "FULLY_SUPPORTED" if not missing_core else "PARTIALLY_SUPPORTED",
                     "validation_status": ovt_meta["stage"],
                 }
                 overtake_forecasts.append(rec)

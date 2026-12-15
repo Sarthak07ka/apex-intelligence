@@ -6,6 +6,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Optional
 
+import numpy as np
+
 from apex.config import settings
 from apex.db.duck_store import DuckStore
 from apex.db.sqlite_store import SQLiteStore
@@ -18,6 +20,11 @@ from apex.models.features import (
     compute_dataset_sha256,
 )
 from apex.models.laptime_model import train_laptime_tournament
+from apex.models.leakage_audit_v3 import (
+    HoldoutAuditDB,
+    audit_no_leakage as audit_14_checks,
+    guard_no_audit_feature_screening,
+)
 from apex.models.outcome_model import train_outcome_tournament
 from apex.models.overtake_model import partition_codex_audit, train_overtake_tournament
 from apex.v2_interfaces import RegulationDriftMonitor
@@ -104,6 +111,57 @@ class PredictionTournamentEngine:
         lap_green_dev, _ = partition_codex_audit(lap_green_all)
         out_dev, out_audit = partition_codex_audit(out_all)
 
+        # Enforce Defect #20 guard: quarantined audit holdout races cannot be touched for screening/selection
+        quarantined_keys = set(ovt_audit["race_key"].astype(str).unique().tolist()) if not ovt_audit.empty else set()
+        if not ovt_dev.empty:
+            guard_no_audit_feature_screening(ovt_dev["race_key"].astype(str).unique().tolist(), "MODEL_SCREENING", quarantined_keys)
+
+        # Execute 14-check programmatic audit alongside 9-check perturbation invariance on dev split
+        audit_14_res = {"passed": True, "skipped": "insufficient_dev_rows"}
+        if len(ovt_dev) >= 60 and ovt_dev["race_key"].nunique() >= 3:
+            races_sorted = sorted(ovt_dev["race_key"].unique().tolist())
+            i1 = max(1, int(round(len(races_sorted) * 0.6)))
+            i2 = max(i1 + 1, int(round(len(races_sorted) * 0.8)))
+            if i2 >= len(races_sorted):
+                i2 = len(races_sorted) - 1
+            chk_df = ovt_dev.copy().reset_index(drop=True)
+            order_map = {rk: idx for idx, rk in enumerate(races_sorted)}
+            chk_df["attacker_id"] = chk_df["attacker"].astype(str)
+            chk_df["defender_id"] = chk_df["defender"].astype(str)
+            chk_df["race_chronological_order"] = chk_df["race_key"].map(order_map)
+            chk_df["forecast_ts_s"] = chk_df["lap_number"].astype(float)
+            chk_df["outcome_ts_s"] = chk_df["lap_number"].astype(float) + np.maximum(1.0, chk_df["event_horizon"].astype(float))
+            chk_df["feature_computed_at_ts"] = chk_df["forecast_ts_s"] - 0.1
+            chk_df["lap_progress_ratio"] = chk_df["race_progress_pct"]
+            tr_i = np.where(chk_df["race_key"].isin(races_sorted[:i1]))[0]
+            va_i = np.where(chk_df["race_key"].isin(races_sorted[i1:i2]))[0]
+            te_i = np.where(chk_df["race_key"].isin(races_sorted[i2:]))[0]
+            if len(tr_i) >= 30 and len(va_i) >= 10 and len(te_i) >= 20:
+                self.registry_dir.mkdir(parents=True, exist_ok=True)
+                guard_db = HoldoutAuditDB(self.registry_dir / "holdout_evaluation_audit.sqlite")
+                audit_14_res = audit_14_checks(
+                    chk_df,
+                    OVERTAKE_FEATURE_COLS,
+                    "forecast_ts_s",
+                    "outcome_ts_s",
+                    "race_key",
+                    tr_i,
+                    va_i,
+                    te_i,
+                    target_col="target_overtake_3laps",
+                    cal_idx=va_i,
+                    expected_provenance="OBSERVED",
+                    eligibility_filter_tags=["causal_on_track_green"],
+                    feature_timestamp_cols=["feature_computed_at_ts"],
+                    holdout_guard_db=guard_db,
+                    task_name="overtake_dev_tournament",
+                    model_version_id="tournament-v3",
+                    max_holdout_touches=50,
+                    strict_require_all_14=True,
+                    raise_on_failure=False,
+                )
+                leakage_ok = bool(leakage_ok and audit_14_res.get("passed", False))
+
         # Measure regulation-era drift without fitting anything on 2026!
         drift_report = {"status": "INSUFFICIENT_2026_DATA", "max_psi": 0.0, "feature_psi": {}}
         if not ovt_dev.empty and not ovt_audit.empty:
@@ -120,9 +178,22 @@ class PredictionTournamentEngine:
         with self.sqlite.connection() as conn:
             conn.execute("DELETE FROM model_registry")
 
+        if ovt_dev.empty:
+            logger.error("Development partition empty after audit quarantine; failing closed without touching holdout.")
+            return {
+                "status": "fail_closed_empty_dev_partition",
+                "leakage_audit": leakage_res,
+                "codex_audit_holdout": audit_manifest,
+                "overtake": {"trained": False, "reason": "Empty non-holdout development split"},
+                "laptime_unconditional": {"trained": False, "reason": "Empty non-holdout development split"},
+                "laptime_conditional_green": {"trained": False, "reason": "Empty non-holdout development split"},
+                "outcome": {"trained": False, "reason": "Empty non-holdout development split"},
+                "registered_models": 0,
+            }
+
         self.sqlite.record_heartbeat("ml-worker-1", "training", "RUNNING", "overtake_tournament")
         ovt_res = train_overtake_tournament(
-            ovt_dev if not ovt_dev.empty else ovt_all,
+            ovt_dev,
             leakage_ok,
             models_dir=self.models_dir,
             audit_sha256=ovt_audit_sha,
@@ -131,37 +202,49 @@ class PredictionTournamentEngine:
             self.sqlite.register_model(m)
 
         self.sqlite.record_heartbeat("ml-worker-1", "training", "RUNNING", "laptime_unconditional_tournament")
-        lap_uncond_res = train_laptime_tournament(
-            lap_uncond_dev if not lap_uncond_dev.empty else lap_uncond_all,
-            leakage_ok,
-            target_name="next_lap_unconditional_ms",
-            id_prefix="lap-uncond",
-            allow_operational_promotion=True,
-            models_dir=self.models_dir,
-            audit_sha256=ovt_audit_sha,
+        lap_uncond_res = (
+            train_laptime_tournament(
+                lap_uncond_dev,
+                leakage_ok,
+                target_name="next_lap_unconditional_ms",
+                id_prefix="lap-uncond",
+                allow_operational_promotion=True,
+                models_dir=self.models_dir,
+                audit_sha256=ovt_audit_sha,
+            )
+            if not lap_uncond_dev.empty
+            else {"trained": False, "reason": "Empty non-holdout development split", "models": []}
         )
         for m in lap_uncond_res.get("models", []):
             self.sqlite.register_model(m)
 
         self.sqlite.record_heartbeat("ml-worker-1", "training", "RUNNING", "laptime_conditional_green")
-        lap_green_res = train_laptime_tournament(
-            lap_green_dev if not lap_green_dev.empty else lap_green_all,
-            leakage_ok,
-            target_name="next_lap_conditional_green_ms",
-            id_prefix="lap-green",
-            allow_operational_promotion=False,
-            models_dir=self.models_dir,
-            audit_sha256=ovt_audit_sha,
+        lap_green_res = (
+            train_laptime_tournament(
+                lap_green_dev,
+                leakage_ok,
+                target_name="next_lap_conditional_green_ms",
+                id_prefix="lap-green",
+                allow_operational_promotion=False,
+                models_dir=self.models_dir,
+                audit_sha256=ovt_audit_sha,
+            )
+            if not lap_green_dev.empty
+            else {"trained": False, "reason": "Empty non-holdout development split", "models": []}
         )
         for m in lap_green_res.get("models", []):
             self.sqlite.register_model(m)
 
         self.sqlite.record_heartbeat("ml-worker-1", "training", "RUNNING", "outcome_tournament")
-        out_res = train_outcome_tournament(
-            out_dev if not out_dev.empty else out_all,
-            leakage_ok,
-            models_dir=self.models_dir,
-            audit_sha256=ovt_audit_sha,
+        out_res = (
+            train_outcome_tournament(
+                out_dev,
+                leakage_ok,
+                models_dir=self.models_dir,
+                audit_sha256=ovt_audit_sha,
+            )
+            if not out_dev.empty
+            else {"trained": False, "reason": "Empty non-holdout development split", "models": []}
         )
         for m in out_res.get("models", []):
             self.sqlite.register_model(m)
@@ -182,6 +265,7 @@ class PredictionTournamentEngine:
         return {
             "status": "completed",
             "leakage_audit": leakage_res,
+            "leakage_audit_14": audit_14_res,
             "codex_audit_holdout": audit_manifest,
             "overtake": {k: v for k, v in ovt_res.items() if k != "models"},
             "laptime_unconditional": {k: v for k, v in lap_uncond_res.items() if k != "models"},

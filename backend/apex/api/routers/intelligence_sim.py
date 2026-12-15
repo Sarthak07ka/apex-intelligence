@@ -163,6 +163,8 @@ def optimize_pu_replacement(
     remaining_races: int = Query(5, ge=1, le=24),
     expected_base_points_per_race: float = Query(12.0, ge=0.0, le=26.0),
     grid_penalty_spots: int = Query(10, ge=5, le=20),
+    season: int = Query(2026, ge=2022, le=2030),
+    component_type: str = Query("ICE"),
 ) -> dict:
     eng = ReliabilityIntelligenceEngine(get_duck())
     return eng.optimize_component_replacement(
@@ -171,7 +173,18 @@ def optimize_pu_replacement(
         remaining_races=remaining_races,
         expected_base_points_per_race=expected_base_points_per_race,
         grid_penalty_spots=grid_penalty_spots,
+        season=season,
+        component_type=component_type,
     )
+
+
+@router.get("/championship/forecast")
+def forecast_championship(
+    season: int = Query(2026, ge=2022, le=2030),
+    n_monte_carlo: int = Query(400, ge=50, le=2000),
+) -> dict:
+    sim = StrategySimulator(get_duck())
+    return sim.forecast_championship(season=season, n_monte_carlo=n_monte_carlo)
 
 
 @router.get("/strategy/adaptive-tree")

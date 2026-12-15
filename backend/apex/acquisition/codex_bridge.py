@@ -716,10 +716,10 @@ class CodexInteroperabilityBridge:
 
             cdf["speed_num"] = pd.to_numeric(cdf.get("speed"), errors="coerce")
             cdf["throttle_num"] = pd.to_numeric(cdf.get("throttle"), errors="coerce")
-            cdf["brake_num"] = pd.to_numeric(cdf.get("brake"), errors="coerce").fillna(0.0)
-            cdf["gear_num"] = pd.to_numeric(cdf.get("n_gear"), errors="coerce").fillna(0).astype(np.int16)
+            brk_raw = pd.to_numeric(cdf.get("brake"), errors="coerce")
+            gear_raw = pd.to_numeric(cdf.get("n_gear"), errors="coerce")
+            drs_raw = pd.to_numeric(cdf.get("drs"), errors="coerce")
             cdf["rpm_num"] = pd.to_numeric(cdf.get("rpm"), errors="coerce")
-            cdf["drs_num"] = pd.to_numeric(cdf.get("drs"), errors="coerce").fillna(0).astype(np.int16)
 
             loc = loc_by_drv.get(dn)
             if loc:
@@ -755,10 +755,14 @@ class CodexInteroperabilityBridge:
                 x_i = y_i = z_i = np.full(len(cdf), np.nan)
                 prov = np.full(len(cdf), "car_only")
 
+            spd_raw = cdf["speed_num"].to_numpy(dtype=float)
+            spd_valid = np.isfinite(spd_raw)
             dt = np.diff(cdf["session_time_s"].to_numpy(), prepend=cdf["session_time_s"].iloc[0])
-            dt = np.where((dt >= 0.0) & (dt <= 3.0), dt, 0.0)
-            spd_ms = np.nan_to_num(cdf["speed_num"].to_numpy(dtype=float), nan=0.0) / 3.6
-            dist_m = np.cumsum(spd_ms * dt)
+            dt = np.where((dt >= 0.0) & (dt <= 3.0) & spd_valid, dt, 0.0)
+            spd_ms = np.where(spd_valid, spd_raw / 3.6, 0.0)
+            dist_m_cum = np.cumsum(spd_ms * dt)
+            dist_m = np.where(spd_valid, dist_m_cum, np.nan)
+            prov = np.where(~spd_valid, "missing_speed_gap", prov)
 
             dlaps = laps_by_dn.get(dn)
             if dlaps is not None and not dlaps.empty:
@@ -768,6 +772,16 @@ class CodexInteroperabilityBridge:
                 assigned_laps = lnums[idx]
             else:
                 assigned_laps = np.ones(len(cdf), dtype=np.int32)
+
+            brk_series = pd.Series(pd.NA, index=range(len(cdf)), dtype="boolean")
+            brk_mask = brk_raw.notna().to_numpy()
+            brk_series.iloc[brk_mask] = (brk_raw.to_numpy()[brk_mask] > 0)
+            gear_series = pd.Series(pd.NA, index=range(len(cdf)), dtype="Int16")
+            g_mask = gear_raw.notna().to_numpy()
+            gear_series.iloc[g_mask] = gear_raw.to_numpy()[g_mask].astype(np.int16)
+            drs_series = pd.Series(pd.NA, index=range(len(cdf)), dtype="Int16")
+            d_mask = drs_raw.notna().to_numpy()
+            drs_series.iloc[d_mask] = drs_raw.to_numpy()[d_mask].astype(np.int16)
 
             frames.append(
                 pd.DataFrame(
@@ -783,10 +797,10 @@ class CodexInteroperabilityBridge:
                         "relative_distance": np.nan,
                         "speed_kmh": np.round(cdf["speed_num"].to_numpy(dtype=np.float32), 1),
                         "throttle_pct": np.round(cdf["throttle_num"].to_numpy(dtype=np.float32), 1),
-                        "brake": (cdf["brake_num"].to_numpy(dtype=float) > 0),
-                        "gear": cdf["gear_num"].to_numpy(dtype=np.int16),
+                        "brake": brk_series,
+                        "gear": gear_series,
                         "rpm": cdf["rpm_num"].to_numpy(dtype=np.float32),
-                        "drs": cdf["drs_num"].to_numpy(dtype=np.int16),
+                        "drs": drs_series,
                         "x": np.round(x_i.astype(np.float32), 1),
                         "y": np.round(y_i.astype(np.float32), 1),
                         "z": np.round(z_i.astype(np.float32), 1),

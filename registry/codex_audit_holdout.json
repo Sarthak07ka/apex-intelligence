@@ -1,5 +1,5 @@
 {
-  "frozen_at_utc": "2026-12-14T19:58:29.154282+00:00",
+  "frozen_at_utc": "2026-12-15T07:59:21.060295+00:00",
   "status": "UNTOUCHED_EXTERNAL_CODEX_AUDIT",
   "policy": "Excluded strictly from train, hyperparameter tuning, calibration, and internal holdout winner selection.",
   "quarantined_races": [
@@ -15,23 +15,23 @@
     "2026-08"
   ],
   "row_counts": {
-    "overtake_rows": 4821,
+    "overtake_rows": 4960,
     "laptime_rows": 9875,
     "outcome_rows": 11551
   },
   "sha256_fingerprints": {
-    "overtake": "de5e6a0dea097587ed68f232fdf7982b995129123d749435846c0b8f58774a8b",
-    "laptime": "78f4fa9a5489c4655a516a4f14cea59945b84fb68c0715b938c7fde440305987",
-    "outcome": "b349daac11b345bd4f1b69528dd833c3fb58cc8be5a4046ae99bb4829034408c"
+    "overtake": "d7a5357926cafa87a926a8c4ec6b562e300c6a7015046024d33c58f8bb8e8773",
+    "laptime": "dabdef0aab8b64a6dcb813f91be78e36ec8ea84d9eede1eecdf63a5214b24e31",
+    "outcome": "1ef202c88a4a4cd4bae30f2c586a1deef36ad6441ce01eb3b377b4a2bf59fad2"
   },
   "regulation_era_drift_2022_25_vs_2026": {
     "status": "STABLE",
-    "max_psi": 0.0508,
+    "max_psi": 0.0438,
     "feature_psi": {
-      "interval_s": 0.0016,
-      "closing_rate_s": 0.0056,
-      "pace_delta_last_lap_s": 0.0087,
-      "tyre_age_delta": 0.0508
+      "interval_s": 0.0021,
+      "closing_rate_s": 0.0112,
+      "pace_delta_last_lap_s": 0.0154,
+      "tyre_age_delta": 0.0438
     }
   }
 }

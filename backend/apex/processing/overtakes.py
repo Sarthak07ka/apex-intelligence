@@ -457,29 +457,35 @@ class OvertakeIntelligenceEngine:
         t_def = tel_by_drv_lap.get((dfn, ln))
         if t_att is not None and t_def is not None and not t_att.empty and not t_def.empty:
             # Find where attacker and defender intersect in session_time_s / lap_dist_m
-            common_t = t_att["session_time_s"].to_numpy()
-            def_t = t_def["session_time_s"].to_numpy()
-            def_d = t_def["lap_dist_m"].to_numpy()
-            def_spd = np.nan_to_num(t_def["speed_kmh"].to_numpy(), nan=0.0)
-            att_d = t_att["lap_dist_m"].to_numpy()
-            att_spd = np.nan_to_num(t_att["speed_kmh"].to_numpy(), nan=0.0)
+            common_t = t_att["session_time_s"].to_numpy(dtype=float)
+            def_t = t_def["session_time_s"].to_numpy(dtype=float)
+            def_d = pd.to_numeric(t_def["lap_dist_m"], errors="coerce").to_numpy(dtype=float)
+            def_spd = pd.to_numeric(t_def["speed_kmh"], errors="coerce").to_numpy(dtype=float)
+            att_d = pd.to_numeric(t_att["lap_dist_m"], errors="coerce").to_numpy(dtype=float)
+            att_spd = pd.to_numeric(t_att["speed_kmh"], errors="coerce").to_numpy(dtype=float)
 
-            in_range = (common_t >= def_t[0]) & (common_t <= def_t[-1])
-            if in_range.sum() > 10:
+            ok_def_d = np.isfinite(def_t) & np.isfinite(def_d)
+            ok_def_s = np.isfinite(def_t) & np.isfinite(def_spd)
+            in_range = (common_t >= def_t[0]) & (common_t <= def_t[-1]) & np.isfinite(att_d)
+            if in_range.sum() > 10 and ok_def_d.sum() >= 5:
                 ct = common_t[in_range]
                 ad = att_d[in_range]
                 aspd = att_spd[in_range]
-                dd = np.interp(ct, def_t, def_d)
-                dspd = np.interp(ct, def_t, def_spd)
+                pos_dt = np.searchsorted(def_t[ok_def_d], ct)
+                dt_l = np.where(pos_dt > 0, ct - def_t[ok_def_d][np.clip(pos_dt - 1, 0, ok_def_d.sum() - 1)], np.inf)
+                dt_r = np.where(pos_dt < ok_def_d.sum(), def_t[ok_def_d][np.clip(pos_dt, 0, ok_def_d.sum() - 1)] - ct, np.inf)
+                gap_mask = np.minimum(dt_l, dt_r) <= 2.5
+                dd = np.where(gap_mask, np.interp(ct, def_t[ok_def_d], def_d[ok_def_d], left=np.nan, right=np.nan), np.nan)
+                dspd = np.where(gap_mask, np.interp(ct, def_t[ok_def_s], def_spd[ok_def_s], left=np.nan, right=np.nan), np.nan) if ok_def_s.sum() >= 5 else np.full(len(ct), np.nan)
                 gap_m = ad - dd  # negative behind, becomes >= 0 at pass!
-                cross_idx = np.where((gap_m[:-1] < 0) & (gap_m[1:] >= 0))[0]
+                cross_idx = np.where(np.isfinite(gap_m[:-1]) & np.isfinite(gap_m[1:]) & (gap_m[:-1] < 0) & (gap_m[1:] >= 0))[0]
                 if len(cross_idx) > 0:
                     has_telemetry_crossing = True
                     idx = int(cross_idx[0]) + 1
                     event_time_s = round(float(ct[idx]), 2)
                     track_dist = round(float(ad[idx]), 1)
-                    speed_delta = round(float(aspd[idx] - dspd[idx]), 1)
-                    drs_vals = t_att["drs"].to_numpy()[in_range]
+                    speed_delta = round(float(aspd[idx] - dspd[idx]), 1) if (np.isfinite(aspd[idx]) and np.isfinite(dspd[idx])) else None
+                    drs_vals = pd.to_numeric(t_att["drs"], errors="coerce").to_numpy()[in_range]
                     drs_assist = bool(np.any(drs_vals[max(0, idx - 6): idx + 2] >= 10))
 
                     # Non-circular detection of BOTH completion_corner and physical opportunity origin_corner!
@@ -497,25 +503,27 @@ class OvertakeIntelligenceEngine:
                             g_win = gap_m[w_start : idx + 1]
                             t_win = ct[w_start : idx + 1]
                             s_win = (aspd - dspd)[w_start : idx + 1]
-                            dt_w = np.maximum(0.05, np.diff(t_win, prepend=t_win[0] - 0.5))
-                            closing_mps = np.diff(g_win, prepend=g_win[0]) / dt_w
-                            # Find earliest point inside the closing run where closing velocity >= +1.0 m/s OR speed diff >= +3 km/h persists
-                            onset_rel = int(np.argmin(g_win))
-                            # Walk forward from min gap to detect sustained gain onset
-                            for k in range(onset_rel, len(g_win) - 1):
-                                if closing_mps[k] >= 0.8 or s_win[k] >= 3.0:
-                                    onset_rel = k
-                                    break
-                            onset_idx = w_start + onset_rel
-                            ox = float(att_x[onset_idx]) if att_x is not None and not np.isnan(att_x[onset_idx]) else None
-                            oy = float(att_y[onset_idx]) if att_y is not None and not np.isnan(att_y[onset_idx]) else None
-                            m_orig = matcher.match_point(x=ox, y=oy, lap_distance_m=float(ad[onset_idx]))
-                            origin_corner = m_orig.get("nearest_corner")
-                            origin_detection_method = "telemetry_gap_closing_onset"
+                            if np.isfinite(g_win).sum() >= 6:
+                                dt_w = np.maximum(0.05, np.diff(t_win, prepend=t_win[0] - 0.5))
+                                closing_mps = np.diff(g_win, prepend=g_win[0]) / dt_w
+                                onset_rel = int(np.nanargmin(g_win))
+                                for k in range(onset_rel, len(g_win) - 1):
+                                    c_ok = np.isfinite(closing_mps[k]) and closing_mps[k] >= 0.8
+                                    s_ok = np.isfinite(s_win[k]) and s_win[k] >= 3.0
+                                    if c_ok or s_ok:
+                                        onset_rel = k
+                                        break
+                                onset_idx = w_start + onset_rel
+                                ox = float(att_x[onset_idx]) if att_x is not None and not np.isnan(att_x[onset_idx]) else None
+                                oy = float(att_y[onset_idx]) if att_y is not None and not np.isnan(att_y[onset_idx]) else None
+                                m_orig = matcher.match_point(x=ox, y=oy, lap_distance_m=float(ad[onset_idx]))
+                                origin_corner = m_orig.get("nearest_corner")
+                                origin_detection_method = "telemetry_gap_closing_onset"
 
                     # Trace speed advantage at onset vs pass
                     pre_idx = max(0, idx - 12)
-                    pre_spd_delta = round(float(aspd[pre_idx] - dspd[pre_idx]), 1)
+                    pre_spd_delta = round(float(aspd[pre_idx] - dspd[pre_idx]), 1) if (np.isfinite(aspd[pre_idx]) and np.isfinite(dspd[pre_idx])) else 0.0
+                    spd_txt = f"{speed_delta:+.1f} km/h" if speed_delta is not None else "unavailable"
                     autopsy_stages = [
                         {
                             "stage": "OPPORTUNITY_ORIGIN",
@@ -533,7 +541,7 @@ class OvertakeIntelligenceEngine:
                             "stage": "PASS_COMPLETION",
                             "corner": completion_corner,
                             "time_s": event_time_s,
-                            "detail": f"Trajectory crossover at {track_dist:.0f}m with speed differential {speed_delta:+.1f} km/h.",
+                            "detail": f"Trajectory crossover at {track_dist:.0f}m with speed differential {spd_txt}.",
                         },
                     ]
 
@@ -561,6 +569,11 @@ class OvertakeIntelligenceEngine:
             "Defender tyre thermal state or fuel-saving lift-and-coast may contribute alongside raw pace delta.",
         ]
 
+        evidence_tier = (
+            "CORROBORATED"
+            if (has_telemetry_crossing or (pd.notna(prev_att.get("interval_s")) and pd.notna(curr_att.get("interval_s")) and pace_adv_s is not None and pos_jump_att <= 2))
+            else "PROBABLE"
+        )
         return {
             "overtake_id": oid,
             "encounter_id": f"ENC-{season}-{round_number:02d}-L{ln-1:02d}-{att}-{dfn}",
@@ -588,11 +601,15 @@ class OvertakeIntelligenceEngine:
             "drs_or_assist": drs_assist,
             "autopsy_json": json.dumps(
                 {
+                    "evidence_tier": evidence_tier,
+                    "confidence_type": "HEURISTIC_EVIDENCE_SCORE",
+                    "confidence_is_calibrated": False,
+                    "origin_detection_method": origin_detection_method,
                     "stages": autopsy_stages,
                     "prior_lap_pace_delta_s": pace_adv_s,
                     "tyre_age_delta_laps": tyre_age_delta,
                     "alternative_explanations": alt_explanations,
-                    "telemetry_verified": bool(t_att is not None and t_def is not None),
+                    "telemetry_verified": bool(has_telemetry_crossing),
                 }
             ),
         }
@@ -627,8 +644,8 @@ class OvertakeIntelligenceEngine:
                             "session_time_s": [round(float(v), 2) for v in g["session_time_s"]],
                             "speed_kmh": [round(float(v), 1) if pd.notna(v) else None for v in g["speed_kmh"]],
                             "throttle_pct": [round(float(v), 1) if pd.notna(v) else None for v in g["throttle_pct"]],
-                            "brake": [int(bool(v)) for v in g["brake"]],
-                            "gear": [int(v) for v in g["gear"]],
+                            "brake": [int(bool(v)) if pd.notna(v) else None for v in g["brake"]],
+                            "gear": [int(v) if pd.notna(v) else None for v in g["gear"]],
                             "x": [round(float(v), 1) if pd.notna(v) else None for v in g["x"]],
                             "y": [round(float(v), 1) if pd.notna(v) else None for v in g["y"]],
                         }

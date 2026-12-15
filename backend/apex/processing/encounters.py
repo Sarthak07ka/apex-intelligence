@@ -192,26 +192,34 @@ class CompetitiveEncounterEngine:
                     conversion_corner = m.get("nearest_corner")
                     conf = 0.88
                 elif dtel is not None and not dtel.empty and "x" in gtel.columns and "x" in dtel.columns:
-                    # Compute Euclidean XY proximity between attacker and defender trajectories
-                    at = gtel["session_time_s"].to_numpy()
-                    dt = dtel["session_time_s"].to_numpy()
-                    in_r = (at >= dt[0]) & (at <= dt[-1])
-                    if in_r.sum() > 5:
+                    # Compute Euclidean XY proximity strictly within 2.5s nearest-neighbor gap
+                    at = gtel["session_time_s"].to_numpy(dtype=float)
+                    dt = dtel["session_time_s"].to_numpy(dtype=float)
+                    dx_raw = pd.to_numeric(dtel["x"], errors="coerce").to_numpy(dtype=float)
+                    dy_raw = pd.to_numeric(dtel["y"], errors="coerce").to_numpy(dtype=float)
+                    d_ok = np.isfinite(dt) & np.isfinite(dx_raw) & np.isfinite(dy_raw)
+                    in_r = (at >= dt[0]) & (at <= dt[-1]) & np.isfinite(gtel["x"].to_numpy(dtype=float))
+                    if in_r.sum() > 5 and d_ok.sum() >= 5:
                         at_v = at[in_r]
-                        ax_v = gtel["x"].to_numpy()[in_r]
-                        ay_v = gtel["y"].to_numpy()[in_r]
-                        dx_i = np.interp(at_v, dt, dtel["x"].to_numpy())
-                        dy_i = np.interp(at_v, dt, dtel["y"].to_numpy())
+                        ax_v = gtel["x"].to_numpy(dtype=float)[in_r]
+                        ay_v = gtel["y"].to_numpy(dtype=float)[in_r]
+                        pos_dt = np.searchsorted(dt[d_ok], at_v)
+                        dt_l = np.where(pos_dt > 0, at_v - dt[d_ok][np.clip(pos_dt - 1, 0, d_ok.sum() - 1)], np.inf)
+                        dt_r = np.where(pos_dt < d_ok.sum(), dt[d_ok][np.clip(pos_dt, 0, d_ok.sum() - 1)] - at_v, np.inf)
+                        gap_mask = np.minimum(dt_l, dt_r) <= 2.5
+                        dx_i = np.where(gap_mask, np.interp(at_v, dt[d_ok], dx_raw[d_ok], left=np.nan, right=np.nan), np.nan)
+                        dy_i = np.where(gap_mask, np.interp(at_v, dt[d_ok], dy_raw[d_ok], left=np.nan, right=np.nan), np.nan)
                         sep = np.hypot(ax_v - dx_i, ay_v - dy_i)
                         if not np.all(np.isnan(sep)):
                             min_i = int(np.nanargmin(sep))
                             m = matcher.match_point(x=float(ax_v[min_i]), y=float(ay_v[min_i]))
                             conversion_corner = m.get("nearest_corner")
                             conf = 0.87
-
-                if conversion_corner is not None:
-                    prec = matcher.preceding_corners(conversion_corner, k=2)
-                    origin_corner = prec[-1] if prec else conversion_corner
+                            # Detect closing onset physically from XY separation decrease (never circular prec[-1]!)
+                            if min_i >= 5 and np.isfinite(sep[: min_i + 1]).sum() >= 4:
+                                max_pre = int(np.nanargmax(sep[max(0, min_i - 30) : min_i + 1])) + max(0, min_i - 30)
+                                m_orig = matcher.match_point(x=float(ax_v[max_pre]), y=float(ay_v[max_pre]))
+                                origin_corner = m_orig.get("nearest_corner")
 
         eid = f"ENC-{season}-{round_number:02d}-L{enc['lap_start']:02d}-{att}-{dfn}"
         tyre_delta = enc["defender_tyre_age"] - enc["attacker_tyre_age"]

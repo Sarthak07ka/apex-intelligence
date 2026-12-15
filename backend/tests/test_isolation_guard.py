@@ -41,6 +41,7 @@ def test_production_artifacts_remain_byte_for_byte_unchanged(isolate_test_enviro
     client = TestClient(app)
     assert client.get("/api/v1/health").status_code == 200
     assert client.get("/api/v1/predictive/codex-audit-holdout").status_code == 200
+    assert client.get("/api/v1/contracts").status_code == 200
 
     after = snapshot_production_hashes()
-    assert after == baseline, "Test suite mutated production artifact hashes!"
+    assert after == baseline, f"Test suite mutated production artifact hashes: {set(after.items()) ^ set(baseline.items())}"

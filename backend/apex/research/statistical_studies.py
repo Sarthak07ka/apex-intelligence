@@ -177,8 +177,19 @@ class ResearchPublicationEngine:
         unresolved_origin = int(len(ov_all) - len(ov))
         share_indirect = round(diff_corner / len(ov), 4)
         ci = wilson_ci(diff_corner, len(ov))
+        # Race-cluster-robust mean & t-test across circuits/races against H0: indirect share = 0.50
+        ov["is_indirect"] = (ov["origin_corner"] != ov["completion_corner"]).astype(float)
+        race_shares = ov.groupby(["season", "round_number"])["is_indirect"].mean().to_numpy(dtype=float)
+        if len(race_shares) >= 4:
+            _, cluster_p = stats.ttest_1samp(race_shares, 0.5)
+            cluster_p = max(1e-6, round(float(cluster_p), 6))
+            cluster_se = round(float(np.std(race_shares, ddof=1) / math.sqrt(len(race_shares))), 4)
+        else:
+            cluster_p = None
+            cluster_se = None
         # Test against null H0: equal 50/50 split between same-corner vs upstream origin
         binom_p = max(1e-6, round(float(stats.binomtest(diff_corner, len(ov), p=0.5).pvalue), 6))
+        p_report = cluster_p if cluster_p is not None else binom_p
         top_pairs = (
             ov[ov["origin_corner"] != ov["completion_corner"]]
             .groupby(["circuit_id", "origin_corner", "completion_corner"])
@@ -188,7 +199,7 @@ class ResearchPublicationEngine:
             .head(8)
             .to_dict(orient="records")
         )
-        status = "VALIDATED" if (len(ov) >= 20 and binom_p < 0.05) else "PRELIMINARY"
+        status = "VALIDATED" if (len(ov) >= 20 and p_report < 0.05) else "PRELIMINARY"
         return {
             "finding_id": "RES-002",
             "title": "Non-Circular Cross-Corner Opportunity Origination vs Pass Completion",
@@ -196,22 +207,26 @@ class ResearchPublicationEngine:
             "question": "When closing onset is detected directly from gap-evolution telemetry, how often do passes originate upstream vs at the completion corner?",
             "executive_summary": (
                 f"Across {len(ov)} passes with telemetry-detected closing onset ({unresolved_origin} excluded due to short lookback), "
-                f"{diff_corner} ({share_indirect*100:.1f}%, 95% CI [{ci[0]*100:.1f}%, {ci[1]*100:.1f}%]) originated at an upstream corner while "
-                f"{same_corner} ({(1-share_indirect)*100:.1f}%) originated directly into the completion braking zone (binomial p={binom_p})."
+                f"{diff_corner} ({share_indirect*100:.1f}%, Wilson 95% CI [{ci[0]*100:.1f}%, {ci[1]*100:.1f}%]) originated at an upstream corner while "
+                f"{same_corner} ({(1-share_indirect)*100:.1f}%) originated directly into the completion braking zone "
+                f"(race-clustered p={cluster_p}, binomial p={binom_p})."
             ),
-            "methodology": "Non-circular telemetry gap-closing onset detector (d(gap_m)/dt >= 0.8 m/s or speed_delta >= 3 km/h) mapped to track geometry independently of completion_corner.",
-            "dataset_scope": f"{int(ov['circuit_id'].nunique())} telemetry-mapped circuits",
+            "methodology": "Non-circular telemetry gap-closing onset detector (d(gap_m)/dt >= 0.8 m/s or speed_delta >= 3 km/h) mapped to track geometry independently of completion_corner, with race-clustered one-sample t-test.",
+            "dataset_scope": f"{int(ov['circuit_id'].nunique())} telemetry-mapped circuits, {len(race_shares)} races",
             "sample_size": int(len(ov)),
-            "statistical_assumptions": "Requires continuous telemetry lookback window; intra-race dependence is not removed from binomial CI.",
+            "statistical_assumptions": "Requires continuous telemetry lookback window; race-cluster SE accounts for intra-race correlation.",
             "results": {
                 "indirect_origin_share": share_indirect,
                 "indirect_count": diff_corner,
                 "same_corner_count": same_corner,
                 "unresolved_origin_count": unresolved_origin,
-                "p_value": binom_p,
+                "p_value": p_report,
+                "cluster_p_value": cluster_p,
+                "binomial_p_value": binom_p,
+                "race_clusters": int(len(race_shares)),
                 "top_origin_completion_pairs": top_pairs,
             },
-            "uncertainty": {"ci95": ci},
+            "uncertainty": {"ci95": ci, "race_cluster_se": cluster_se},
             "supporting_evidence": ov.head(8)[["overtake_id", "circuit_id", "origin_corner", "completion_corner", "speed_delta_kmh"]].to_dict(orient="records"),
             "alternative_explanations": "Straight length and DRS activation follow slow exit corners, coupling aerodynamic tow with traction gain.",
             "limitations": "Telemetry lookback is bounded to single-lap window prior to crossover; multi-lap setups may originate earlier.",

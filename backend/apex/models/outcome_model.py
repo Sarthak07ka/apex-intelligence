@@ -34,6 +34,8 @@ def train_outcome_tournament(
     target_dir.mkdir(parents=True, exist_ok=True)
 
     train_df, val_df, test_df = chronological_race_split(df)
+    if train_df.empty or val_df.empty or test_df.empty:
+        return {"trained": False, "reason": "Fail-closed: insufficient development split after audit holdout quarantine.", "models": []}
     X_tr, y_tr = train_df[OUTCOME_FEATURE_COLS].to_numpy(dtype=float), train_df["target_top10"].to_numpy()
     X_va, y_va = val_df[OUTCOME_FEATURE_COLS].to_numpy(dtype=float), val_df["target_top10"].to_numpy()
     X_te, y_te = test_df[OUTCOME_FEATURE_COLS].to_numpy(dtype=float), test_df["target_top10"].to_numpy()

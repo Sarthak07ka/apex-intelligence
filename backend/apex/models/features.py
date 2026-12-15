@@ -155,8 +155,12 @@ def build_overtake_dataset(
                 by_lap_pos[(ln, int(row["position"]))] = row
             by_drv_lap[(str(row["driver_code"]), ln)] = row
 
-        max_ln = laps_present[-1]
-        for ln in range(3, max_ln - 2):
+        race_end_lap = laps_present[-1]
+        # Defect #2 & #3 Fix: NEVER exclude laps via completed `max_ln - 2` or future `(att_code, ln+1)` existence!
+        # Eligibility at lap `ln` uses strictly causal pre-race scheduled limit `ln < sched_laps`.
+        for ln in laps_present:
+            if ln < 3 or ln >= int(sched_laps):
+                continue
             for pos in range(2, 21):
                 att = by_lap_pos.get((ln, pos))
                 dfn = by_lap_pos.get((ln, pos - 1))
@@ -173,9 +177,7 @@ def build_overtake_dataset(
 
                 att_code = str(att["driver_code"])
                 def_code = str(dfn["driver_code"])
-                # Require next-lap timing pair existence solely to verify target observability
-                if (att_code, ln + 1) not in by_drv_lap or (def_code, ln + 1) not in by_drv_lap:
-                    continue
+                # Strictly NO future next-lap existence filter here (eliminates survivorship/retirement bias!)
 
                 has_prev_int = pd.notna(att.get("prev_interval_s"))
                 prev_gap = float(att["prev_interval_s"]) if has_prev_int else np.nan
@@ -204,20 +206,34 @@ def build_overtake_dataset(
                 grid_p = grid_map.get((season, rnd, att_code), np.nan)
                 grid_delta = (grid_p - float(pos)) if np.isfinite(grid_p) else np.nan
 
-                # Competing event resolution strictly over future horizon [ln+1, ln+3]
+                # Competing-risk outcome resolution with explicit right-censoring (retirement, interrupted/shortened race)
                 overtake_3 = 0
                 overtake_1 = 0
-                first_event = "NO_PASS"
-                event_horizon = 3
+                first_event = "DEFENDED_OR_BROKEN"
+                event_horizon = min(3, max(1, int(sched_laps) - ln))
+                is_censored = False
+                censoring_reason = None
                 for h in (1, 2, 3):
+                    if ln + h > int(sched_laps):
+                        first_event = "CENSORED"
+                        censoring_reason = "SCHEDULED_END_OF_RACE"
+                        is_censored = True
+                        event_horizon = max(1, h - 1)
+                        break
                     fa = by_drv_lap.get((att_code, ln + h))
                     fd = by_drv_lap.get((def_code, ln + h))
                     if fa is None or fd is None:
-                        first_event = "RETIRE_OR_END"
+                        is_censored = True
+                        if ln + h > race_end_lap:
+                            first_event = "CENSORED"
+                            censoring_reason = "INTERRUPTED_OR_CHEQUERED_HORIZON"
+                        else:
+                            first_event = "CENSORED"
+                            censoring_reason = "DRIVER_RETIREMENT_BEFORE_HORIZON"
                         event_horizon = h
                         break
                     if fd["is_pit_in_lap"] or fd["is_pit_out_lap"] or fa["is_pit_in_lap"]:
-                        first_event = "PIT_CENSORED"
+                        first_event = "PIT_STOP_ABORT"
                         event_horizon = h
                         break
                     if pd.notna(fa.get("position")) and pd.notna(fd.get("position")):
@@ -225,7 +241,7 @@ def build_overtake_dataset(
                             overtake_3 = 1
                             if h == 1:
                                 overtake_1 = 1
-                            first_event = "GENUINE_PASS"
+                            first_event = "PASS_CONVERTED"
                             event_horizon = h
                             break
 
@@ -235,6 +251,8 @@ def build_overtake_dataset(
                         "round_number": rnd,
                         "race_key": f"{season}-{rnd:02d}",
                         "lap_number": ln,
+                        "scheduled_total_laps": int(sched_laps),
+                        "actual_completed_laps": int(race_end_lap),
                         "attacker": att_code,
                         "defender": def_code,
                         "interval_s": round(float(gap), 3),
@@ -257,6 +275,9 @@ def build_overtake_dataset(
                         "target_overtake_1lap": overtake_1,
                         "competing_event": first_event,
                         "event_horizon": event_horizon,
+                        "is_censored": is_censored,
+                        "censoring_reason": censoring_reason,
+                        "provenance": "OBSERVED",
                     }
                 )
 
@@ -303,14 +324,16 @@ def build_laptime_dataset(
 
     # Future target only (never used inside feature engineering)
     df["target_next_lap_ms"] = df.groupby(["season", "round_number", "driver_code"])["lap_time_ms"].shift(-1)
-    df["next_pit_in"] = df.groupby(["season", "round_number", "driver_code"])["is_pit_in_lap"].shift(-1).fillna(True)
-    df["next_pit_out"] = df.groupby(["season", "round_number", "driver_code"])["is_pit_out_lap"].shift(-1).fillna(True)
+    df["next_pit_in"] = df.groupby(["season", "round_number", "driver_code"])["is_pit_in_lap"].shift(-1).fillna(True).astype(bool)
+    df["next_pit_out"] = df.groupby(["season", "round_number", "driver_code"])["is_pit_out_lap"].shift(-1).fillna(True).astype(bool)
     df["next_ts"] = df.groupby(["season", "round_number", "driver_code"])["track_status"].shift(-1).fillna("4")
 
+    pit_in_b = df["is_pit_in_lap"].fillna(False).astype(bool)
+    pit_out_b = df["is_pit_out_lap"].fillna(False).astype(bool)
     base_mask = (
         (df["lap_number"] >= 2)
-        & (~df["is_pit_in_lap"])
-        & (~df["is_pit_out_lap"])
+        & (~pit_in_b)
+        & (~pit_out_b)
         & df["prev_lap_ms"].notna()
         & (df["prev_lap_ms"] < df["_causal_med_ms"] * 1.15)
         & df["target_next_lap_ms"].notna()

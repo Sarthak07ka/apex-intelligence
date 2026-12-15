@@ -1,11 +1,25 @@
 from __future__ import annotations
 
+import math
 from typing import Any, Dict, List, Optional
 
 import numpy as np
 import pandas as pd
 
 from apex.db.duck_store import DuckStore
+from apex.regulations import get_season_regulations
+
+
+F1_POINTS_TABLE = [25.0, 18.0, 15.0, 12.0, 10.0, 8.0, 6.0, 4.0, 2.0, 1.0] + [0.0] * 12
+
+
+def smooth_expected_points(pos: float) -> float:
+    """Continuous piecewise-linear F1 points curve (eliminates integer rounding cliffs)."""
+    p = max(1.0, min(20.0, float(pos)))
+    lo = int(math.floor(p))
+    hi = min(20, lo + 1)
+    frac = p - lo
+    return F1_POINTS_TABLE[lo - 1] * (1.0 - frac) + F1_POINTS_TABLE[hi - 1] * frac
 
 
 MECHANICAL_STATUS_KEYWORDS = (
@@ -122,6 +136,39 @@ class ReliabilityIntelligenceEngine:
             curve.append({"race_distance_pct": int(pct * 100), "survival_prob": round(surv, 4), "sample_starts": int(len(merged))})
         return curve
 
+    def compute_grid_penalty(
+        self, season: int, component_type: str, elements_used_so_far: int, concurrent_other_penalty_places: int = 0
+    ) -> Dict[str, Any]:
+        reg = get_season_regulations(season)
+        pool = reg.component_limits
+        lmap = {
+            "ICE": pool.ice, "TC": pool.tc, "MGU_H": pool.mgu_h, "MGU_K": pool.mgu_k,
+            "ES": pool.es, "CE": pool.ce, "EXHAUST": pool.exhaust,
+            "PU_ANCILLARIES": pool.pu_ancillaries, "GEARBOX": pool.gearbox_rnc,
+        }
+        limit = lmap.get(component_type.upper())
+        if limit is None:
+            return {"regulated": False, "season": season, "component_type": component_type, "status": "COMPONENT_NOT_REGULATED_IN_SEASON"}
+        next_el = elements_used_so_far + 1
+        if next_el <= limit:
+            own_pen = 0
+        elif next_el == limit + 1:
+            own_pen = pool.first_excess_penalty_places
+        else:
+            own_pen = pool.subsequent_excess_penalty_places
+        total_pen = own_pen + max(0, concurrent_other_penalty_places)
+        back_of_grid = total_pen > pool.back_of_grid_threshold_places
+        return {
+            "regulated": True,
+            "season": season,
+            "component_type": component_type.upper(),
+            "pool_limit": limit,
+            "next_element_number": next_el,
+            "own_penalty_places": own_pen,
+            "total_cumulative_penalty_places": total_pen,
+            "triggers_back_of_grid": back_of_grid,
+        }
+
     def optimize_component_replacement(
         self,
         constructor_id: str,
@@ -129,34 +176,51 @@ class ReliabilityIntelligenceEngine:
         remaining_races: int = 5,
         expected_base_points_per_race: float = 10.0,
         grid_penalty_spots: int = 10,
+        season: int = 2026,
+        component_type: str = "ICE",
+        baseline_finish_pos: float = 5.0,
     ) -> Dict[str, Any]:
         """
-        Evaluates expected championship points trade-off between taking a strategic
-        grid-penalty fresh PU allocation now vs running aged components under rising Weibull DNF hazard.
+        Evaluates expected championship points trade-off using continuous piecewise-linear points,
+        multi-race cumulative survival horizon (1 - (1 - p)^H), FIA 2026/2027 PU caps, and explicit
+        separation between observed constructor DNF rate and hypothetical failure assumptions.
         """
         stats_list = self.get_constructor_reliability(season=None)
         match = next((s for s in stats_list if s["constructor_id"] == constructor_id), None)
-        base_dnf = float(match["mechanical_dnf_rate"]) if match else 0.045
+        emp_dnf = float(match["mechanical_dnf_rate"]) if match else None
+        base_dnf = emp_dnf if emp_dnf is not None else 0.045
 
-        # Weibull-inspired increasing hazard with unit race count
         def race_dnf_prob(unit_age: int) -> float:
             scale_factor = 1.0 + 0.22 * max(0, unit_age - 4) ** 1.25
             return float(np.clip(base_dnf * scale_factor, 0.01, 0.45))
 
-        # Policy A: Run existing aged unit over remaining races
-        ev_keep = sum(expected_base_points_per_race * (1.0 - race_dnf_prob(current_unit_races + k)) for k in range(remaining_races))
+        e_clean = smooth_expected_points(baseline_finish_pos)
+        eff_drop = min(20.0 - baseline_finish_pos, float(grid_penalty_spots))
+        e_penalized = smooth_expected_points(baseline_finish_pos + eff_drop * 0.42)
+        pen_loss_ratio = max(0.0, (e_clean - e_penalized) / max(1.0, e_clean))
 
-        # Policy B: Replace NOW (suffer immediate grid penalty loss once, reset failure hazard to age=1..R)
-        penalty_cost_pts = expected_base_points_per_race * min(0.65, 0.045 * grid_penalty_spots)
+        surv_keep = 1.0
+        ev_keep = 0.0
+        for k in range(remaining_races):
+            p_k = race_dnf_prob(current_unit_races + k)
+            surv_keep *= (1.0 - p_k)
+            ev_keep += expected_base_points_per_race * (1.0 - p_k)
+
+        p_cum_fail = round(1.0 - surv_keep, 4)
         ev_replace_now = (
-            max(0.0, expected_base_points_per_race - penalty_cost_pts) * (1.0 - race_dnf_prob(1))
+            max(0.0, expected_base_points_per_race * (1.0 - pen_loss_ratio)) * (1.0 - race_dnf_prob(1))
             + sum(expected_base_points_per_race * (1.0 - race_dnf_prob(1 + k)) for k in range(1, remaining_races))
         )
+        reg_pen = self.compute_grid_penalty(season, component_type, elements_used_so_far=3)
         return {
             "constructor_id": constructor_id,
             "current_unit_races": current_unit_races,
             "remaining_races": remaining_races,
-            "baseline_mechanical_dnf_rate": round(base_dnf, 4),
+            "empirical_observed_dnf_rate": round(emp_dnf, 4) if emp_dnf is not None else None,
+            "scenario_assumed_dnf_rate": round(base_dnf, 4),
+            "scenario_inputs_provenance": "HYPOTHETICAL_SCENARIO_INPUT",
+            "regulation_context": reg_pen,
+            "cumulative_horizon_failure_prob": p_cum_fail,
             "current_race_dnf_hazard": round(race_dnf_prob(current_unit_races), 4),
             "ev_keep_points": round(ev_keep, 2),
             "ev_replace_now_points": round(ev_replace_now, 2),
