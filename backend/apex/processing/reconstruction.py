@@ -267,7 +267,7 @@ class RaceReconstructionEngine:
             idx_left = np.clip(idx_right - 1, 0, len(t_v) - 1)
             idx_r_c = np.clip(idx_right, 0, len(t_v) - 1)
             gap = np.minimum(np.abs(timestamps - t_v[idx_left]), np.abs(t_v[idx_r_c] - timestamps))
-            in_bounds = (timestamps >= t_v[0]) & (timestamps <= t_v[-1]) & (gap <= 2.5)
+            in_bounds = (timestamps >= t_v[0]) & (timestamps <= t_v[-1]) & ((t_v[idx_r_c] - t_v[idx_left]) <= 2.5)
             xi = np.interp(timestamps, t_v, x_v, left=np.nan, right=np.nan)
             yi = np.interp(timestamps, t_v, y_v, left=np.nan, right=np.nan)
 
@@ -279,7 +279,7 @@ class RaceReconstructionEngine:
                 il_s = np.clip(ir_s - 1, 0, len(ts_v) - 1)
                 irc_s = np.clip(ir_s, 0, len(ts_v) - 1)
                 sgap = np.minimum(np.abs(timestamps - ts_v[il_s]), np.abs(ts_v[irc_s] - timestamps))
-                si = np.where((timestamps >= ts_v[0]) & (timestamps <= ts_v[-1]) & (sgap <= 2.5), np.interp(timestamps, ts_v, ss_v, left=np.nan, right=np.nan), np.nan)
+                si = np.where((timestamps >= ts_v[0]) & (timestamps <= ts_v[-1]) & ((ts_v[irc_s] - ts_v[il_s]) <= 2.5), np.interp(timestamps, ts_v, ss_v, left=np.nan, right=np.nan), np.nan)
             else:
                 si = np.full(len(timestamps), np.nan)
 
@@ -288,7 +288,7 @@ class RaceReconstructionEngine:
                 "y": yi,
                 "s": si,
                 "ok": in_bounds,
-                "obs": gap <= 0.5,
+                "obs": gap <= 1e-9,
             }
 
         # Pre-group laps per driver

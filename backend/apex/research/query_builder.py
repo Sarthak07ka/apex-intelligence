@@ -23,7 +23,10 @@ class ResearchQueryBuilder:
         limit: int = 100,
     ) -> Dict[str, Any]:
         limit = max(1, min(500, int(limit)))
-        where: List[str] = ["1=1"]
+        alias = {"encounters": "e", "overtakes": "o", "incidents": "i"}.get(dataset)
+        if alias is None:
+            raise ValueError("Unsupported research dataset")
+        where: List[str] = [f"({alias}.season < 2025 OR ({alias}.season = 2025 AND {alias}.round_number <= 22))"]
         params: List[Any] = []
 
         if dataset == "encounters":

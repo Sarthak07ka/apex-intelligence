@@ -50,18 +50,17 @@ class HistoricalBacktester:
         self._race_cache: Dict[tuple, tuple] = {}
 
     def _get_model_by_stage(self, target: str, stage: str = "OPERATIONAL") -> Optional[Dict[str, Any]]:
-        models = self.sqlite.list_models(target=target)
-        hit = [m for m in models if m["stage"] == stage]
-        if hit:
-            return hit[0]
-        if stage == "OPERATIONAL":
-            val = [m for m in models if m["release_gate_passed"]]
-            return val[0] if val else (models[0] if models else None)
+        # No fitted model is currently independently approved. Fail closed before
+        # deserialization, feature construction or evaluation exposure.
         return None
 
     def run_lap_backtest(
         self, season: int, round_number: int, lap_number: int, freeze_record: bool = False
     ) -> Dict[str, Any]:
+        if season > 2025 or (season == 2025 and round_number > 22):
+            return {"supported": False, "reason": "QUARANTINED_RACE", "overtake_forecasts": [], "laptime_forecasts": [], "outcome_forecasts": []}
+        return {"supported": False, "reason": "NO_INDEPENDENTLY_APPROVED_MODELS", "overtake_forecasts": [], "laptime_forecasts": [], "outcome_forecasts": []}
+
         cache_key = (season, round_number)
         if cache_key in self._race_cache:
             laps, ovt_ds, lap_ds, out_ds = self._race_cache[cache_key]
