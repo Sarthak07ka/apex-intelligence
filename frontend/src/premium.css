@@ -1,14 +1,14 @@
-/* APEX editorial instrumentation. Import after base styles. */
-:root{--apex-ink:#e9eeeb;--apex-muted:#a1aca9;--apex-ground:#0d1112;--apex-surface:#141a1b;--apex-rule:#293233;--apex-accent:#f08a70;font-family:'DM Sans',system-ui,sans-serif;background:var(--apex-ground);color:var(--apex-ink);font-feature-settings:'ss01' 1}
-body{background:var(--apex-ground)}
-aside{background:#101516;border-right-color:#263031;padding-top:26px;width:224px;scrollbar-width:thin;scrollbar-color:#34413f transparent}
-main{margin-left:224px;width:calc(100% - 224px)}
-.brand{font-size:30px}.brandmark{color:var(--apex-accent);border-color:var(--apex-accent)}
-.workspace{margin-top:30px;margin-bottom:12px;font-size:9px;color:#899793;letter-spacing:1.4px}
-nav{gap:2px}nav button{min-height:39px;padding:10px 11px;font-size:11px;line-height:1.45;color:#a5b0ad;white-space:normal;border-radius:3px}nav button svg{flex-shrink:0;opacity:.8}nav button.active{background:#2a211f;color:#ffad96}nav i{background:var(--apex-accent)}
-.sidecard{border:0;border-top:1px solid var(--apex-rule);border-radius:0;padding:18px 8px;margin-top:26px;margin-bottom:16px}.sidecard p{color:#a0aaa7}.sidecard button{min-height:32px;color:#cbd5d1}
-aside footer{margin-top:auto;padding:15px 0;color:#b9c5bf}
-header{height:58px;border-bottom-color:var(--apex-rule);padding:0 30px;background:#0f1415}.header-right{color:#a0ada8}.crumb{color:#95a39e}
+/* APEX Immersive Race Control — Brand Token Alignment */
+:root{--apex-ink:#F1F4F7;--apex-muted:#8292A5;--apex-ground:#090E14;--apex-surface:#151E28;--apex-rule:#253344;--apex-accent:#F22D40;font-family:'DM Sans',system-ui,sans-serif;background:var(--apex-ground);color:var(--apex-ink);font-feature-settings:'ss01' 1}
+body{background:var(--apex-ground);color:var(--apex-ink)}
+aside{background:#0D131C;border-right:1px solid var(--apex-rule);padding-top:24px;width:214px;scrollbar-width:thin;scrollbar-color:#253344 transparent}
+main{margin-left:214px;width:calc(100% - 214px)}
+.brand{font-size:28px}.brandmark{color:var(--apex-accent);border-color:var(--apex-accent)}
+.workspace{margin-top:26px;margin-bottom:10px;font-size:9px;color:#8292A5;letter-spacing:1.4px}
+nav{gap:2px}nav button{min-height:38px;padding:9px 11px;font-size:11px;line-height:1.4;color:#8292A5;white-space:normal;border-radius:4px}nav button svg{flex-shrink:0;opacity:.85}nav button.active{background:rgba(242,45,64,.16);color:#F1F4F7}nav i{background:var(--apex-accent)}
+.sidecard{border:0;border-top:1px solid var(--apex-rule);border-radius:0;padding:16px 8px;margin-top:22px;margin-bottom:14px}.sidecard p{color:#8292A5}.sidecard button{min-height:30px;color:#F1F4F7}
+aside footer{margin-top:auto;padding:14px 0;color:#8292A5}
+header{height:58px;border-bottom:1px solid var(--apex-rule);padding:0 22px;background:#0D131C}.header-right{color:#8292A5}.crumb{color:#8292A5}
 .content{padding:28px 30px 0;max-width:1600px}.heading{margin-bottom:22px;gap:20px}.heading h1{font-size:30px;letter-spacing:-1.1px;font-weight:500;margin:9px 0}.heading p{color:#a1ada8;font-size:12px;line-height:1.6}.eyebrow{font-size:9px;letter-spacing:1.6px;color:#a6b6ae}
 .filters{background:#151c1d;border-color:#2c3837;border-radius:4px;margin-bottom:22px;padding:11px 13px;gap:16px}.filters label{font-size:8px;color:#a6b3ac}.filters select{font-size:12px;color:#e0e9e4;min-height:23px}.filters input{min-width:0;max-width:100%;padding:7px;background:#0f1516;border:1px solid #34433d;border-radius:3px;color:#edf3ef}
 .outline{background:#141c1c;border-color:#34423d;border-radius:3px;font-size:11px;min-height:35px}.red{background:var(--apex-accent);border-color:var(--apex-accent);border-radius:3px}.red:disabled{opacity:.35}

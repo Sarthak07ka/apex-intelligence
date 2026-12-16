@@ -1,0 +1,556 @@
+/* APEX Immersive Race Control — Design System Tokens & Flagship Layouts */
+:root {
+  --rc-obsidian: #090E14;
+  --rc-graphite: #151E28;
+  --rc-graphite-2: #1B2734;
+  --rc-border: #253344;
+  --rc-red: #F22D40;
+  --rc-text: #F1F4F7;
+  --rc-text-sec: #8292A5;
+  --rc-cyan: #27F4D2;
+  --rc-amber: #F59E0B;
+  --rc-green: #10B981;
+}
+
+.rc-workspace {
+  position: relative;
+  width: 100%;
+  height: calc(100vh - 58px);
+  min-height: 540px;
+  background: var(--rc-obsidian);
+  color: var(--rc-text);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Full-bleed stage with non-intrusive floating panels */
+.rc-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 14px;
+  background: rgba(21, 30, 40, 0.94);
+  border-bottom: 1px solid var(--rc-border);
+  z-index: 12;
+  flex-wrap: wrap;
+}
+
+.rc-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.rc-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  background: #1B2734;
+  border: 1px solid var(--rc-border);
+  color: var(--rc-text-sec);
+  white-space: nowrap;
+}
+
+.rc-badge.red {
+  background: rgba(242, 45, 64, 0.16);
+  border-color: rgba(242, 45, 64, 0.55);
+  color: #FF8A95;
+}
+
+.rc-badge.amber {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.55);
+  color: #FCD34D;
+}
+
+.rc-badge.green {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(16, 185, 129, 0.45);
+  color: #6EE7B7;
+}
+
+.rc-select,
+.rc-btn {
+  background: var(--rc-graphite-2);
+  border: 1px solid var(--rc-border);
+  color: var(--rc-text);
+  border-radius: 4px;
+  padding: 5px 9px;
+  font-size: 11px;
+  min-height: 29px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.rc-btn:hover:not(:disabled) {
+  border-color: #465B75;
+  background: #223142;
+}
+
+.rc-btn[aria-pressed='true'],
+.rc-btn.active {
+  background: rgba(242, 45, 64, 0.18);
+  border-color: var(--rc-red);
+  color: #FFFFFF;
+}
+
+.rc-btn.primary {
+  background: var(--rc-red);
+  border-color: var(--rc-red);
+  color: #FFFFFF;
+  font-weight: 600;
+}
+
+.rc-stage-grid {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+}
+
+.rc-viewport-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  background: var(--rc-obsidian);
+}
+
+/* Floating HUD strips on top of the 3D canvas */
+.rc-float-top-left {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 260px;
+}
+
+.rc-float-bottom-left {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  z-index: 8;
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  pointer-events: none;
+}
+
+.rc-float-bottom-left > * {
+  pointer-events: auto;
+}
+
+.rc-layer-panel {
+  background: rgba(15, 22, 31, 0.9);
+  border: 1px solid var(--rc-border);
+  border-radius: 5px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.rc-layer-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--rc-text-sec);
+  text-align: left;
+  padding: 4px 7px;
+  border-radius: 3px;
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rc-layer-btn:hover {
+  background: #1B2734;
+  color: var(--rc-text);
+}
+
+.rc-layer-btn[aria-pressed='true'] {
+  background: rgba(242, 45, 64, 0.16);
+  border-color: rgba(242, 45, 64, 0.65);
+  color: #FFFFFF;
+}
+
+/* Timing Tower (Race Replay left dock) */
+.rc-timing-rail {
+  width: 268px;
+  background: rgba(15, 22, 31, 0.96);
+  border-right: 1px solid var(--rc-border);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  z-index: 9;
+}
+
+.rc-timing-rail.collapsed {
+  width: 40px;
+}
+
+.rc-rail-header {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--rc-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.rc-timing-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 4px 0;
+}
+
+.rc-timing-row {
+  display: grid;
+  grid-template-columns: 24px 4px 42px 1fr 48px 34px;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 8px;
+  font-size: 11px;
+  cursor: pointer;
+  border-left: 2px solid transparent;
+}
+
+.rc-timing-row:hover {
+  background: #1A2532;
+}
+
+.rc-timing-row.selected {
+  background: rgba(242, 45, 64, 0.14);
+  border-left-color: var(--rc-red);
+}
+
+.rc-timing-row.compared {
+  background: rgba(39, 244, 210, 0.10);
+  border-left-color: var(--rc-cyan);
+}
+
+.rc-tyre-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: #0F161F;
+  border: 1px solid currentColor;
+}
+
+/* Right Side Inspector Drawer (Corner Intelligence OR Autopsy/Events) */
+.rc-inspector-rail {
+  width: 340px;
+  background: rgba(15, 22, 31, 0.96);
+  border-left: 1px solid var(--rc-border);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  z-index: 9;
+}
+
+.rc-inspector-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.rc-stat-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.rc-stat-cell {
+  background: var(--rc-graphite);
+  border: 1px solid var(--rc-border);
+  border-radius: 4px;
+  padding: 7px 9px;
+}
+
+.rc-stat-cell small {
+  display: block;
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  color: var(--rc-text-sec);
+  text-transform: uppercase;
+}
+
+.rc-stat-cell strong {
+  display: block;
+  font-size: 16px;
+  font-weight: 600;
+  margin-top: 2px;
+}
+
+.rc-section-title {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--rc-text-sec);
+  text-transform: uppercase;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.rc-link-row {
+  width: 100%;
+  background: var(--rc-graphite);
+  border: 1px solid var(--rc-border);
+  color: var(--rc-text);
+  padding: 6px 9px;
+  border-radius: 4px;
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.rc-link-row:hover {
+  border-color: var(--rc-red);
+}
+
+/* Bottom Operational Transport & Synchronized Telemetry Drawer */
+.rc-bottom-dock {
+  background: var(--rc-graphite);
+  border-top: 1px solid var(--rc-border);
+  z-index: 11;
+  display: flex;
+  flex-direction: column;
+}
+
+.rc-transport-bar {
+  padding: 8px 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.rc-scrubber-track {
+  position: relative;
+  flex: 1;
+  min-width: 200px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+}
+
+.rc-scrubber-bg {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 6px;
+  background: #0B1118;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.rc-neutral-band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  opacity: 0.65;
+}
+
+.rc-ovt-pip {
+  position: absolute;
+  top: 2px;
+  width: 6px;
+  height: 6px;
+  background: var(--rc-cyan);
+  border-radius: 50%;
+  transform: translateX(-3px);
+  cursor: pointer;
+  z-index: 3;
+}
+
+.rc-gap-pip {
+  position: absolute;
+  bottom: 2px;
+  width: 4px;
+  height: 5px;
+  background: var(--rc-amber);
+  transform: translateX(-2px);
+  pointer-events: none;
+}
+
+.rc-scrubber-input {
+  position: relative;
+  width: 100%;
+  z-index: 2;
+  accent-color: var(--rc-red);
+  background: transparent;
+  margin: 0;
+  cursor: pointer;
+}
+
+.rc-telem-drawer {
+  border-top: 1px solid var(--rc-border);
+  background: #0F161F;
+  padding: 8px 14px;
+  max-height: 225px;
+  overflow-y: auto;
+}
+
+.rc-telemetry-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.rc-telem-legend {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+}
+
+.rc-telem-channels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 6px 14px;
+}
+
+.rc-channel-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rc-channel-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+}
+
+.rc-ch-name {
+  color: var(--rc-text-sec);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.rc-channel-svg-wrap {
+  position: relative;
+  background: #090E14;
+  border: 1px solid #1E2A38;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.rc-channel-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.rc-telem-cursor {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1.5px;
+  background: rgba(241, 244, 247, 0.75);
+  pointer-events: none;
+}
+
+.rc-overlay-banner {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 7;
+}
+
+.rc-overlay-card {
+  pointer-events: auto;
+  background: rgba(15, 22, 31, 0.94);
+  border: 1px solid var(--rc-border);
+  border-radius: 6px;
+  padding: 18px 22px;
+  max-width: 440px;
+  text-align: center;
+}
+
+.rc-muted {
+  color: var(--rc-text-sec);
+  font-size: 11px;
+}
+
+.rc-empty {
+  padding: 12px;
+  font-size: 12px;
+  color: var(--rc-text-sec);
+  background: var(--rc-graphite);
+  border: 1px solid var(--rc-border);
+  border-radius: 4px;
+}
+
+.rc-empty.rc-warn {
+  border-color: rgba(245, 158, 11, 0.5);
+  color: #FCD34D;
+}
+
+.rc-webgl-fallback {
+  position: absolute;
+  inset: 20% 10%;
+  background: rgba(21, 30, 40, 0.95);
+  border: 1px solid var(--rc-border);
+  padding: 18px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+@media (max-width: 1180px) {
+  .rc-timing-rail {
+    width: 220px;
+  }
+  .rc-inspector-rail {
+    width: 295px;
+  }
+}
+
+@media (max-width: 820px) {
+  .rc-workspace {
+    height: auto;
+    min-height: 600px;
+  }
+  .rc-stage-grid {
+    flex-direction: column;
+  }
+  .rc-viewport-wrap {
+    min-height: 360px;
+  }
+  .rc-timing-rail,
+  .rc-inspector-rail {
+    width: 100%;
+    max-height: 260px;
+    border-left: 0;
+    border-right: 0;
+    border-top: 1px solid var(--rc-border);
+  }
+}
