@@ -1,0 +1,5 @@
+# Laboratory changes
+Strategy retains the explicit local demonstration simulator. Review identified the old race simulation GET endpoint as nonexistent; historical execution is now blocked with a precise contract explanation. The actual POST simulation contract requires separate mapping and source-scope verification. It now separates input rail from results, labels units and blocks invalid numeric values. AbortController cancels requests on session/mode change, input edits, reruns and unmount; aborted requests cannot set errors or results.
+Research retains deterministic fictional observations only in demonstration mode with filterable scatter plot and aggregate table. Historical mode lists precise missing evidence rather than manufacturing research findings. Added tyre-age axis ticks and larger chart labels.
+## Gates
+The research component has no consolidated research artifact contract wired; historical findings remain unavailable. Strategy output is a deterministic assumption comparison, not a validated forecast. Traffic, neutralisations, regulations and weather remain excluded. No backend, model or scientific readiness changes made.

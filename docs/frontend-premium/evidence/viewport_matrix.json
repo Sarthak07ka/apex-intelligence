@@ -1,0 +1,164 @@
+[
+  {
+    "view": "Overview",
+    "width": 1280,
+    "height": 800,
+    "canvas": false,
+    "heading": "Every lap. In context.",
+    "overflow": 0
+  },
+  {
+    "view": "Circuit Atlas",
+    "width": 1280,
+    "height": 800,
+    "canvas": true,
+    "overflow": 0
+  },
+  {
+    "view": "Race Replay",
+    "width": 1280,
+    "height": 800,
+    "canvas": true,
+    "overflow": 0
+  },
+  {
+    "view": "Performance",
+    "width": 1280,
+    "height": 800,
+    "canvas": false,
+    "heading": "Find the difference.",
+    "overflow": 0
+  },
+  {
+    "view": "Racecraft",
+    "width": 1280,
+    "height": 800,
+    "canvas": false,
+    "heading": "Take the moment apart.",
+    "overflow": 0
+  },
+  {
+    "view": "Strategy",
+    "width": 1280,
+    "height": 800,
+    "canvas": false,
+    "heading": "Strategy Laboratory",
+    "overflow": 0
+  },
+  {
+    "view": "Research",
+    "width": 1280,
+    "height": 800,
+    "canvas": false,
+    "heading": "Research Intelligence",
+    "overflow": 0
+  },
+  {
+    "view": "Overview",
+    "width": 1440,
+    "height": 900,
+    "canvas": false,
+    "heading": "Every lap. In context.",
+    "overflow": 0
+  },
+  {
+    "view": "Circuit Atlas",
+    "width": 1440,
+    "height": 900,
+    "canvas": false,
+    "overflow": 0
+  },
+  {
+    "view": "Race Replay",
+    "width": 1440,
+    "height": 900,
+    "canvas": false,
+    "overflow": 0
+  },
+  {
+    "view": "Performance",
+    "width": 1440,
+    "height": 900,
+    "canvas": false,
+    "heading": "Find the difference.",
+    "overflow": 0
+  },
+  {
+    "view": "Racecraft",
+    "width": 1440,
+    "height": 900,
+    "canvas": false,
+    "heading": "Take the moment apart.",
+    "overflow": 0
+  },
+  {
+    "view": "Strategy",
+    "width": 1440,
+    "height": 900,
+    "canvas": false,
+    "heading": "Strategy Laboratory",
+    "overflow": 0
+  },
+  {
+    "view": "Research",
+    "width": 1440,
+    "height": 900,
+    "canvas": false,
+    "heading": "Research Intelligence",
+    "overflow": 0
+  },
+  {
+    "view": "Overview",
+    "width": 1920,
+    "height": 1080,
+    "canvas": false,
+    "heading": "Every lap. In context.",
+    "overflow": 0
+  },
+  {
+    "view": "Circuit Atlas",
+    "width": 1920,
+    "height": 1080,
+    "canvas": false,
+    "overflow": 0
+  },
+  {
+    "view": "Race Replay",
+    "width": 1920,
+    "height": 1080,
+    "canvas": false,
+    "overflow": 0
+  },
+  {
+    "view": "Performance",
+    "width": 1920,
+    "height": 1080,
+    "canvas": false,
+    "heading": "Find the difference.",
+    "overflow": 0
+  },
+  {
+    "view": "Racecraft",
+    "width": 1920,
+    "height": 1080,
+    "canvas": false,
+    "heading": "Take the moment apart.",
+    "overflow": 0
+  },
+  {
+    "view": "Strategy",
+    "width": 1920,
+    "height": 1080,
+    "canvas": false,
+    "heading": "Strategy Laboratory",
+    "overflow": 0
+  },
+  {
+    "view": "Research",
+    "width": 1920,
+    "height": 1080,
+    "canvas": false,
+    "heading": "Research Intelligence",
+    "overflow": 0
+  }
+]

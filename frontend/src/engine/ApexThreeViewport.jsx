@@ -42,7 +42,7 @@ function makeLabelSprite(text, bg = '#151E28', border = '#8292A5', textCol = '#F
   disposables.textures.push(tex);
   disposables.materials.push(mat);
   const sprite = new THREE.Sprite(mat);
-  sprite.scale.set(7.2, 3.6, 1);
+  sprite.scale.set(4.0, 2.0, 1);
   return sprite;
 }
 
@@ -178,6 +178,8 @@ export default function ApexThreeViewport({
       if (quality !== 'low-power') {
         sun.castShadow = true;
         sun.shadow.mapSize.set(quality === 'high' ? 2048 : 1024, quality === 'high' ? 2048 : 1024);
+        sun.shadow.normalBias = 0.08;
+        sun.shadow.bias = -0.0001;
         sun.shadow.camera.near = 20;
         sun.shadow.camera.far = 650;
         const d = 240;
@@ -196,7 +198,7 @@ export default function ApexThreeViewport({
       const groundGeo = new THREE.PlaneGeometry(1600, 1600);
       const groundMat = new THREE.MeshStandardMaterial({
         map: gridTex,
-        color: '#0E1620',
+        color: '#FFFFFF',
         roughness: 0.96,
         metalness: 0.05,
       });
@@ -221,11 +223,11 @@ export default function ApexThreeViewport({
 
       const asphaltTex = createAsphaltTexture(disposables);
       const useSpeed = activeLayer === 'speed_profile';
-      const tarmacGeo = buildTrackRibbonMesh(profile, trackWidth, 0.12, useSpeed ? '#FFFFFF' : '#353F4B', useSpeed, disposables);
+      const tarmacGeo = buildTrackRibbonMesh(profile, trackWidth, 0.12, useSpeed ? '#FFFFFF' : '#C2CBD4', useSpeed, disposables);
       const tarmacMat = new THREE.MeshStandardMaterial({
         map: useSpeed ? null : asphaltTex,
         vertexColors: true,
-        roughness: useSpeed ? 0.55 : 0.82,
+        roughness: useSpeed ? 0.75 : 0.94,
         metalness: 0.12,
         side: THREE.DoubleSide,
       });
@@ -360,7 +362,7 @@ export default function ApexThreeViewport({
 
       const pulseGeo = new THREE.RingGeometry(3.2, 4.8, 32);
       pulseGeo.rotateX(-Math.PI / 2);
-      const pulseMat = new THREE.MeshBasicMaterial({ color: '#F22D40', transparent: true, opacity: 0.8, side: THREE.DoubleSide });
+      const pulseMat = new THREE.MeshBasicMaterial({ color: '#5ED9D0', transparent: true, opacity: 0.8, side: THREE.DoubleSide });
       disposables.geometries.push(pulseGeo);
       disposables.materials.push(pulseMat);
       const ovtPulse = new THREE.Mesh(pulseGeo, pulseMat);
@@ -370,7 +372,7 @@ export default function ApexThreeViewport({
       // Camera & Controls
       camera.position.set(125, 165, 165);
       controls = new OrbitControls(camera, renderer.domElement);
-      controls.enableDamping = true;
+      controls.enableDamping = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
       controls.dampingFactor = 0.07;
       controls.maxDistance = 680;
       controls.minDistance = 12;
@@ -442,7 +444,8 @@ export default function ApexThreeViewport({
           const isSel = st.selectedDriver === code;
           const isComp = st.comparisonDriver === code;
           entry.mesh.setSelected(isSel || isComp);
-          entry.mesh.selMat.color.set(isComp && !isSel ? '#27F4D2' : '#F22D40');
+          entry.mesh.selMat.color.set(isComp && !isSel ? '#F2B86B' : '#5ED9D0');
+          entry.mesh.selMat.opacity = ['chase','follow','trackside'].includes(st.cameraMode) ? 0.18 : 0.45;
 
           const targetPos = trackSpace.mapXY(c.x, c.y, 0.16);
           if (!entry.initialized || reduced) {
@@ -450,9 +453,9 @@ export default function ApexThreeViewport({
             entry.yaw = Number.isFinite(c.headingRad) ? c.headingRad : 0;
             entry.initialized = true;
           } else {
-            entry.mesh.group.position.lerp(targetPos, 0.35);
+            entry.mesh.group.position.lerp(targetPos, 1 - Math.exp(-Math.min(frameMs, 100) / 39));
             if (Number.isFinite(c.headingRad)) {
-              entry.yaw = shortestAngleLerp(entry.yaw, c.headingRad, 0.32);
+              entry.yaw = shortestAngleLerp(entry.yaw, c.headingRad, 1 - Math.exp(-Math.min(frameMs, 100) / 43));
             }
           }
           entry.mesh.group.rotation.y = entry.yaw;
@@ -466,15 +469,16 @@ export default function ApexThreeViewport({
           const cp = cornerMap.get(Number(st.activeOvertakeFocus.completion_corner));
           ovtPulse.visible = true;
           ovtPulse.position.set(cp.x, 0.25, cp.z);
-          const s = 1 + 0.18 * Math.sin(now * 0.006);
-          ovtPulse.scale.set(s, s, 1);
+          const s = reduced ? 1 : 1 + 0.12 * Math.sin(now * 0.006);
+          ovtPulse.scale.set(s, 1, s);
         } else {
           ovtPulse.visible = false;
         }
 
         // Camera System (6 modes + clipping-safe y floor + direct lookAt for tracking cams)
         const modeChanged = prevCamMode !== st.cameraMode;
-        const lerpAlpha = reduced || modeChanged ? 1 : 0.12;
+        cornerMarkersGroup.visible = !['chase','follow','trackside'].includes(st.cameraMode);
+        const lerpAlpha = reduced || modeChanged ? 1 : 1 - Math.exp(-Math.min(frameMs, 100) / 130);
         const focusEntry = st.selectedDriver ? carPool.get(st.selectedDriver) : null;
         const firstEntry = focusEntry?.mesh?.group?.visible
           ? focusEntry
@@ -591,8 +595,8 @@ export default function ApexThreeViewport({
         const ray = new THREE.Raycaster();
         ray.setFromCamera(mouse, camera);
         const targets = [];
-        cornerMarkersGroup.traverse((o) => targets.push(o));
-        carsGroup.traverse((o) => targets.push(o));
+        cornerMarkersGroup.traverse((o) => { if (o.visible && o.parent?.visible) targets.push(o); });
+        carsGroup.traverse((o) => { if (o.visible && o.parent?.visible) targets.push(o); });
         const hits = ray.intersectObjects(targets, false);
         for (const h of hits) {
           if (h.object?.userData?.kind === 'car' && onSelectDriver) {
@@ -623,6 +627,9 @@ export default function ApexThreeViewport({
       };
     } catch (err) {
       setWebglError('WebGL 3D rendering unavailable in this browser context.');
+      disposables.geometries.forEach((g) => g.dispose());
+      disposables.materials.forEach((m) => m.dispose());
+      disposables.textures.forEach((t) => t.dispose());
       renderer?.dispose?.();
       renderer?.domElement?.remove?.();
       return () => {

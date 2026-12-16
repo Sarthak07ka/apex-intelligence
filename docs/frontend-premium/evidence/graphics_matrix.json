@@ -1,0 +1,44 @@
+[
+  {
+    "view": "Circuit Atlas",
+    "width": 1280,
+    "height": 800,
+    "metrics": "60 FPS · 15.8 ms · 39 draws",
+    "overflow": 0
+  },
+  {
+    "view": "Race Replay",
+    "width": 1280,
+    "height": 800,
+    "metrics": "60 FPS · 17.6 ms · 32 draws",
+    "overflow": 0
+  },
+  {
+    "view": "Circuit Atlas",
+    "width": 1440,
+    "height": 900,
+    "metrics": "62 FPS · 16.7 ms · 39 draws",
+    "overflow": 0
+  },
+  {
+    "view": "Race Replay",
+    "width": 1440,
+    "height": 900,
+    "metrics": "61 FPS · 17.6 ms · 32 draws",
+    "overflow": 0
+  },
+  {
+    "view": "Circuit Atlas",
+    "width": 1920,
+    "height": 1080,
+    "metrics": "61 FPS · 17.5 ms · 48 draws",
+    "overflow": 0
+  },
+  {
+    "view": "Race Replay",
+    "width": 1920,
+    "height": 1080,
+    "metrics": "62 FPS · 16.7 ms · 32 draws",
+    "overflow": 0
+  }
+]

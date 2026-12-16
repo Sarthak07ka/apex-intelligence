@@ -230,6 +230,7 @@ export default function CircuitAtlasWorkspace({ demo = false, onToggleDemo = nul
       {/* Top Spatial Command Bar */}
       <div className="rc-topbar">
         <div className="rc-group">
+          <strong className="rc-workspace-title">Circuit Atlas</strong>
           <span className={`rc-badge ${demo ? 'amber' : 'green'}`}>
             {demo ? 'SYNTHETIC DEMO FIXTURE' : 'HISTORICAL CIRCUIT ATLAS'}
           </span>
@@ -358,7 +359,7 @@ export default function CircuitAtlasWorkspace({ demo = false, onToggleDemo = nul
                       <span
                         className="rc-muted"
                         style={{
-                          fontSize: 9,
+                          fontSize: 12,
                           color: st.available ? '#6EE7B7' : '#FCD34D',
                         }}
                       >
@@ -456,7 +457,7 @@ export default function CircuitAtlasWorkspace({ demo = false, onToggleDemo = nul
                 <div className="rc-section-title" style={{ marginBottom: 2 }}>
                   Layer: {SCIENTIFIC_LAYERS.find((l) => l.id === activeLayer)?.label}
                 </div>
-                <div className="rc-muted" style={{ fontSize: 11 }}>{activeLayerMeta.note}</div>
+                <div className="rc-muted" style={{ fontSize: 12 }}>{activeLayerMeta.note}</div>
               </div>
 
               {/* Compare Layout Summary if active */}

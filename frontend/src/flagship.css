@@ -1,13 +1,13 @@
 /* APEX Immersive Race Control — Design System Tokens & Flagship Layouts */
 :root {
-  --rc-obsidian: #090E14;
-  --rc-graphite: #151E28;
-  --rc-graphite-2: #1B2734;
-  --rc-border: #253344;
+  --rc-obsidian: #0B1015;
+  --rc-graphite: #131B22;
+  --rc-graphite-2: #1A252D;
+  --rc-border: #2A3741;
   --rc-red: #F22D40;
-  --rc-text: #F1F4F7;
-  --rc-text-sec: #8292A5;
-  --rc-cyan: #27F4D2;
+  --rc-text: #E8EEF2;
+  --rc-text-sec: #9DAAB6;
+  --rc-cyan: #5ED9D0;
   --rc-amber: #F59E0B;
   --rc-green: #10B981;
 }
@@ -51,17 +51,17 @@
   gap: 6px;
   padding: 3px 8px;
   border-radius: 3px;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.06em;
-  background: #1B2734;
+  background: #1A252D;
   border: 1px solid var(--rc-border);
   color: var(--rc-text-sec);
   white-space: nowrap;
 }
 
 .rc-badge.red {
-  background: rgba(242, 45, 64, 0.16);
+  background: rgba(94, 217, 208, 0.12);
   border-color: rgba(242, 45, 64, 0.55);
   color: #FF8A95;
 }
@@ -85,8 +85,8 @@
   color: var(--rc-text);
   border-radius: 4px;
   padding: 5px 9px;
-  font-size: 11px;
-  min-height: 29px;
+  font-size: 13px;
+  min-height: 36px;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -99,14 +99,14 @@
 
 .rc-btn[aria-pressed='true'],
 .rc-btn.active {
-  background: rgba(242, 45, 64, 0.18);
-  border-color: var(--rc-red);
+  background: rgba(94, 217, 208, 0.12);
+  border-color: var(--rc-cyan);
   color: #FFFFFF;
 }
 
 .rc-btn.primary {
-  background: var(--rc-red);
-  border-color: var(--rc-red);
+  background: var(--rc-cyan);
+  border-color: var(--rc-cyan);
   color: #FFFFFF;
   font-weight: 600;
 }
@@ -171,7 +171,7 @@
   text-align: left;
   padding: 4px 7px;
   border-radius: 3px;
-  font-size: 11px;
+  font-size: 13px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -179,13 +179,13 @@
 }
 
 .rc-layer-btn:hover {
-  background: #1B2734;
+  background: #1A252D;
   color: var(--rc-text);
 }
 
 .rc-layer-btn[aria-pressed='true'] {
-  background: rgba(242, 45, 64, 0.16);
-  border-color: rgba(242, 45, 64, 0.65);
+  background: rgba(94, 217, 208, 0.12);
+  border-color: rgba(94, 217, 208, 0.45);
   color: #FFFFFF;
 }
 
@@ -211,7 +211,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -227,7 +227,7 @@
   align-items: center;
   gap: 5px;
   padding: 5px 8px;
-  font-size: 11px;
+  font-size: 13px;
   cursor: pointer;
   border-left: 2px solid transparent;
 }
@@ -237,8 +237,8 @@
 }
 
 .rc-timing-row.selected {
-  background: rgba(242, 45, 64, 0.14);
-  border-left-color: var(--rc-red);
+  background: rgba(94, 217, 208, 0.10);
+  border-left-color: var(--rc-cyan);
 }
 
 .rc-timing-row.compared {
@@ -251,7 +251,7 @@
   align-items: center;
   justify-content: center;
   gap: 3px;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   padding: 1px 4px;
   border-radius: 3px;
@@ -294,7 +294,7 @@
 
 .rc-stat-cell small {
   display: block;
-  font-size: 9px;
+  font-size: 12px;
   letter-spacing: 0.06em;
   color: var(--rc-text-sec);
   text-transform: uppercase;
@@ -308,7 +308,7 @@
 }
 
 .rc-section-title {
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0.08em;
   color: var(--rc-text-sec);
   text-transform: uppercase;
@@ -323,7 +323,7 @@
   color: var(--rc-text);
   padding: 6px 9px;
   border-radius: 4px;
-  font-size: 11px;
+  font-size: 13px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -331,7 +331,7 @@
 }
 
 .rc-link-row:hover {
-  border-color: var(--rc-red);
+  border-color: var(--rc-cyan);
 }
 
 /* Bottom Operational Transport & Synchronized Telemetry Drawer */
@@ -403,7 +403,7 @@
   position: relative;
   width: 100%;
   z-index: 2;
-  accent-color: var(--rc-red);
+  accent-color: var(--rc-cyan);
   background: transparent;
   margin: 0;
   cursor: pointer;
@@ -426,7 +426,7 @@
 .rc-telem-legend {
   display: flex;
   justify-content: space-between;
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .rc-telem-channels {
@@ -444,7 +444,7 @@
 .rc-channel-meta {
   display: flex;
   justify-content: space-between;
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .rc-ch-name {
@@ -455,7 +455,7 @@
 
 .rc-channel-svg-wrap {
   position: relative;
-  background: #090E14;
+  background: #0B1015;
   border: 1px solid #1E2A38;
   border-radius: 3px;
   overflow: hidden;
@@ -498,7 +498,7 @@
 
 .rc-muted {
   color: var(--rc-text-sec);
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .rc-empty {
@@ -554,3 +554,33 @@
     border-top: 1px solid var(--rc-border);
   }
 }
+
+/* Engineering workstation refinement: precise chrome, legible controls, quiet stage. */
+.rc-workspace { height: calc(100dvh - 112px); min-height: 620px; font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
+.rc-topbar { padding: 12px 18px; background: #111920; gap: 12px; }
+.rc-workspace-title { font-size: 18px; font-weight: 650; letter-spacing: -.035em; margin-right: 12px; }
+.rc-select { max-width: 260px; }
+.rc-btn { transition: background 140ms ease, border-color 140ms ease; cursor:pointer; }
+.rc-btn.primary { color: #0B1015; }
+.rc-btn:disabled { opacity: .45; cursor:not-allowed; }
+.rc-btn:focus-visible, .rc-select:focus-visible, .rc-layer-btn:focus-visible, .rc-timing-row:focus-visible { outline: 2px solid #5ED9D0; outline-offset: 3px; }
+.rc-layer-panel { background: #111920; border-radius: 6px; padding: 10px; max-height: min(430px, 55vh); overflow-y: auto; box-shadow: 0 10px 30px #0003; }
+.rc-layer-btn { min-height: 34px; padding: 6px 8px; }
+.rc-timing-rail { width: 270px; background:#10181F; flex-shrink:0; }
+.rc-timing-row { min-height: 38px; grid-template-columns: 22px 3px 38px 1fr 44px 30px; padding: 6px 10px; }
+.rc-timing-row.compared { border-left-color:#F2B86B; background:#F2B86B0D; }
+.rc-rail-header { min-height: 48px; padding: 10px 12px; }
+.rc-inspector-rail { width: 320px; flex-shrink:0; background:#10181F; }
+.rc-inspector-body { gap: 16px; line-height: 1.5; }
+.rc-stat-cell { border:0; border-bottom:1px solid var(--rc-border); border-radius:0; background:transparent; padding:10px 0; }
+.rc-stat-cell strong { font-size:20px; }
+.rc-section-title { letter-spacing:.04em; }
+.rc-transport-bar { padding:12px 18px; background:#111920; }
+.rc-telem-drawer { padding: 14px 18px; max-height: 245px; }
+.rc-channel-svg-wrap { border:0; border-bottom:1px solid var(--rc-border); border-radius:0; }
+.rc-overlay-card { background:#111920; text-align:left; line-height:1.6; box-shadow:0 12px 40px #0004; }
+.rc-float-bottom-left { max-width: calc(100% - 24px); }
+.rc-float-bottom-left .rc-badge { white-space:normal; }
+@media(max-width:1180px) { .rc-inspector-rail{width:280px}.rc-timing-rail{width:238px}.rc-timing-row{gap:3px;padding-inline:6px}.rc-topbar{padding:10px 12px}.rc-select{max-width:210px} }
+@media(max-width:820px) { .rc-workspace{height:auto;min-height:720px}.rc-timing-rail,.rc-inspector-rail{width:100%}.rc-timing-list{max-height:190px}.rc-viewport-wrap{min-height:420px}.rc-topbar{align-items:flex-start}.rc-select{max-width:100%}.rc-btn{min-height:40px}.rc-stage-grid{overflow:visible}.rc-float-top-left{max-width:220px}.rc-layer-panel{max-height:240px} }
+@media(prefers-reduced-motion:reduce) { .rc-btn{transition:none} }

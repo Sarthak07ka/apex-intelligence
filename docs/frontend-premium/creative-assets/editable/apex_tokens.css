@@ -1,0 +1,18 @@
+:root {
+  --apex-canvas: #0B1015;
+  --apex-surface: #141D25;
+  --apex-raised: #1D2933;
+  --apex-text: #E8EEF2;
+  --apex-muted: #9DAAB6;
+  --apex-accent: #5ED9D0;
+  --apex-warning: #F2B86B;
+  --apex-danger: #FF8C91;
+  --apex-line: #34434F;
+  --apex-font: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --apex-data-font: ui-monospace, SFMono-Regular, monospace;
+  --apex-radius: 2px;
+  --apex-motion-fast: 140ms;
+  --apex-motion-panel: 220ms;
+}
+.apex-focus:focus-visible { outline: 2px solid var(--apex-accent); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { :root { --apex-motion-fast: 0ms; --apex-motion-panel: 0ms; } }

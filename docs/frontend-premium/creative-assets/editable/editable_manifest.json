@@ -1,0 +1,132 @@
+[
+  {
+    "filename": "apex_component_reference.svg",
+    "workspace": "All seven APEX experiences",
+    "creation_method": "Original authored vector or design token source",
+    "source_license": "Original task-created asset; no third-party assets or bundled fonts. User may modify and integrate.",
+    "required_format": "svg",
+    "integration": "Import tokens into existing design system. Inline icons with currentColor; decorative icons aria-hidden, controls need accessible names. Component sheet is a static specification, not functional UI.",
+    "performance": "SVG icons under 1 KB; no filters, scripts or embedded raster data. System fonts require no font download.",
+    "bytes": 7062
+  },
+  {
+    "filename": "apex_mark.svg",
+    "workspace": "All seven APEX experiences",
+    "creation_method": "Original authored vector or design token source",
+    "source_license": "Original task-created asset; no third-party assets or bundled fonts. User may modify and integrate.",
+    "required_format": "svg",
+    "integration": "Import tokens into existing design system. Inline icons with currentColor; decorative icons aria-hidden, controls need accessible names. Component sheet is a static specification, not functional UI.",
+    "performance": "SVG icons under 1 KB; no filters, scripts or embedded raster data. System fonts require no font download.",
+    "bytes": 192
+  },
+  {
+    "filename": "apex_tokens.css",
+    "workspace": "All seven APEX experiences",
+    "creation_method": "Original authored vector or design token source",
+    "source_license": "Original task-created asset; no third-party assets or bundled fonts. User may modify and integrate.",
+    "required_format": "css",
+    "integration": "Import tokens into existing design system. Inline icons with currentColor; decorative icons aria-hidden, controls need accessible names. Component sheet is a static specification, not functional UI.",
+    "performance": "SVG icons under 1 KB; no filters, scripts or embedded raster data. System fonts require no font download.",
+    "bytes": 651
+  },
+  {
+    "filename": "apex_tokens.json",
+    "workspace": "All seven APEX experiences",
+    "creation_method": "Original authored vector or design token source",
+    "source_license": "Original task-created asset; no third-party assets or bundled fonts. User may modify and integrate.",
+    "required_format": "json",
+    "integration": "Import tokens into existing design system. Inline icons with currentColor; decorative icons aria-hidden, controls need accessible names. Component sheet is a static specification, not functional UI.",
+    "performance": "SVG icons under 1 KB; no filters, scripts or embedded raster data. System fonts require no font download.",
+    "bytes": 914
+  },
+  {
+    "filename": "icon_atlas.svg",
+    "workspace": "All seven APEX experiences",
+    "creation_method": "Original authored vector or design token source",
+    "source_license": "Original task-created asset; no third-party assets or bundled fonts. User may modify and integrate.",
+    "required_format": "svg",
+    "integration": "Import tokens into existing design system. Inline icons with currentColor; decorative icons aria-hidden, controls need accessible names. Component sheet is a static specification, not functional UI.",
+    "performance": "SVG icons under 1 KB; no filters, scripts or embedded raster data. System fonts require no font download.",
+    "bytes": 248
+  },
+  {
+    "filename": "icon_command.svg",
+    "workspace": "All seven APEX experiences",
+    "creation_method": "Original authored vector or design token source",
+    "source_license": "Original task-created asset; no third-party assets or bundled fonts. User may modify and integrate.",
+    "required_format": "svg",
+    "integration": "Import tokens into existing design system. Inline icons with currentColor; decorative icons aria-hidden, controls need accessible names. Component sheet is a static specification, not functional UI.",
+    "performance": "SVG icons under 1 KB; no filters, scripts or embedded raster data. System fonts require no font download.",
+    "bytes": 230
+  },
+  {
+    "filename": "icon_performance.svg",
+    "workspace": "All seven APEX experiences",
+    "creation_method": "Original authored vector or design token source",
+    "source_license": "Original task-created asset; no third-party assets or bundled fonts. User may modify and integrate.",
+    "required_format": "svg",
+    "integration": "Import tokens into existing design system. Inline icons with currentColor; decorative icons aria-hidden, controls need accessible names. Component sheet is a static specification, not functional UI.",
+    "performance": "SVG icons under 1 KB; no filters, scripts or embedded raster data. System fonts require no font download.",
+    "bytes": 235
+  },
+  {
+    "filename": "icon_racecraft.svg",
+    "workspace": "All seven APEX experiences",
+    "creation_method": "Original authored vector or design token source",
+    "source_license": "Original task-created asset; no third-party assets or bundled fonts. User may modify and integrate.",
+    "required_format": "svg",
+    "integration": "Import tokens into existing design system. Inline icons with currentColor; decorative icons aria-hidden, controls need accessible names. Component sheet is a static specification, not functional UI.",
+    "performance": "SVG icons under 1 KB; no filters, scripts or embedded raster data. System fonts require no font download.",
+    "bytes": 237
+  },
+  {
+    "filename": "icon_replay.svg",
+    "workspace": "All seven APEX experiences",
+    "creation_method": "Original authored vector or design token source",
+    "source_license": "Original task-created asset; no third-party assets or bundled fonts. User may modify and integrate.",
+    "required_format": "svg",
+    "integration": "Import tokens into existing design system. Inline icons with currentColor; decorative icons aria-hidden, controls need accessible names. Component sheet is a static specification, not functional UI.",
+    "performance": "SVG icons under 1 KB; no filters, scripts or embedded raster data. System fonts require no font download.",
+    "bytes": 214
+  },
+  {
+    "filename": "icon_research.svg",
+    "workspace": "All seven APEX experiences",
+    "creation_method": "Original authored vector or design token source",
+    "source_license": "Original task-created asset; no third-party assets or bundled fonts. User may modify and integrate.",
+    "required_format": "svg",
+    "integration": "Import tokens into existing design system. Inline icons with currentColor; decorative icons aria-hidden, controls need accessible names. Component sheet is a static specification, not functional UI.",
+    "performance": "SVG icons under 1 KB; no filters, scripts or embedded raster data. System fonts require no font download.",
+    "bytes": 244
+  },
+  {
+    "filename": "icon_strategy.svg",
+    "workspace": "All seven APEX experiences",
+    "creation_method": "Original authored vector or design token source",
+    "source_license": "Original task-created asset; no third-party assets or bundled fonts. User may modify and integrate.",
+    "required_format": "svg",
+    "integration": "Import tokens into existing design system. Inline icons with currentColor; decorative icons aria-hidden, controls need accessible names. Component sheet is a static specification, not functional UI.",
+    "performance": "SVG icons under 1 KB; no filters, scripts or embedded raster data. System fonts require no font download.",
+    "bytes": 247
+  },
+  {
+    "filename": "screens/07_research_engineering.svg",
+    "workspace": "Research",
+    "creation_method": "Original hand-authored editable SVG",
+    "source_license": "Original task-created design; no third-party graphics or bundled fonts",
+    "required_format": "SVG",
+    "integration": "Static specification only. Rebuild with semantic components in existing production frontend. Fixture labels must remain until real supported data binds.",
+    "performance": "No raster embeds, filters or external assets",
+    "bytes": 5219
+  },
+  {
+    "filename": "screens/06_strategy_engineering.svg",
+    "workspace": "Strategy",
+    "creation_method": "Original hand-authored editable SVG",
+    "source_license": "Original task-created design; no third-party graphics or bundled fonts",
+    "required_format": "SVG",
+    "integration": "Static specification only. Rebuild with semantic components in existing production frontend. Fixture labels must remain until real supported data binds.",
+    "performance": "No raster embeds, filters or external assets",
+    "bytes": 6206
+  }
+]

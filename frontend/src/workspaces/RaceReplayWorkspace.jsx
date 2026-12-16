@@ -43,7 +43,7 @@ export default function RaceReplayWorkspace({ demo = false, onToggleDemo = null 
   const [tS, setTS] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [speedMult, setSpeedMult] = useState(2);
-  const [cameraMode, setCameraMode] = useState('chase');
+  const [cameraMode, setCameraMode] = useState('overhead');
   const [selectedCorner, setSelectedCorner] = useState(1);
   const [selectedDriver, setSelectedDriver] = useState('');
   const [comparisonDriver, setComparisonDriver] = useState('');
@@ -376,6 +376,7 @@ export default function RaceReplayWorkspace({ demo = false, onToggleDemo = null 
       {/* Top Operational Race Control Header */}
       <div className="rc-topbar">
         <div className="rc-group">
+          <strong className="rc-workspace-title">Race Replay</strong>
           <span className={`rc-badge ${demo ? 'amber' : 'green'}`}>
             {demo ? 'SYNTHETIC DEMO REPLAY' : 'HISTORICAL RACE REPLAY'}
           </span>
@@ -468,7 +469,7 @@ export default function RaceReplayWorkspace({ demo = false, onToggleDemo = null 
                 <select
                   aria-label="Compare telemetry driver"
                   className="rc-select"
-                  style={{ flex: 1, fontSize: 10 }}
+                  style={{ flex: 1, fontSize: 12 }}
                   value={comparisonDriver}
                   onChange={(e) => setComparisonDriver(e.target.value)}
                 >
@@ -499,13 +500,13 @@ export default function RaceReplayWorkspace({ demo = false, onToggleDemo = null 
                       <span style={{ color: '#8292A5', fontWeight: 600 }}>{c.p ?? '—'}</span>
                       <span style={{ width: 3, height: 14, borderRadius: 2, background: teamColor(c.c) }} />
                       <strong style={{ color: isSel ? '#FFFFFF' : '#F1F4F7' }}>{c.d}</strong>
-                      <span className="rc-muted" style={{ textAlign: 'right', fontSize: 10 }}>
+                      <span className="rc-muted" style={{ textAlign: 'right', fontSize: 12 }}>
                         {c.p === 1 ? 'LEADER' : c.int != null ? `+${Number(c.int).toFixed(1)}s` : '—'}
                       </span>
                       <span className="rc-tyre-pill" style={{ color: ty.color }}>
                         {ty.short}{c.age != null ? c.age : ''}
                       </span>
-                      <span style={{ fontSize: 9, textAlign: 'right', color: c.unavailable ? '#F59E0B' : '#6EE7B7' }}>
+                      <span style={{ fontSize: 12, textAlign: 'right', color: c.unavailable ? '#F59E0B' : '#6EE7B7' }}>
                         {c.unavailable ? 'GAP' : c.spd != null ? `${Math.round(c.spd)}` : '—'}
                       </span>
                     </div>
@@ -540,7 +541,7 @@ export default function RaceReplayWorkspace({ demo = false, onToggleDemo = null 
 
           <div className="rc-float-bottom-left">
             {activeDriverCar && (
-              <span className="rc-badge" style={{ background: 'rgba(21,30,40,0.95)', borderColor: '#F22D40' }}>
+              <span className="rc-badge" style={{ background: 'rgba(21,30,40,0.95)', borderColor: '#5ED9D0' }}>
                 {activeDriverCar.d} · P{activeDriverCar.p ?? '—'} ·{' '}
                 {activeDriverCar.unavailable ? 'TELEMETRY GAP (NO FABRICATION)' : `${activeDriverCar.spd ?? '—'} km/h (${activeDriverCar.prov})`}
               </span>
@@ -607,14 +608,14 @@ export default function RaceReplayWorkspace({ demo = false, onToggleDemo = null 
                         const stTime = isObj && Number.isFinite(Number(st.time_s)) ? Number(st.time_s) : null;
                         const stCorner = isObj && st.corner != null ? Number(st.corner) : null;
                         return (
-                          <li key={idx} style={{ background: '#0F161F', border: '1px solid #253344', borderRadius: 4, padding: '5px 7px', fontSize: 11 }}>
+                          <li key={idx} style={{ background: '#0F161F', border: '1px solid #253344', borderRadius: 4, padding: '5px 7px', fontSize: 12 }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2 }}>
-                              <strong style={{ color: '#F1F4F7', fontSize: 10 }}>{label}{stCorner != null ? ` · T${stCorner}` : ''}</strong>
+                              <strong style={{ color: '#F1F4F7', fontSize: 12 }}>{label}{stCorner != null ? ` · T${stCorner}` : ''}</strong>
                               {stTime !== null && (
                                 <button
                                   type="button"
                                   className="rc-btn"
-                                  style={{ padding: '1px 5px', minHeight: 20, fontSize: 10 }}
+                                  style={{ padding: '1px 5px', minHeight: 20, fontSize: 12 }}
                                   onClick={() => {
                                     setPlaying(false);
                                     setTS(stTime);
@@ -631,13 +632,13 @@ export default function RaceReplayWorkspace({ demo = false, onToggleDemo = null 
                     </ul>
                   )}
                   {autopsy.overtake.autopsy?.alternative_explanations?.length > 0 && (
-                    <div style={{ marginTop: 6, fontSize: 10, color: '#94A3B8' }}>
+                    <div style={{ marginTop: 6, fontSize: 12, color: '#94A3B8' }}>
                       {autopsy.overtake.autopsy.alternative_explanations.map((alt, i) => (
                         <div key={i}>• {typeof alt === 'string' ? alt : JSON.stringify(alt)}</div>
                       ))}
                     </div>
                   )}
-                  <div className="rc-muted" style={{ marginTop: 6, fontSize: 10 }}>
+                  <div className="rc-muted" style={{ marginTop: 6, fontSize: 12 }}>
                     Method: {autopsy.overtake.autopsy?.origin_detection_method || 'telemetry_heuristic'} ·{' '}
                     {autopsy.overtake.autopsy?.confidence_is_calibrated ? 'Calibrated' : 'Un-calibrated heuristic evidence'}. Observational reconstruction, not causal proof.
                   </div>
@@ -761,7 +762,7 @@ export default function RaceReplayWorkspace({ demo = false, onToggleDemo = null 
           </div>
 
           <div className="rc-group">
-            <output style={{ fontSize: 11, fontFamily: 'ui-monospace, monospace' }}>
+            <output style={{ fontSize: 12, fontFamily: 'ui-monospace, monospace' }}>
               t={tS.toFixed(1)}s
             </output>
             <button

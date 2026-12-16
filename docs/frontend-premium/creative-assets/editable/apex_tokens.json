@@ -1,0 +1,67 @@
+{
+  "color": {
+    "canvas": "#0B1015",
+    "surface": "#141D25",
+    "raised": "#1D2933",
+    "text": "#E8EEF2",
+    "muted": "#9DAAB6",
+    "accent": "#5ED9D0",
+    "warning": "#F2B86B",
+    "danger": "#FF8C91",
+    "line": "#34434F"
+  },
+  "font": {
+    "interface": "system-ui, -apple-system, BlinkMacSystemFont, sans-serif",
+    "data": "ui-monospace, SFMono-Regular, monospace"
+  },
+  "fontSize": {
+    "small": 12,
+    "body": 14,
+    "label": 14,
+    "heading": 24,
+    "display": 40
+  },
+  "space": [
+    4,
+    8,
+    12,
+    16,
+    24,
+    32,
+    48,
+    64
+  ],
+  "radius": {
+    "control": 2,
+    "panel": 2
+  },
+  "motion": {
+    "microMs": 140,
+    "panelMs": 220,
+    "cameraMs": 650,
+    "ease": [
+      0.22,
+      1,
+      0.36,
+      1
+    ]
+  },
+  "layout": {
+    "referenceWidth": 1440,
+    "referenceHeight": 900,
+    "navWidth": 64,
+    "headerHeight": 52,
+    "minTouchTarget": 44,
+    "controlHeight": 36
+  },
+  "comparison": {
+    "A": {
+      "color": "#5ED9D0",
+      "line": "solid"
+    },
+    "B": {
+      "color": "#F2B86B",
+      "line": "dashed"
+    }
+  }
+}

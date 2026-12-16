@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /**
  * Procedural WebGL asset builders for APEX Intelligence.
- * Generates zero-external-license F1-style multi-part car meshes, textured FIA tarmac,
+ * Generates original F1-style multi-part car meshes, illustrative textured tarmac,
  * corner kerbs, TecPro/Armco barriers, grandstands, start gantry, and 3D corner pylons.
  */
 
@@ -142,6 +142,7 @@ export function createSharedCarGeometries(disposables) {
   });
   const mergedCarbon = mergeGeometries(normalizedCarbon, false);
   normalizedCarbon.forEach((g) => g.dispose());
+  carbonParts.forEach((g) => { if (!normalizedCarbon.includes(g)) g.dispose(); });
 
   const mergedStripes = mergeGeometries(stripeParts, false);
   stripeParts.forEach((g) => g.dispose());
@@ -165,7 +166,7 @@ export function createFormulaCarGroup(shared, paintHex, tyreHex, disposables) {
   const accent = new THREE.MeshStandardMaterial({
     color: tyreHex,
     emissive: tyreHex,
-    emissiveIntensity: 0.38,
+    emissiveIntensity: 0.06,
     roughness: 0.4,
   });
   const selMat = new THREE.MeshBasicMaterial({
@@ -386,7 +387,7 @@ export function buildIllustrativeFurniture(scene, profile, trackWidth, quality, 
     const postGeo = new THREE.BoxGeometry(0.55, 5.2, 0.55);
     const gantryMat = new THREE.MeshStandardMaterial({ color: '#151E28', roughness: 0.4, metalness: 0.8 });
     const stripGeo = new THREE.BoxGeometry(trackWidth * 1.22, 0.14, 0.74);
-    const stripMat = new THREE.MeshStandardMaterial({ color: '#F22D40', emissive: '#F22D40', emissiveIntensity: 0.65 });
+    const stripMat = new THREE.MeshStandardMaterial({ color: '#BBC6CD', emissive: '#000000', emissiveIntensity: 0 });
     disposables.geometries.push(beamGeo, postGeo, stripGeo);
     disposables.materials.push(gantryMat, stripMat);
 
