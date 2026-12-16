@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "APEX-PROPOSED-LAPTIME-06 (v4.2)",
+  "compatibility_status": "PROPOSED_PENDING_REPO_VERIFICATION",
+  "type": "object",
+  "required": [
+    "cohort",
+    "abstained",
+    "abstention_reasons",
+    "median_s",
+    "pi80_s",
+    "traffic_penalty_s",
+    "latent_clean_s"
+  ]
+}

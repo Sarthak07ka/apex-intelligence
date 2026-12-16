@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "APEX-PROPOSED-CORNER-03 (v4.2)",
+  "compatibility_status": "PROPOSED_PENDING_REPO_VERIFICATION",
+  "type": "object",
+  "required": [
+    "total_delta_t_s",
+    "total_se_s",
+    "segments",
+    "longitudinal_dynamics"
+  ]
+}

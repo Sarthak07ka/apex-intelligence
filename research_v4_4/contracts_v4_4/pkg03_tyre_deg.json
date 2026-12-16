@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "APEX-PROPOSED-TYRE-05 (v4.2)",
+  "compatibility_status": "PROPOSED_PENDING_REPO_VERIFICATION",
+  "type": "object",
+  "required": [
+    "abstained",
+    "abstention_reasons",
+    "fallback_used",
+    "expected_deg_s_per_lap",
+    "statistical_ci90",
+    "structural_min_slope",
+    "structural_max_slope",
+    "extrapolation_warning"
+  ]
+}

@@ -1,0 +1,1663 @@
+{
+  "generated_at_utc": "2026-12-16T19:49:31.162910+00:00",
+  "governance": {
+    "sandbox_isolation": "ReadOnlyDevSandbox (physically stripped 90 dev races 2022-01..2025-22)",
+    "quarantined_holdout_races": 25,
+    "dev_races_audited": 90,
+    "scheduled_distance_source": "DB_RACES_TOTAL_LAPS",
+    "universal_58_lap_fallback_used": false,
+    "max_model_readiness_status": "RESEARCH_ONLY"
+  },
+  "packages": {
+    "PKG-02": {
+      "package": "PKG-02",
+      "readiness_status": "RESEARCH_ONLY",
+      "races_probed": [
+        {
+          "season": 2022,
+          "round": 1,
+          "circuit_id": "bahrain",
+          "layout_version": "2022.v1",
+          "track_len_m": 5359.1,
+          "n_corners": 15,
+          "era": "fastf1_2022"
+        },
+        {
+          "season": 2022,
+          "round": 10,
+          "circuit_id": "silverstone",
+          "layout_version": "2022.v1",
+          "track_len_m": 5805.6,
+          "n_corners": 18,
+          "era": "fastf1_2022"
+        },
+        {
+          "season": 2022,
+          "round": 14,
+          "circuit_id": "spa",
+          "layout_version": "2022.v1",
+          "track_len_m": 6930.9,
+          "n_corners": 19,
+          "era": "fastf1_2022"
+        },
+        {
+          "season": 2023,
+          "round": 1,
+          "circuit_id": "bahrain",
+          "layout_version": "2025.mv1",
+          "track_len_m": 5327.4,
+          "n_corners": 15,
+          "era": "openf1_2023_2025"
+        },
+        {
+          "season": 2023,
+          "round": 10,
+          "circuit_id": "silverstone",
+          "layout_version": "2024.mv1",
+          "track_len_m": 5834.6,
+          "n_corners": 18,
+          "era": "openf1_2023_2025"
+        },
+        {
+          "season": 2024,
+          "round": 1,
+          "circuit_id": "bahrain",
+          "layout_version": "2025.mv1",
+          "track_len_m": 5327.4,
+          "n_corners": 15,
+          "era": "openf1_2023_2025"
+        },
+        {
+          "season": 2024,
+          "round": 12,
+          "circuit_id": "silverstone",
+          "layout_version": "2024.mv1",
+          "track_len_m": 5834.6,
+          "n_corners": 18,
+          "era": "openf1_2023_2025"
+        },
+        {
+          "season": 2024,
+          "round": 14,
+          "circuit_id": "spa",
+          "layout_version": "2025.mv1",
+          "track_len_m": 6961.7,
+          "n_corners": 19,
+          "era": "openf1_2023_2025"
+        },
+        {
+          "season": 2025,
+          "round": 1,
+          "circuit_id": "albert_park",
+          "layout_version": "2025.mv1",
+          "track_len_m": 5242.9,
+          "n_corners": 14,
+          "era": "openf1_2023_2025"
+        },
+        {
+          "season": 2025,
+          "round": 12,
+          "circuit_id": "silverstone",
+          "layout_version": "2024.mv1",
+          "track_len_m": 5834.6,
+          "n_corners": 18,
+          "era": "openf1_2023_2025"
+        }
+      ],
+      "stationary_lap1_audit": {
+        "lap1_samples_inspected": 1462903,
+        "stationary_lt_5ms_filtered": 1222760,
+        "pct_stationary_filtered": 83.58
+      },
+      "boundary_and_gap_sensitivity": {
+        "strict_max_boundary_gap_0m_passed": 0,
+        "strict_max_boundary_gap_0m_failed": 45,
+        "strict_fail_reasons": {
+          "Unsupported boundary extrapolation": 45
+        },
+        "tolerant_max_boundary_gap_65m_passed": 25,
+        "tolerant_max_boundary_gap_65m_failed": 20,
+        "critical_finding": "V4.4 default max_boundary_gap_m=0.0 rejects real telemetry because OpenF1/FastF1 lap distance series start at d>0m and end short of circuits_registry length_m; adaptive tolerance (~65m) restores segment integration."
+      },
+      "lap_delta_integration_accuracy": {
+        "n_teammate_lap_pairs": 25,
+        "mae_vs_timing_ms": 159.2,
+        "median_abs_err_ms": 129.5,
+        "fastf1_2022_mae_s": 0.143,
+        "openf1_2023_2025_mae_s": 0.172
+      },
+      "longitudinal_dynamics_ratios": {
+        "fastf1_2022": {
+          "tested_laps": 11,
+          "valid_fits": 4,
+          "abstained_fits": 7,
+          "abstention_reasons": {
+            "PHYSICALLY_INVALID_PARAMETER_ESTIMATE": 7,
+            "NEGATIVE_ROLLING_RESISTANCE": 4,
+            "NON_POSITIVE_DRAG_TO_MASS": 3
+          },
+          "median_power_to_mass_w_per_kg": 808.56,
+          "median_cda_to_mass_m2_per_kg": 0.00055
+        },
+        "openf1_2023_2025": {
+          "tested_laps": 14,
+          "valid_fits": 8,
+          "abstained_fits": 6,
+          "abstention_reasons": {
+            "PHYSICALLY_INVALID_PARAMETER_ESTIMATE": 6,
+            "NON_POSITIVE_DRAG_TO_MASS": 3,
+            "NEGATIVE_ROLLING_RESISTANCE": 3,
+            "NON_POSITIVE_POWER_TO_MASS": 1
+          },
+          "median_power_to_mass_w_per_kg": 826.03,
+          "median_cda_to_mass_m2_per_kg": 0.00063
+        }
+      },
+      "sample_contract_outputs": [
+        {
+          "contract_id": "APEX-PROPOSED-CORNER-03",
+          "model_version": "pkg02-v4.4-empirical",
+          "readiness_status": "RESEARCH_ONLY",
+          "abstained": false,
+          "abstention_reasons": [],
+          "season": 2022,
+          "round_number": 1,
+          "circuit_id": "bahrain",
+          "layout_version": "2022.v1",
+          "total_delta_t_s": -0.579,
+          "actual_lap_delta_s": -0.504,
+          "total_se_s": 0.0788,
+          "segments": [
+            {
+              "segment_id": "S1",
+              "segment_type": "STRAIGHT",
+              "s_start_m": 0.0,
+              "s_end_m": 603.8,
+              "delta_t_s": -0.1318426904962892,
+              "delta_t_se_s": 0.005344294567092771,
+              "exit_dv_ms": 8.91443311336726,
+              "carryover_s": 0.0
+            },
+            {
+              "segment_id": "T1",
+              "segment_type": "CORNER",
+              "s_start_m": 603.8,
+              "s_end_m": 758.75,
+              "delta_t_s": -0.06505767324891207,
+              "delta_t_se_s": 0.040843688774393865,
+              "exit_dv_ms": -4.153616723346669,
+              "carryover_s": 0.0
+            },
+            {
+              "segment_id": "T2",
+              "segment_type": "CORNER",
+              "s_start_m": 758.75,
+              "s_end_m": 866.9000000000001,
+              "delta_t_s": 0.48874678864619064,
+              "delta_t_se_s": 0.014001036686042499,
+              "exit_dv_ms": -5.2777383329474645,
+              "carryover_s": 0.0
+            },
+            {
+              "segment_id": "T3",
+              "segment_type": "CORNER",
+              "s_start_m": 866.9000000000001,
+              "s_end_m": 1040.1,
+              "delta_t_s": 0.11854218173353528,
+              "delta_t_se_s": 0.006078474508717757,
+              "exit_dv_ms": -1.080786330248145,
+              "carryover_s": 0.05737542285843686
+            },
+            {
+              "segment_id": "S2",
+              "segment_type": "STRAIGHT",
+              "s_start_m": 1040.1,
+              "s_end_m": 1396.9,
+              "delta_t_s": 0.02058070659854694,
+              "delta_t_se_s": 0.005385513442895563,
+              "exit_dv_ms": 6.104298836559167,
+              "carryover_s": 0.0
+            }
+          ],
+          "longitudinal_dynamics": {
+            "abstained": false,
+            "abstention_reasons": [],
+            "power_to_mass_w_per_kg": 874.3378024970365,
+            "cda_to_mass_m2_per_kg": 0.00031889759400009944,
+            "crr_g_ms2": 7.717296069220529,
+            "matrix_rank": 3,
+            "condition_number": 2969638.0774351927,
+            "speed_span_ms": 52.77777862548828
+          },
+          "contract_check": {
+            "contract_file": "pkg02_corner_physics.json",
+            "valid": true,
+            "missing_contract_fields": [],
+            "missing_envelope_fields": [],
+            "readiness_status": "RESEARCH_ONLY"
+          }
+        },
+        {
+          "contract_id": "APEX-PROPOSED-CORNER-03",
+          "model_version": "pkg02-v4.4-empirical",
+          "readiness_status": "RESEARCH_ONLY",
+          "abstained": false,
+          "abstention_reasons": [],
+          "season": 2022,
+          "round_number": 1,
+          "circuit_id": "bahrain",
+          "layout_version": "2022.v1",
+          "total_delta_t_s": -1.9519,
+          "actual_lap_delta_s": -1.672,
+          "total_se_s": 0.074,
+          "segments": [
+            {
+              "segment_id": "S1",
+              "segment_type": "STRAIGHT",
+              "s_start_m": 0.0,
+              "s_end_m": 603.8,
+              "delta_t_s": 0.4546277983186289,
+              "delta_t_se_s": 0.005824049901144579,
+              "exit_dv_ms": 5.713496827525361,
+              "carryover_s": 0.0
+            },
+            {
+              "segment_id": "T1",
+              "segment_type": "CORNER",
+              "s_start_m": 603.8,
+              "s_end_m": 758.75,
+              "delta_t_s": -0.4169407775628037,
+              "delta_t_se_s": 0.04024154269812062,
+              "exit_dv_ms": -0.6367669429635789,
+              "carryover_s": 0.0
+            },
+            {
+              "segment_id": "T2",
+              "segment_type": "CORNER",
+              "s_start_m": 758.75,
+              "s_end_m": 866.9000000000001,
+              "delta_t_s": 0.018362246007160923,
+              "delta_t_se_s": 0.010868359022950537,
+              "exit_dv_ms": -1.4889827549370764,
+              "carryover_s": 0.0
+            },
+            {
+              "segment_id": "T3",
+              "segment_type": "CORNER",
+              "s_start_m": 866.9000000000001,
+              "s_end_m": 1040.1,
+              "delta_t_s": 0.05967669061559939,
+              "delta_t_se_s": 0.005790348497614883,
+              "exit_dv_ms": -2.4979267507764575,
+              "carryover_s": 0.13061340871990776
+            },
+            {
+              "segment_id": "S2",
+              "segment_type": "STRAIGHT",
+              "s_start_m": 1040.1,
+              "s_end_m": 1396.9,
+              "delta_t_s": 0.05045680385053671,
+              "delta_t_se_s": 0.0055413098945840894,
+              "exit_dv_ms": 9.320327516728739,
+              "carryover_s": 0.0
+            }
+          ],
+          "longitudinal_dynamics": {
+            "abstained": true,
+            "abstention_reasons": [
+              "PHYSICALLY_INVALID_PARAMETER_ESTIMATE",
+              "NEGATIVE_ROLLING_RESISTANCE"
+            ],
+            "power_to_mass_w_per_kg": null,
+            "cda_to_mass_m2_per_kg": null,
+            "crr_g_ms2": null,
+            "matrix_rank": 3,
+            "condition_number": 4160170.2984265145,
+            "speed_span_ms": 41.94444274902344
+          },
+          "contract_check": {
+            "contract_file": "pkg02_corner_physics.json",
+            "valid": true,
+            "missing_contract_fields": [],
+            "missing_envelope_fields": [],
+            "readiness_status": "RESEARCH_ONLY"
+          }
+        },
+        {
+          "contract_id": "APEX-PROPOSED-CORNER-03",
+          "model_version": "pkg02-v4.4-empirical",
+          "readiness_status": "RESEARCH_ONLY",
+          "abstained": false,
+          "abstention_reasons": [],
+          "season": 2022,
+          "round_number": 1,
+          "circuit_id": "bahrain",
+          "layout_version": "2022.v1",
+          "total_delta_t_s": 0.4711,
+          "actual_lap_delta_s": 0.667,
+          "total_se_s": 0.0705,
+          "segments": [
+            {
+              "segment_id": "S1",
+              "segment_type": "STRAIGHT",
+              "s_start_m": 0.0,
+              "s_end_m": 603.8,
+              "delta_t_s": 0.04036630821789351,
+              "delta_t_se_s": 0.005911355958130258,
+              "exit_dv_ms": -4.125441509647928,
+              "carryover_s": 0.0
+            },
+            {
+              "segment_id": "T1",
+              "segment_type": "CORNER",
+              "s_start_m": 603.8,
+              "s_end_m": 758.75,
+              "delta_t_s": -0.002178078554747916,
+              "delta_t_se_s": 0.03496694272955963,
+              "exit_dv_ms": 2.4294699280485084,
+              "carryover_s": 0.0
+            },
+            {
+              "segment_id": "T2",
+              "segment_type": "CORNER",
+              "s_start_m": 758.75,
+              "s_end_m": 866.9000000000001,
+              "delta_t_s": -0.08963723826717579,
+              "delta_t_se_s": 0.012680892145532011,
+              "exit_dv_ms": 1.2143562892313966,
+              "carryover_s": 0.0
+            },
+            {
+              "segment_id": "T3",
+              "segment_type": "CORNER",
+              "s_start_m": 866.9000000000001,
+              "s_end_m": 1040.1,
+              "delta_t_s": -0.02542844062607999,
+              "delta_t_se_s": 0.006285965545058034,
+              "exit_dv_ms": -0.023456723075454988,
+              "carryover_s": 0.0013068563697709453
+            },
+            {
+              "segment_id": "S2",
+              "segment_type": "STRAIGHT",
+              "s_start_m": 1040.1,
+              "s_end_m": 1396.9,
+              "delta_t_s": 0.06256047967144404,
+              "delta_t_se_s": 0.0055610823102417665,
+              "exit_dv_ms": -9.521017567425972,
+              "carryover_s": 0.0
+            }
+          ],
+          "longitudinal_dynamics": {
+            "abstained": false,
+            "abstention_reasons": [],
+            "power_to_mass_w_per_kg": 586.0958395509966,
+            "cda_to_mass_m2_per_kg": 0.001587561739878384,
+            "crr_g_ms2": 0.24943362970377828,
+            "matrix_rank": 3,
+            "condition_number": 3793348.1836031293,
+            "speed_span_ms": 40.833335876464844
+          },
+          "contract_check": {
+            "contract_file": "pkg02_corner_physics.json",
+            "valid": true,
+            "missing_contract_fields": [],
+            "missing_envelope_fields": [],
+            "readiness_status": "RESEARCH_ONLY"
+          }
+        },
+        {
+          "contract_id": "APEX-PROPOSED-CORNER-03",
+          "model_version": "pkg02-v4.4-empirical",
+          "readiness_status": "RESEARCH_ONLY",
+          "abstained": false,
+          "abstention_reasons": [],
+          "season": 2022,
+          "round_number": 1,
+          "circuit_id": "bahrain",
+          "layout_version": "2022.v1",
+          "total_delta_t_s": 0.0879,
+          "actual_lap_delta_s": 0.056,
+          "total_se_s": 0.0701,
+          "segments": [
+            {
+              "segment_id": "S1",
+              "segment_type": "STRAIGHT",
+              "s_start_m": 0.0,
+              "s_end_m": 603.8,
+              "delta_t_s": 0.00904541829039811,
+              "delta_t_se_s": 0.005967475866595717,
+              "exit_dv_ms": -4.31714128828699,
+              "carryover_s": 0.0
+            },
+            {
+              "segment_id": "T1",
+              "segment_type": "CORNER",
+              "s_start_m": 603.8,
+              "s_end_m": 758.75,
+              "delta_t_s": 0.17099337103750648,
+              "delta_t_se_s": 0.035231030538398336,
+              "exit_dv_ms": 4.9054400485050955,
+              "carryover_s": 0.0
+            },
+            {
+              "segment_id": "T2",
+              "segment_type": "CORNER",
+              "s_start_m": 758.75,
+              "s_end_m": 866.9000000000001,
+              "delta_t_s": -0.12231101012228256,
+              "delta_t_se_s": 0.01235681627180862,
+              "exit_dv_ms": 1.8475545884767328,
+              "carryover_s": 0.0
+            },
+            {
+              "segment_id": "T3",
+              "segment_type": "CORNER",
+              "s_start_m": 866.9000000000001,
+              "s_end_m": 1040.1,
+              "delta_t_s": -0.04498232364014326,
+              "delta_t_se_s": 0.006223647490596295,
+              "exit_dv_ms": 0.010683829725806504,
+              "carryover_s": -0.0005965776712177976
+            },
+            {
+              "segment_id": "S2",
+              "segment_type": "STRAIGHT",
+              "s_start_m": 1040.1,
+              "s_end_m": 1396.9,
+              "delta_t_s": 0.06492279504065968,
+              "delta_t_se_s": 0.005603682063339356,
+              "exit_dv_ms": -5.732732803654606,
+              "carryover_s": 0.0
+            }
+          ],
+          "longitudinal_dynamics": {
+            "abstained": true,
+            "abstention_reasons": [
+              "PHYSICALLY_INVALID_PARAMETER_ESTIMATE",
+              "NEGATIVE_ROLLING_RESISTANCE"
+            ],
+            "power_to_mass_w_per_kg": null,
+            "cda_to_mass_m2_per_kg": null,
+            "crr_g_ms2": null,
+            "matrix_rank": 3,
+            "condition_number": 3996558.455725641,
+            "speed_span_ms": 40.83333206176758
+          },
+          "contract_check": {
+            "contract_file": "pkg02_corner_physics.json",
+            "valid": true,
+            "missing_contract_fields": [],
+            "missing_envelope_fields": [],
+            "readiness_status": "RESEARCH_ONLY"
+          }
+        }
+      ]
+    },
+    "PKG-03": {
+      "package": "PKG-03",
+      "readiness_status": "RESEARCH_ONLY",
+      "dataset_counts": {
+        "train_2022_2024_laps": 46336,
+        "val_early_2025_r1_11_laps": 7695,
+        "val_full_2025_r1_22_laps": 15319,
+        "train_races": 52,
+        "val_races": 16
+      },
+      "fitted_slopes_raw_vs_stint_centered": {
+        "SOFT": {
+          "raw_uncentered_slope_s_per_lap": -0.2914,
+          "stint_centered_slope_s_per_lap": 0.167,
+          "stint_centered_ci90": [
+            0.0868,
+            0.2472
+          ],
+          "structural_fuel_track_range": [
+            0.0997,
+            0.2351
+          ]
+        },
+        "MEDIUM": {
+          "raw_uncentered_slope_s_per_lap": -0.2202,
+          "stint_centered_slope_s_per_lap": 0.0804,
+          "stint_centered_ci90": [
+            0.0331,
+            0.1277
+          ],
+          "structural_fuel_track_range": [
+            0.0415,
+            0.1208
+          ]
+        },
+        "HARD": {
+          "raw_uncentered_slope_s_per_lap": -0.1372,
+          "stint_centered_slope_s_per_lap": 0.0469,
+          "stint_centered_ci90": [
+            0.0277,
+            0.0662
+          ],
+          "structural_fuel_track_range": [
+            0.0219,
+            0.0736
+          ]
+        }
+      },
+      "omitted_circuit_confound_finding": "Raw PKG-03 without circuit/stint fixed effects confounds 35s track-length differences across circuits with compound choice; centering stint baseline pace removes the spatial bias and yields positive physical wear slopes.",
+      "chronological_2025_validation": {
+        "raw_uncentered_full_2025_trajectory": {
+          "n_horizon_obs": 14590,
+          "cumulative_stint_mae_s": 3.0993,
+          "flat_zero_deg_mae_s": 1.0322,
+          "skill_vs_flat_pct": -200.25
+        },
+        "reconciled_early_2025_r1_11_trajectory": {
+          "n_horizon_obs": 7305,
+          "cumulative_stint_mae_s": 0.8741,
+          "flat_zero_deg_mae_s": 1.0466,
+          "skill_vs_flat_pct": 16.48
+        },
+        "reconciled_full_2025_r1_22_trajectory": {
+          "n_horizon_obs": 14590,
+          "cumulative_stint_mae_s": 0.9459,
+          "flat_zero_deg_mae_s": 1.0322,
+          "skill_vs_flat_pct": 8.37
+        },
+        "reconciled_full_2025_step_slopes": {
+          "n_step_pairs": 14153,
+          "fallback_predictions": 1436,
+          "total_predictions": 14153,
+          "step_slope_mae_s": 0.3839,
+          "step_slope_rmse_s": 0.6473,
+          "single_lap_ci90_coverage": 0.0378,
+          "mae_by_compound": {
+            "MEDIUM": 0.3633,
+            "HARD": 0.3944,
+            "SOFT": 0.41
+          }
+        }
+      },
+      "abstention_and_fallback_audit": {
+        "unsupported_compound_INTERMEDIATE_abstained": true,
+        "unsupported_compound_reasons": [
+          "UNSUPPORTED_COMPOUND"
+        ],
+        "unseen_constructor_fallback_used": "COMPOUND_FIXED_EFFECT",
+        "unseen_constructor_extrapolation_warning": true,
+        "contract_validation": {
+          "contract_file": "pkg03_tyre_deg.json",
+          "valid": true,
+          "missing_contract_fields": [],
+          "missing_envelope_fields": [],
+          "readiness_status": "RESEARCH_ONLY"
+        }
+      },
+      "cross_compound_shock_correlation": {
+        "SOFT_vs_MEDIUM": {
+          "n_races": 30,
+          "pearson_r": 0.465
+        },
+        "MEDIUM_vs_HARD": {
+          "n_races": 64,
+          "pearson_r": 0.592
+        },
+        "SOFT_vs_HARD": {
+          "n_races": 30,
+          "pearson_r": 0.437
+        }
+      },
+      "reconciled_model": "<research_v4_4.apex_math.pkg03_tyre_deg.HierarchicalTyreModel object at 0x153257f50>"
+    },
+    "PKG-04": {
+      "package": "PKG-04",
+      "readiness_status": "RESEARCH_ONLY",
+      "conditional_green_benchmarks": {
+        "pkg04_ssm_drift0": {
+          "n_val_laps_full_2025": 14938,
+          "mae_full_2025_s": 2.2133,
+          "rmse_full_2025_s": 6.8637,
+          "n_early_2025_r1_11": 7489,
+          "mae_early_2025_r1_11_s": 1.3938,
+          "pi80_empirical_coverage": 0.7124,
+          "pi80_mean_width_s": 1.3049
+        },
+        "pkg04_ssm_pkg03": {
+          "n_val_laps_full_2025": 14938,
+          "mae_full_2025_s": 2.3105,
+          "rmse_full_2025_s": 7.0294,
+          "n_early_2025_r1_11": 7489,
+          "mae_early_2025_r1_11_s": 1.4223,
+          "pi80_empirical_coverage": 0.687,
+          "pi80_mean_width_s": 1.3119
+        },
+        "pkg04_regime_reset": {
+          "n_val_laps_full_2025": 14938,
+          "mae_full_2025_s": 0.5904,
+          "rmse_full_2025_s": 2.3096,
+          "n_early_2025_r1_11": 7489,
+          "mae_early_2025_r1_11_s": 0.5721,
+          "pi80_empirical_coverage": 0.8037,
+          "pi80_mean_width_s": 1.2174
+        },
+        "persistence": {
+          "n_val_laps_full_2025": 14938,
+          "mae_full_2025_s": 0.4936,
+          "rmse_full_2025_s": 1.7882,
+          "n_early_2025_r1_11": 7489,
+          "mae_early_2025_r1_11_s": 0.4834,
+          "pi80_empirical_coverage": null,
+          "pi80_mean_width_s": null
+        },
+        "kalman_v41": {
+          "n_val_laps_full_2025": 14938,
+          "mae_full_2025_s": 0.626,
+          "rmse_full_2025_s": 2.037,
+          "n_early_2025_r1_11": 7489,
+          "mae_early_2025_r1_11_s": 0.5676,
+          "pi80_empirical_coverage": null,
+          "pi80_mean_width_s": null
+        }
+      },
+      "state_poisoning_audit": {
+        "unmodified_v44_errors_gt_3s": 1456,
+        "empirical_regime_resets_triggered": 645,
+        "root_cause": "Heavy-tailed Student-t kappa decays to ~0.001 on permanent transitions (e.g., 2025-21 VER lap 2 slow pre-SC green -> 120.2s locked across laps 9..20 while true laps were ~73s) and VSC/SC pit-out laps skip q_trans; 2-lap persistent innovation + stint-change reset resolves lock-in."
+      },
+      "abstention_counts": {
+        "MISSING_FOLLOWER_INTERVAL": 400,
+        "NO_GREEN_BASELINE": 6
+      },
+      "unconditional_pit_window_audit": {
+        "n_obs": 7041,
+        "pi80_coverage": 0.9101,
+        "pi80_mean_width_s": 19.8527
+      },
+      "sample_contract_outputs": [
+        {
+          "contract_id": "APEX-PROPOSED-LAPTIME-06",
+          "model_version": "pkg04-v4.4-empirical",
+          "readiness_status": "RESEARCH_ONLY",
+          "cohort": "CONDITIONAL_GREEN",
+          "abstained": false,
+          "abstention_reasons": [],
+          "median_s": 99.46412230800337,
+          "pi80_s": [
+            98.76993364261274,
+            100.158310973394
+          ],
+          "traffic_penalty_s": 0.17632699941097615,
+          "latent_clean_s": 99.2877953085924,
+          "contract_check": {
+            "contract_file": "pkg04_laptime_ssm.json",
+            "valid": true,
+            "missing_contract_fields": [],
+            "missing_envelope_fields": [],
+            "readiness_status": "RESEARCH_ONLY"
+          }
+        },
+        {
+          "contract_id": "APEX-PROPOSED-LAPTIME-06",
+          "model_version": "pkg04-v4.4-empirical",
+          "readiness_status": "RESEARCH_ONLY",
+          "cohort": "CONDITIONAL_GREEN",
+          "abstained": false,
+          "abstention_reasons": [],
+          "median_s": 99.25559555537485,
+          "pi80_s": [
+            98.6355836752906,
+            99.8756074354591
+          ],
+          "traffic_penalty_s": 0.14899138020789232,
+          "latent_clean_s": 99.10660417516696,
+          "contract_check": {
+            "contract_file": "pkg04_laptime_ssm.json",
+            "valid": true,
+            "missing_contract_fields": [],
+            "missing_envelope_fields": [],
+            "readiness_status": "RESEARCH_ONLY"
+          }
+        },
+        {
+          "contract_id": "APEX-PROPOSED-LAPTIME-06",
+          "model_version": "pkg04-v4.4-empirical",
+          "readiness_status": "RESEARCH_ONLY",
+          "cohort": "CONDITIONAL_GREEN",
+          "abstained": false,
+          "abstention_reasons": [],
+          "median_s": 99.2723728363221,
+          "pi80_s": [
+            98.67349269621887,
+            99.87125297642534
+          ],
+          "traffic_penalty_s": 0.23610320758412875,
+          "latent_clean_s": 99.03626962873798,
+          "contract_check": {
+            "contract_file": "pkg04_laptime_ssm.json",
+            "valid": true,
+            "missing_contract_fields": [],
+            "missing_envelope_fields": [],
+            "readiness_status": "RESEARCH_ONLY"
+          }
+        }
+      ]
+    },
+    "PKG-01": {
+      "package": "PKG-01",
+      "readiness_status": "RESEARCH_ONLY",
+      "raw_dev_encounters": 10632,
+      "eligible_after_gate": 9289,
+      "abstention_gate_reasons": {
+        "MISSING_CRITICAL_FEATURE": 1236,
+        "RED_FLAG_OR_SC_ACTIVE": 148
+      },
+      "train_2022_2024_n": 6955,
+      "closing_rate_leakage_audit": {
+        "corr_duckdb_closing_rate_vs_encounter_min_gap": 0.7529,
+        "finding": "DuckDB competitive_encounters.closing_rate_sps uses post-entry min_gap_s across the full encounter (r=0.7529), artificially inflating prospective pass AUC from ~strictly-causal baseline up to ~0.90; both causal-only and table-feature evaluations are reported."
+      },
+      "causal_entry_only_dev_val_early_2025": {
+        "n_eligible_encounters": 1133,
+        "n_races": 11,
+        "observed_pass_rate": 0.2189,
+        "cause_distribution": {
+          "2": 617,
+          "1": 248,
+          "4": 213,
+          "0": 47,
+          "6": 8
+        },
+        "climatology": {
+          "brier": 0.1724
+        },
+        "simple_3feat_logit": {
+          "brier": 0.1249,
+          "skill_vs_clim_pct": 27.56,
+          "roc_auc": 0.8502,
+          "ece": 0.0631
+        },
+        "pkg01_fixed_h3": {
+          "brier": 0.1212,
+          "skill_vs_clim_pct": 29.68,
+          "roc_auc": 0.8575,
+          "ece": 0.0558
+        },
+        "pkg01_dynamic_h3": {
+          "brier": 0.1209,
+          "skill_vs_clim_pct": 29.86,
+          "roc_auc": 0.8583,
+          "ece": 0.0601
+        },
+        "pkg01_fixed_h1": {
+          "brier": 0.1181,
+          "roc_auc": 0.861,
+          "ece": 0.0616
+        }
+      },
+      "causal_entry_only_dev_val_full_2025": {
+        "n_eligible_encounters": 2334,
+        "n_races": 22,
+        "observed_pass_rate": 0.2104,
+        "cause_distribution": {
+          "2": 1319,
+          "1": 491,
+          "4": 414,
+          "0": 100,
+          "6": 10
+        },
+        "climatology": {
+          "brier": 0.1682
+        },
+        "simple_3feat_logit": {
+          "brier": 0.126,
+          "skill_vs_clim_pct": 25.1,
+          "roc_auc": 0.8317,
+          "ece": 0.0607
+        },
+        "pkg01_fixed_h3": {
+          "brier": 0.1224,
+          "skill_vs_clim_pct": 27.24,
+          "roc_auc": 0.842,
+          "ece": 0.0597
+        },
+        "pkg01_dynamic_h3": {
+          "brier": 0.1223,
+          "skill_vs_clim_pct": 27.3,
+          "roc_auc": 0.8429,
+          "ece": 0.0608
+        },
+        "pkg01_fixed_h1": {
+          "brier": 0.1196,
+          "roc_auc": 0.8447,
+          "ece": 0.0526
+        },
+        "sample_contract_output": {
+          "contract_id": "APEX-PROPOSED-OVT-CR-01",
+          "model_version": "pkg01-v4.4-empirical",
+          "readiness_status": "RESEARCH_ONLY",
+          "abstained": false,
+          "abstention_reasons": [],
+          "mode": "FIXED_COVARIATE",
+          "effective_horizon_laps": 5,
+          "horizons": [
+            {
+              "horizon_laps": 1,
+              "cifs": [
+                0.17049480418539856,
+                0.5322210281607803,
+                5.986127142012238e-06,
+                0.28145682712578357,
+                5.986127142012238e-06,
+                0.004609493623264083
+              ],
+              "survival_unresolved": 0.01120587465048948,
+              "cif_pass_ci90": [
+                0.1421435079233916,
+                0.19091939330584373
+              ]
+            },
+            {
+              "horizon_laps": 3,
+              "cifs": [
+                0.17242675689956236,
+                0.5382518621489655,
+                6.0539586201302705e-06,
+                0.28464614004170263,
+                6.0539586201302705e-06,
+                0.004661725852621067
+              ],
+              "survival_unresolved": 1.4071399082619612e-06,
+              "cif_pass_ci90": [
+                0.14368022311590198,
+                0.19286500204543636
+              ]
+            },
+            {
+              "horizon_laps": 5,
+              "cifs": [
+                0.17242699949800733,
+                0.5382526194505997,
+                6.053967137839319e-06,
+                0.28464654052891347,
+                6.053967137839319e-06,
+                0.004661732411507073
+              ],
+              "survival_unresolved": 1.7669684725029396e-10,
+              "cif_pass_ci90": [
+                0.14368039911900604,
+                0.1928652002471974
+              ]
+            }
+          ],
+          "contract_check": {
+            "contract_file": "pkg01_overtaking.json",
+            "valid": true,
+            "missing_contract_fields": [],
+            "missing_envelope_fields": [],
+            "readiness_status": "RESEARCH_ONLY"
+          }
+        }
+      },
+      "table_closing_rate_dev_val_early_2025": {
+        "n_eligible_encounters": 1133,
+        "n_races": 11,
+        "observed_pass_rate": 0.2189,
+        "cause_distribution": {
+          "2": 617,
+          "1": 248,
+          "4": 213,
+          "0": 47,
+          "6": 8
+        },
+        "climatology": {
+          "brier": 0.1724
+        },
+        "simple_3feat_logit": {
+          "brier": 0.104,
+          "skill_vs_clim_pct": 39.65,
+          "roc_auc": 0.8967,
+          "ece": 0.0628
+        },
+        "pkg01_fixed_h3": {
+          "brier": 0.1014,
+          "skill_vs_clim_pct": 41.15,
+          "roc_auc": 0.9,
+          "ece": 0.0531
+        },
+        "pkg01_dynamic_h3": {
+          "brier": 0.1012,
+          "skill_vs_clim_pct": 41.3,
+          "roc_auc": 0.9005,
+          "ece": 0.0528
+        },
+        "pkg01_fixed_h1": {
+          "brier": 0.0995,
+          "roc_auc": 0.9011,
+          "ece": 0.048
+        }
+      },
+      "table_closing_rate_dev_val_full_2025": {
+        "n_eligible_encounters": 2334,
+        "n_races": 22,
+        "observed_pass_rate": 0.2104,
+        "cause_distribution": {
+          "2": 1319,
+          "1": 491,
+          "4": 414,
+          "0": 100,
+          "6": 10
+        },
+        "climatology": {
+          "brier": 0.1682
+        },
+        "simple_3feat_logit": {
+          "brier": 0.1041,
+          "skill_vs_clim_pct": 38.14,
+          "roc_auc": 0.8949,
+          "ece": 0.0582
+        },
+        "pkg01_fixed_h3": {
+          "brier": 0.1006,
+          "skill_vs_clim_pct": 40.21,
+          "roc_auc": 0.9,
+          "ece": 0.0507
+        },
+        "pkg01_dynamic_h3": {
+          "brier": 0.1004,
+          "skill_vs_clim_pct": 40.31,
+          "roc_auc": 0.9005,
+          "ece": 0.0513
+        },
+        "pkg01_fixed_h1": {
+          "brier": 0.0987,
+          "roc_auc": 0.9011,
+          "ece": 0.0447
+        }
+      }
+    },
+    "PKG-06": {
+      "package": "PKG-06",
+      "readiness_status": "RESEARCH_ONLY",
+      "empirical_finding": "Separating drivers and `constructor@season` nodes inside 2022-2024 puts 100% of 2025 `constructor@2025` entries out-of-sample (unseen team_season -> 0.0 effect), degrading 2025 predictions below simple constructor mean; even canonical `constructor` transfer assumes frozen multi-year car hierarchy and highlights fundamental public-data non-identifiability across regulation/development jumps.",
+      "qualifying_cohort": {
+        "cohort": "DRY_QUALIFYING",
+        "train_2022_2024_obs": 998,
+        "train_unique_drivers": 28,
+        "train_unique_team_seasons": 30,
+        "bipartite_connected_components": 4,
+        "identifiability_status_counts": {
+          "GLOBALLY_LINKED_COMPONENT": 22,
+          "IDENTIFIABLE_ONLY_VS_TEAMMATE": 6
+        },
+        "contrast_checks": {
+          "connected_contrast_ok": {
+            "diff_pct": -0.6183,
+            "se_pct": 0.0701
+          }
+        },
+        "dev_val_early_2025_r1_11": {
+          "n_obs": 159,
+          "n_races": 8,
+          "unseen_2025_team_season_rate": 1.0,
+          "zero_baseline": {
+            "rmse_pct": 0.7993,
+            "mae_pct": 0.6486,
+            "pearson_r": 0.0
+          },
+          "pkg06_driver_only_v44": {
+            "rmse_pct": 0.7021,
+            "mae_pct": 0.5562,
+            "pearson_r": 0.5863
+          },
+          "pkg06_team_season_full": {
+            "rmse_pct": 0.6938,
+            "mae_pct": 0.5518,
+            "pearson_r": 0.5863
+          },
+          "pkg06_canonical_team": {
+            "rmse_pct": 0.6293,
+            "mae_pct": 0.5063,
+            "pearson_r": 0.6321
+          },
+          "simple_driver_mean": {
+            "rmse_pct": 0.6717,
+            "mae_pct": 0.5523,
+            "pearson_r": 0.5703
+          },
+          "simple_constructor_mean": {
+            "rmse_pct": 0.7148,
+            "mae_pct": 0.5684,
+            "pearson_r": 0.542
+          }
+        },
+        "dev_val_full_2025_r1_22": {
+          "n_obs": 296,
+          "n_races": 15,
+          "unseen_2025_team_season_rate": 1.0,
+          "zero_baseline": {
+            "rmse_pct": 1.0224,
+            "mae_pct": 0.7125,
+            "pearson_r": 0.0
+          },
+          "pkg06_driver_only_v44": {
+            "rmse_pct": 0.9498,
+            "mae_pct": 0.6347,
+            "pearson_r": 0.4595
+          },
+          "pkg06_team_season_full": {
+            "rmse_pct": 0.9432,
+            "mae_pct": 0.6294,
+            "pearson_r": 0.4595
+          },
+          "pkg06_canonical_team": {
+            "rmse_pct": 0.936,
+            "mae_pct": 0.6237,
+            "pearson_r": 0.4339
+          },
+          "simple_driver_mean": {
+            "rmse_pct": 0.9071,
+            "mae_pct": 0.6183,
+            "pearson_r": 0.4772
+          },
+          "simple_constructor_mean": {
+            "rmse_pct": 1.0065,
+            "mae_pct": 0.6891,
+            "pearson_r": 0.3529
+          }
+        },
+        "sample_driver_estimates": [
+          {
+            "contract_id": "APEX-PROPOSED-DRIVER-04",
+            "model_version": "pkg06-v4.4-empirical",
+            "readiness_status": "RESEARCH_ONLY",
+            "abstained": false,
+            "abstention_reasons": [],
+            "driver_id": "VER",
+            "effect_pct": -0.7216,
+            "se_pct": 0.0322,
+            "status": "IDENTIFIABLE_ONLY_VS_TEAMMATE",
+            "component_id": 3,
+            "contract_check": {
+              "contract_file": "pkg06_driver_car.json",
+              "valid": true,
+              "missing_contract_fields": [],
+              "missing_envelope_fields": [],
+              "readiness_status": "RESEARCH_ONLY"
+            }
+          },
+          {
+            "contract_id": "APEX-PROPOSED-DRIVER-04",
+            "model_version": "pkg06-v4.4-empirical",
+            "readiness_status": "RESEARCH_ONLY",
+            "abstained": false,
+            "abstention_reasons": [],
+            "driver_id": "LEC",
+            "effect_pct": -0.5171,
+            "se_pct": 0.0353,
+            "status": "GLOBALLY_LINKED_COMPONENT",
+            "component_id": 0,
+            "contract_check": {
+              "contract_file": "pkg06_driver_car.json",
+              "valid": true,
+              "missing_contract_fields": [],
+              "missing_envelope_fields": [],
+              "readiness_status": "RESEARCH_ONLY"
+            }
+          },
+          {
+            "contract_id": "APEX-PROPOSED-DRIVER-04",
+            "model_version": "pkg06-v4.4-empirical",
+            "readiness_status": "RESEARCH_ONLY",
+            "abstained": false,
+            "abstention_reasons": [],
+            "driver_id": "NOR",
+            "effect_pct": -0.321,
+            "se_pct": 0.054,
+            "status": "GLOBALLY_LINKED_COMPONENT",
+            "component_id": 0,
+            "contract_check": {
+              "contract_file": "pkg06_driver_car.json",
+              "valid": true,
+              "missing_contract_fields": [],
+              "missing_envelope_fields": [],
+              "readiness_status": "RESEARCH_ONLY"
+            }
+          },
+          {
+            "contract_id": "APEX-PROPOSED-DRIVER-04",
+            "model_version": "pkg06-v4.4-empirical",
+            "readiness_status": "RESEARCH_ONLY",
+            "abstained": false,
+            "abstention_reasons": [],
+            "driver_id": "HAM",
+            "effect_pct": -0.2338,
+            "se_pct": 0.0324,
+            "status": "IDENTIFIABLE_ONLY_VS_TEAMMATE",
+            "component_id": 2,
+            "contract_check": {
+              "contract_file": "pkg06_driver_car.json",
+              "valid": true,
+              "missing_contract_fields": [],
+              "missing_envelope_fields": [],
+              "readiness_status": "RESEARCH_ONLY"
+            }
+          }
+        ]
+      },
+      "clean_race_pace_cohort": {
+        "cohort": "DRY_CLEAN_RACE_PACE",
+        "train_2022_2024_obs": 985,
+        "train_unique_drivers": 28,
+        "train_unique_team_seasons": 30,
+        "bipartite_connected_components": 4,
+        "identifiability_status_counts": {
+          "GLOBALLY_LINKED_COMPONENT": 22,
+          "IDENTIFIABLE_ONLY_VS_TEAMMATE": 6
+        },
+        "contrast_checks": {
+          "connected_contrast_ok": {
+            "diff_pct": -0.3644,
+            "se_pct": 0.0632
+          }
+        },
+        "dev_val_early_2025_r1_11": {
+          "n_obs": 151,
+          "n_races": 8,
+          "unseen_2025_team_season_rate": 1.0,
+          "zero_baseline": {
+            "rmse_pct": 0.9418,
+            "mae_pct": 0.6849,
+            "pearson_r": 0.0
+          },
+          "pkg06_driver_only_v44": {
+            "rmse_pct": 0.8378,
+            "mae_pct": 0.5994,
+            "pearson_r": 0.5238
+          },
+          "pkg06_team_season_full": {
+            "rmse_pct": 0.8333,
+            "mae_pct": 0.6036,
+            "pearson_r": 0.5238
+          },
+          "pkg06_canonical_team": {
+            "rmse_pct": 0.7587,
+            "mae_pct": 0.5424,
+            "pearson_r": 0.5726
+          },
+          "simple_driver_mean": {
+            "rmse_pct": 0.7623,
+            "mae_pct": 0.5681,
+            "pearson_r": 0.5672
+          },
+          "simple_constructor_mean": {
+            "rmse_pct": 0.8086,
+            "mae_pct": 0.5855,
+            "pearson_r": 0.5198
+          }
+        },
+        "dev_val_full_2025_r1_22": {
+          "n_obs": 303,
+          "n_races": 16,
+          "unseen_2025_team_season_rate": 1.0,
+          "zero_baseline": {
+            "rmse_pct": 0.8446,
+            "mae_pct": 0.6374,
+            "pearson_r": 0.0
+          },
+          "pkg06_driver_only_v44": {
+            "rmse_pct": 0.7635,
+            "mae_pct": 0.5656,
+            "pearson_r": 0.4744
+          },
+          "pkg06_team_season_full": {
+            "rmse_pct": 0.7704,
+            "mae_pct": 0.5706,
+            "pearson_r": 0.4744
+          },
+          "pkg06_canonical_team": {
+            "rmse_pct": 0.7292,
+            "mae_pct": 0.5468,
+            "pearson_r": 0.5297
+          },
+          "simple_driver_mean": {
+            "rmse_pct": 0.7212,
+            "mae_pct": 0.5555,
+            "pearson_r": 0.5424
+          },
+          "simple_constructor_mean": {
+            "rmse_pct": 0.775,
+            "mae_pct": 0.5865,
+            "pearson_r": 0.4837
+          }
+        },
+        "sample_driver_estimates": [
+          {
+            "contract_id": "APEX-PROPOSED-DRIVER-04",
+            "model_version": "pkg06-v4.4-empirical",
+            "readiness_status": "RESEARCH_ONLY",
+            "abstained": false,
+            "abstention_reasons": [],
+            "driver_id": "VER",
+            "effect_pct": -0.6321,
+            "se_pct": 0.033,
+            "status": "IDENTIFIABLE_ONLY_VS_TEAMMATE",
+            "component_id": 3,
+            "contract_check": {
+              "contract_file": "pkg06_driver_car.json",
+              "valid": true,
+              "missing_contract_fields": [],
+              "missing_envelope_fields": [],
+              "readiness_status": "RESEARCH_ONLY"
+            }
+          },
+          {
+            "contract_id": "APEX-PROPOSED-DRIVER-04",
+            "model_version": "pkg06-v4.4-empirical",
+            "readiness_status": "RESEARCH_ONLY",
+            "abstained": false,
+            "abstention_reasons": [],
+            "driver_id": "LEC",
+            "effect_pct": -0.4158,
+            "se_pct": 0.0377,
+            "status": "GLOBALLY_LINKED_COMPONENT",
+            "component_id": 0,
+            "contract_check": {
+              "contract_file": "pkg06_driver_car.json",
+              "valid": true,
+              "missing_contract_fields": [],
+              "missing_envelope_fields": [],
+              "readiness_status": "RESEARCH_ONLY"
+            }
+          },
+          {
+            "contract_id": "APEX-PROPOSED-DRIVER-04",
+            "model_version": "pkg06-v4.4-empirical",
+            "readiness_status": "RESEARCH_ONLY",
+            "abstained": false,
+            "abstention_reasons": [],
+            "driver_id": "NOR",
+            "effect_pct": -0.3087,
+            "se_pct": 0.0548,
+            "status": "GLOBALLY_LINKED_COMPONENT",
+            "component_id": 0,
+            "contract_check": {
+              "contract_file": "pkg06_driver_car.json",
+              "valid": true,
+              "missing_contract_fields": [],
+              "missing_envelope_fields": [],
+              "readiness_status": "RESEARCH_ONLY"
+            }
+          },
+          {
+            "contract_id": "APEX-PROPOSED-DRIVER-04",
+            "model_version": "pkg06-v4.4-empirical",
+            "readiness_status": "RESEARCH_ONLY",
+            "abstained": false,
+            "abstention_reasons": [],
+            "driver_id": "HAM",
+            "effect_pct": -0.3108,
+            "se_pct": 0.0369,
+            "status": "IDENTIFIABLE_ONLY_VS_TEAMMATE",
+            "component_id": 2,
+            "contract_check": {
+              "contract_file": "pkg06_driver_car.json",
+              "valid": true,
+              "missing_contract_fields": [],
+              "missing_envelope_fields": [],
+              "readiness_status": "RESEARCH_ONLY"
+            }
+          }
+        ]
+      }
+    },
+    "PKG-05": {
+      "package": "PKG-05",
+      "readiness_status": "RESEARCH_ONLY",
+      "causal_2022_2024_priors": {
+        "compound_profiles": {
+          "SOFT": {
+            "base_offset_s": -0.124,
+            "deg_mean": 0.1101,
+            "deg_std": 0.05,
+            "cliff_age": 18
+          },
+          "MEDIUM": {
+            "base_offset_s": 0.0,
+            "deg_mean": 0.0266,
+            "deg_std": 0.035,
+            "cliff_age": 28
+          },
+          "HARD": {
+            "base_offset_s": 0.062,
+            "deg_mean": 0.005,
+            "deg_std": 0.025,
+            "cliff_age": 38
+          }
+        },
+        "global_pit_loss_s": 23.231,
+        "global_sc_prob_per_lap": 0.0172
+      },
+      "validation_2025_dry_races": {
+        "n_dry_races": 16,
+        "fia_invalid_controls_rejected": 16,
+        "fia_valid_candidates_evaluated": 112,
+        "risk_neutral_vs_cvar_ranking_divergences": 5,
+        "descriptive_winner_stop_alignment_rn": 10,
+        "descriptive_winner_stop_alignment_cvar": 10,
+        "mean_cvar90_delta_under_rho_0_50_s": 5.711,
+        "note": "Realized winner pit counts depend on endogenous SC timing & traffic; counterfactual rankings require prospective simulator feedback, not post-hoc label fitting."
+      },
+      "per_race_summaries": [
+        {
+          "race_id": "2025-02",
+          "circuit_id": "shanghai",
+          "scheduled_total_laps": 56,
+          "pit_green_prior_s": 25.07,
+          "best_risk_neutral": "1S_M_H_mid",
+          "best_cvar90": "1S_M_H_mid",
+          "cvar_best_expected_s": 5728.88,
+          "realized_winner_stops": 1
+        },
+        {
+          "race_id": "2025-03",
+          "circuit_id": "suzuka",
+          "scheduled_total_laps": 53,
+          "pit_green_prior_s": 23.04,
+          "best_risk_neutral": "1S_M_H_early",
+          "best_cvar90": "1S_M_H_mid",
+          "cvar_best_expected_s": 5236.92,
+          "realized_winner_stops": 1
+        },
+        {
+          "race_id": "2025-04",
+          "circuit_id": "bahrain",
+          "scheduled_total_laps": 57,
+          "pit_green_prior_s": 24.83,
+          "best_risk_neutral": "1S_M_H_mid",
+          "best_cvar90": "1S_M_H_mid",
+          "cvar_best_expected_s": 5634.47,
+          "realized_winner_stops": 2
+        },
+        {
+          "race_id": "2025-05",
+          "circuit_id": "jeddah",
+          "scheduled_total_laps": 50,
+          "pit_green_prior_s": 22.14,
+          "best_risk_neutral": "1S_M_H_early",
+          "best_cvar90": "1S_M_H_early",
+          "cvar_best_expected_s": 4776.63,
+          "realized_winner_stops": 1
+        },
+        {
+          "race_id": "2025-07",
+          "circuit_id": "imola",
+          "scheduled_total_laps": 63,
+          "pit_green_prior_s": 27.68,
+          "best_risk_neutral": "1S_M_H_mid",
+          "best_cvar90": "1S_M_H_mid",
+          "cvar_best_expected_s": 5210.99,
+          "realized_winner_stops": 2
+        },
+        {
+          "race_id": "2025-08",
+          "circuit_id": "monaco",
+          "scheduled_total_laps": 78,
+          "pit_green_prior_s": 18.9,
+          "best_risk_neutral": "2S_M_H_M",
+          "best_cvar90": "2S_M_H_M",
+          "cvar_best_expected_s": 6269.63,
+          "realized_winner_stops": 2
+        },
+        {
+          "race_id": "2025-09",
+          "circuit_id": "catalunya",
+          "scheduled_total_laps": 66,
+          "pit_green_prior_s": 23.7,
+          "best_risk_neutral": "1S_M_H_mid",
+          "best_cvar90": "1S_M_H_mid",
+          "cvar_best_expected_s": 5457.77,
+          "realized_winner_stops": 3
+        },
+        {
+          "race_id": "2025-11",
+          "circuit_id": "red_bull_ring",
+          "scheduled_total_laps": 71,
+          "pit_green_prior_s": 21.29,
+          "best_risk_neutral": "1S_M_H_mid",
+          "best_cvar90": "1S_M_H_mid",
+          "cvar_best_expected_s": 5128.55,
+          "realized_winner_stops": 2
+        },
+        {
+          "race_id": "2025-14",
+          "circuit_id": "hungaroring",
+          "scheduled_total_laps": 70,
+          "pit_green_prior_s": 21.56,
+          "best_risk_neutral": "1S_M_H_mid",
+          "best_cvar90": "1S_M_H_mid",
+          "cvar_best_expected_s": 5962.79,
+          "realized_winner_stops": 1
+        },
+        {
+          "race_id": "2025-15",
+          "circuit_id": "zandvoort",
+          "scheduled_total_laps": 72,
+          "pit_green_prior_s": 23.89,
+          "best_risk_neutral": "1S_M_H_mid",
+          "best_cvar90": "1S_M_H_mid",
+          "cvar_best_expected_s": 5571.62,
+          "realized_winner_stops": 2
+        },
+        {
+          "race_id": "2025-16",
+          "circuit_id": "monza",
+          "scheduled_total_laps": 53,
+          "pit_green_prior_s": 25.54,
+          "best_risk_neutral": "1S_M_H_early",
+          "best_cvar90": "1S_M_H_mid",
+          "cvar_best_expected_s": 4623.21,
+          "realized_winner_stops": 1
+        },
+        {
+          "race_id": "2025-17",
+          "circuit_id": "baku",
+          "scheduled_total_laps": 51,
+          "pit_green_prior_s": 22.79,
+          "best_risk_neutral": "1S_M_H_early",
+          "best_cvar90": "1S_M_H_mid",
+          "cvar_best_expected_s": 5570.1,
+          "realized_winner_stops": 1
+        },
+        {
+          "race_id": "2025-19",
+          "circuit_id": "americas",
+          "scheduled_total_laps": 56,
+          "pit_green_prior_s": 21.14,
+          "best_risk_neutral": "1S_M_H_early",
+          "best_cvar90": "1S_M_H_mid",
+          "cvar_best_expected_s": 5744.59,
+          "realized_winner_stops": 1
+        },
+        {
+          "race_id": "2025-20",
+          "circuit_id": "rodriguez",
+          "scheduled_total_laps": 71,
+          "pit_green_prior_s": 23.73,
+          "best_risk_neutral": "1S_M_H_mid",
+          "best_cvar90": "1S_M_H_mid",
+          "cvar_best_expected_s": 5983.72,
+          "realized_winner_stops": 1
+        },
+        {
+          "race_id": "2025-21",
+          "circuit_id": "interlagos",
+          "scheduled_total_laps": 71,
+          "pit_green_prior_s": 22.64,
+          "best_risk_neutral": "1S_M_H_mid",
+          "best_cvar90": "1S_M_H_mid",
+          "cvar_best_expected_s": 5498.76,
+          "realized_winner_stops": 2
+        },
+        {
+          "race_id": "2025-22",
+          "circuit_id": "vegas",
+          "scheduled_total_laps": 50,
+          "pit_green_prior_s": 24.52,
+          "best_risk_neutral": "1S_M_H_early",
+          "best_cvar90": "1S_M_H_mid",
+          "cvar_best_expected_s": 4966.88,
+          "realized_winner_stops": 1
+        }
+      ],
+      "sample_contract_outputs": [
+        {
+          "contract_id": "APEX-PROPOSED-STRAT-07",
+          "model_version": "pkg05-v4.4-empirical",
+          "readiness_status": "RESEARCH_ONLY",
+          "abstained": false,
+          "abstention_reasons": [],
+          "strategy_id": "1S_M_H_mid",
+          "pit_stops": [
+            [
+              24,
+              "HARD"
+            ]
+          ],
+          "expected_time_s": 5728.884,
+          "var90_s": 5747.08,
+          "cvar90_s": 5757.675,
+          "objective_s": 5737.521,
+          "fia_valid": true,
+          "contract_check": {
+            "contract_file": "pkg05_strategy.json",
+            "valid": true,
+            "missing_contract_fields": [],
+            "missing_envelope_fields": [],
+            "readiness_status": "RESEARCH_ONLY"
+          }
+        },
+        {
+          "contract_id": "APEX-PROPOSED-STRAT-07",
+          "model_version": "pkg05-v4.4-empirical",
+          "readiness_status": "RESEARCH_ONLY",
+          "abstained": false,
+          "abstention_reasons": [],
+          "strategy_id": "1S_M_H_mid",
+          "pit_stops": [
+            [
+              22,
+              "HARD"
+            ]
+          ],
+          "expected_time_s": 5236.923,
+          "var90_s": 5249.999,
+          "cvar90_s": 5255.244,
+          "objective_s": 5242.419,
+          "fia_valid": true,
+          "contract_check": {
+            "contract_file": "pkg05_strategy.json",
+            "valid": true,
+            "missing_contract_fields": [],
+            "missing_envelope_fields": [],
+            "readiness_status": "RESEARCH_ONLY"
+          }
+        }
+      ]
+    },
+    "PKG-07": {
+      "package": "PKG-07",
+      "readiness_status": "RESEARCH_ONLY",
+      "causal_dnf_hazard_per_lap": 0.00262,
+      "early_2025_r1_11": {
+        "n_driver_races": 159,
+        "n_races": 8,
+        "win_brier": {
+          "pkg07": 0.0264,
+          "grid_base_rate": 0.0224
+        },
+        "podium_brier": {
+          "pkg07": 0.0608,
+          "grid_base_rate": 0.0472
+        },
+        "top10_brier": {
+          "pkg07": 0.17,
+          "grid_base_rate": 0.1538
+        },
+        "exp_points_mae": {
+          "pkg07": 3.245,
+          "grid_base_rate": 2.657
+        }
+      },
+      "full_2025_r1_22": {
+        "n_driver_races": 319,
+        "n_races": 16,
+        "win_brier": {
+          "pkg07": 0.0272,
+          "grid_base_rate": 0.0231
+        },
+        "podium_brier": {
+          "pkg07": 0.0838,
+          "grid_base_rate": 0.0555
+        },
+        "top10_brier": {
+          "pkg07": 0.2089,
+          "grid_base_rate": 0.1636
+        },
+        "exp_points_mae": {
+          "pkg07": 4.033,
+          "grid_base_rate": 2.85
+        }
+      },
+      "mean_race_spearman_rho": {
+        "pkg07_sim": 0.5254,
+        "grid_order_baseline": 0.6343
+      },
+      "classification_rule_audit": {
+        "min_lap_fraction": 0.9,
+        "healthy_dry_no_result_prob": 0.0
+      },
+      "sample_contract_outputs": [
+        {
+          "contract_id": "APEX-PROPOSED-SIM-09",
+          "model_version": "pkg07-v4.4-empirical",
+          "readiness_status": "RESEARCH_ONLY",
+          "abstained": false,
+          "abstention_reasons": [],
+          "driver_id": "PIA",
+          "win_prob": 0.54,
+          "podium_prob": 0.7533,
+          "top10_prob": 0.8933,
+          "dnf_prob": 0.1067,
+          "no_result_race_prob": 0.0,
+          "exp_points": 18.553,
+          "contract_check": {
+            "contract_file": "pkg07_race_sim.json",
+            "valid": true,
+            "missing_contract_fields": [],
+            "missing_envelope_fields": [],
+            "readiness_status": "RESEARCH_ONLY"
+          }
+        },
+        {
+          "contract_id": "APEX-PROPOSED-SIM-09",
+          "model_version": "pkg07-v4.4-empirical",
+          "readiness_status": "RESEARCH_ONLY",
+          "abstained": false,
+          "abstention_reasons": [],
+          "driver_id": "RUS",
+          "win_prob": 0.0933,
+          "podium_prob": 0.5867,
+          "top10_prob": 0.8,
+          "dnf_prob": 0.1933,
+          "no_result_race_prob": 0.0,
+          "exp_points": 12.853,
+          "contract_check": {
+            "contract_file": "pkg07_race_sim.json",
+            "valid": true,
+            "missing_contract_fields": [],
+            "missing_envelope_fields": [],
+            "readiness_status": "RESEARCH_ONLY"
+          }
+        }
+      ]
+    }
+  }
+}

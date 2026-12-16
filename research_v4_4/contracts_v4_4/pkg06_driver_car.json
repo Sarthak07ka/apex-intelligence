@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "APEX-PROPOSED-DRIVER-04 (v4.2)",
+  "compatibility_status": "PROPOSED_PENDING_REPO_VERIFICATION",
+  "type": "object",
+  "required": [
+    "driver_id",
+    "effect_pct",
+    "se_pct",
+    "status",
+    "component_id"
+  ]
+}

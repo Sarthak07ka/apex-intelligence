@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "APEX-PROPOSED-OVT-CR-01 (v4.2)",
+  "compatibility_status": "PROPOSED_PENDING_REPO_VERIFICATION",
+  "type": "object",
+  "required": [
+    "abstained",
+    "abstention_reasons",
+    "mode",
+    "effective_horizon_laps",
+    "horizons"
+  ]
+}

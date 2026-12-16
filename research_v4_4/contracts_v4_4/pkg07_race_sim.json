@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "APEX-PROPOSED-SIM-09 (v4.2)",
+  "compatibility_status": "PROPOSED_PENDING_REPO_VERIFICATION",
+  "type": "object",
+  "required": [
+    "driver_id",
+    "win_prob",
+    "podium_prob",
+    "top10_prob",
+    "dnf_prob",
+    "no_result_race_prob",
+    "exp_points"
+  ]
+}

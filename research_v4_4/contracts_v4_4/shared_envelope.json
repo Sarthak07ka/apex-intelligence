@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "APEX Shared Scientific Envelope (v4.2)",
+  "type": "object",
+  "required": [
+    "contract_id",
+    "model_version",
+    "readiness_status",
+    "abstained",
+    "abstention_reasons"
+  ],
+  "properties": {
+    "contract_id": {
+      "type": "string"
+    },
+    "model_version": {
+      "type": "string"
+    },
+    "readiness_status": {
+      "type": "string",
+      "enum": [
+        "EXPERIMENTAL",
+        "RESEARCH_ONLY",
+        "FAILED_VALIDATION",
+        "INDEPENDENTLY_VALIDATED",
+        "OPERATIONALLY_APPROVED"
+      ]
+    },
+    "abstained": {
+      "type": "boolean"
+    },
+    "abstention_reasons": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

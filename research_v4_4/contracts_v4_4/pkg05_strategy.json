@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "APEX-PROPOSED-STRAT-07 (v4.2)",
+  "compatibility_status": "PROPOSED_PENDING_REPO_VERIFICATION",
+  "type": "object",
+  "required": [
+    "strategy_id",
+    "pit_stops",
+    "expected_time_s",
+    "var90_s",
+    "cvar90_s",
+    "objective_s",
+    "fia_valid"
+  ]
+}
