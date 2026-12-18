@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Path as PathParam, Query
 
 from apex.api.deps import sanitize_nonfinite_json
 from apex.config import settings
@@ -98,7 +98,9 @@ def lap_catalogue(season: int, round_number: int, session: Session = "R"):
     identity = [str(path), season, round_number, session]
     rows = store.query("""
         WITH available AS (
-            SELECT driver_code, lap_number, count(*) AS samples
+            SELECT driver_code, lap_number, count(*) AS samples,
+                   min(session_time_s) FILTER (WHERE session_time_s >= 0 AND isfinite(x) AND isfinite(y))
+                       AS first_position_time_s
             FROM read_parquet(?, hive_partitioning=false)
             WHERE season = ? AND round_number = ? AND session_code = ?
               AND driver_code IS NOT NULL AND lap_number > 0
@@ -114,7 +116,7 @@ def lap_catalogue(season: int, round_number: int, session: Session = "R"):
             GROUP BY driver_code, lap_number
         )
         SELECT driver_code || '-' || lap_number AS id, driver_code AS driver, lap_number AS lap,
-               compound, age, lapTime, samples
+               compound, age, lapTime, samples, first_position_time_s
         FROM available LEFT JOIN meta USING (driver_code, lap_number)
         ORDER BY driver_code, lap_number LIMIT 3000
         """, [*identity, season, round_number, session])
@@ -289,6 +291,39 @@ def prediction_evidence():
         }
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         raise HTTPException(503, "Archived development evaluation is unavailable.")
+
+
+@router.get("/races/{season}/{round_number}/tyre-encounters")
+def tyre_encounters(season: int, round_number: int):
+    store, _ = race_archive(season, round_number)
+    rows = store.query("""
+        SELECT encounter_id, attacker, defender, lap_start, event_class,
+               attacker_compound, defender_compound, attacker_tyre_age, defender_tyre_age,
+               CAST(FLOOR((ROW_NUMBER() OVER (ORDER BY start_time_s NULLS LAST,
+                    encounter_id, attacker) - 1) / 50) AS INTEGER) * 50 AS event_page
+        FROM competitive_encounters WHERE season = ? AND round_number = ?
+        ORDER BY start_time_s NULLS LAST, encounter_id, attacker LIMIT 5001
+        """, [season, round_number])
+    if len(rows) > 5000:
+        raise HTTPException(422, "Race exceeds the bounded encounter analysis capacity.")
+    return {"rows": rows, "source": "Stored detector encounters and their recorded start-lap tyre context."}
+
+
+@router.get("/research/archived-points/{season}")
+def archived_points(season: Annotated[int, PathParam(ge=2022, le=2025)]):
+    store = archive()
+    rounds = [round_number for year, round_number in store.races if year == season]
+    rows = store.query("""
+        SELECT r.round_number, r.race_name, s.session_code, s.driver_code, s.driver_name,
+               s.constructor_name, s.points
+        FROM session_results s JOIN races r USING (season, round_number)
+        WHERE r.season = ? AND r.round_number IN (SELECT unnest(?::INTEGER[]))
+          AND s.session_code IN ('R','S') AND s.driver_code IS NOT NULL
+        ORDER BY r.round_number, s.session_code, s.driver_code
+        """, [season, rounds])
+    return sanitize_nonfinite_json({"rows": rows, "season": season,
+            "catalogued_rounds": len(rounds),
+            "source": "Recorded race and sprint result points in the local development archive."})
 
 
 @router.get("/scientific-evidence")

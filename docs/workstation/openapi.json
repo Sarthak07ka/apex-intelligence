@@ -514,6 +514,97 @@
                 }
             }
         },
+        "/api/v1/workstation/races/{season}/{round_number}/tyre-encounters": {
+            "get": {
+                "tags": [
+                    "workstation"
+                ],
+                "summary": "Tyre Encounters",
+                "operationId": "tyre_encounters_api_v1_workstation_races__season___round_number__tyre_encounters_get",
+                "parameters": [
+                    {
+                        "name": "season",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "title": "Season"
+                        }
+                    },
+                    {
+                        "name": "round_number",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "title": "Round Number"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful Response",
+                        "content": {
+                            "application/json": {
+                                "schema": {}
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HTTPValidationError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/workstation/research/archived-points/{season}": {
+            "get": {
+                "tags": [
+                    "workstation"
+                ],
+                "summary": "Archived Points",
+                "operationId": "archived_points_api_v1_workstation_research_archived_points__season__get",
+                "parameters": [
+                    {
+                        "name": "season",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 2025,
+                            "minimum": 2022,
+                            "title": "Season"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful Response",
+                        "content": {
+                            "application/json": {
+                                "schema": {}
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HTTPValidationError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/workstation/scientific-evidence": {
             "get": {
                 "tags": [

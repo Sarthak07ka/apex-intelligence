@@ -95,3 +95,35 @@ def test_aggregate_evidence_fails_closed_on_relabelled_evaluation_scope(tmp_path
     with TestClient(app) as client:
         assert client.get("/api/v1/workstation/prediction-evidence").status_code == 503
         assert client.get("/api/v1/workstation/scientific-evidence").status_code == 503
+
+
+def test_points_and_tyre_encounters_stay_within_race_manifest(tmp_path, monkeypatch):
+    (tmp_path / "manifest.json").write_text(json.dumps({"version": 1, "races": [
+        {"season": 2025, "round_number": 1}, {"season": 2025, "round_number": 23},
+    ]}))
+    with duckdb.connect(str(tmp_path / "workstation.duckdb")) as connection:
+        connection.execute("""
+            CREATE TABLE races AS SELECT 2025 season, 1 AS round_number, 'Development' race_name
+                UNION ALL SELECT 2025, 2, 'Not materialized in manifest'
+                UNION ALL SELECT 2025, 23, 'Sealed test fixture';
+            CREATE TABLE session_results AS SELECT 2025 season, round_number, 'R' session_code,
+                'VER' driver_code, 'Driver' driver_name, 'Team' constructor_name, 25.0 points
+                FROM races;
+            CREATE TABLE competitive_encounters AS SELECT 'TEST-' || i encounter_id, 2025 season,
+                1 AS round_number, 'AAA' attacker, 'BBB' defender, 10 lap_start,
+                'SUCCESSFUL_DEFENCE' event_class, 'SOFT' attacker_compound, 'HARD' defender_compound,
+                2 attacker_tyre_age, 8 defender_tyre_age, i start_time_s FROM range(51) t(i);
+            INSERT INTO competitive_encounters SELECT 'SEALED', 2025, 23, 'AAA', 'BBB', 10,
+                'CONVERTED_PASS', 'SOFT', 'HARD', 2, 8, 0;
+        """)
+    monkeypatch.setattr(settings, "apex_workstation_dir", tmp_path)
+    with TestClient(app) as client:
+        base = "/api/v1/workstation"
+        points = client.get(base + "/research/archived-points/2025").json()
+        assert points["catalogued_rounds"] == 1
+        assert [(row["round_number"], row["points"]) for row in points["rows"]] == [(1, 25.0)]
+        rows = client.get(base + "/races/2025/1/tyre-encounters").json()["rows"]
+        assert len(rows) == 51
+        assert rows[49]["event_page"] == 0
+        assert rows[50]["event_page"] == 50
+        assert client.get(base + "/races/2025/23/tyre-encounters").status_code == 404
