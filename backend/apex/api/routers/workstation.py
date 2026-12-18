@@ -1,0 +1,220 @@
+"""Bounded historical queries for the development workstation."""
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+from typing import Annotated
+
+from fastapi import APIRouter, HTTPException, Query
+
+from apex.api.deps import sanitize_nonfinite_json
+from apex.config import settings
+from apex.db.workstation_archive import WorkstationArchive, permitted_race
+
+router = APIRouter(prefix="/api/v1/workstation", tags=["workstation"])
+Session = Annotated[str, Query(pattern=r"^(R|Q|S|SQ|FP[123])$")]
+EVENT_TABLES = {
+    "control": ("race_control", "category, flag, lap_number, event_time_s, message, source", "session_code = 'R'"),
+    "passes": ("overtakes", "overtake_id, attacker, defender, lap_number, event_time_s, event_class, is_genuine_on_track, confidence, origin_corner, completion_corner, autopsy_json", "TRUE"),
+    "encounters": ("competitive_encounters", "encounter_id, attacker, defender, lap_start, lap_end, start_time_s AS event_time_s, event_class, min_gap_s, origin_corner, conversion_corner, evidence_json", "TRUE"),
+    "incidents": ("incidents", "incident_id, driver_code, lap_number, event_time_s, incident_type, severity, corner_number, evidence_text, source", "session_code = 'R'"),
+}
+
+
+def archive() -> WorkstationArchive:
+    if settings.apex_workstation_dir:
+        try:
+            return WorkstationArchive(Path(settings.apex_workstation_dir))
+        except (FileNotFoundError, ValueError):
+            pass
+    raise HTTPException(503, "Development archive is not available. Prepare a workstation snapshot first.")
+
+
+def race_archive(season: int, round_number: int):
+    if not permitted_race(season, round_number):
+        raise HTTPException(404, "Race outside the development archive.")
+    store = archive()
+    race = store.races.get((season, round_number))
+    if not race:
+        raise HTTPException(404, "Race unavailable in the development archive.")
+    return store, race
+
+
+@router.get("/races")
+def list_races():
+    store = archive()
+    return {"scope": "Development archive", "races": [
+        {**{k: v for k, v in race.items() if k != "registration"},
+         "has_geometry": bool(race["registration"])}
+        for race in store.races.values()
+    ]}
+
+
+@router.get("/races/{season}/{round_number}")
+def race_overview(season: int, round_number: int):
+    store, race = race_archive(season, round_number)
+    params = [season, round_number]
+    results = store.query("""
+        SELECT driver_code, driver_name, constructor_name, grid_position, position,
+               laps_completed, status, time_text, source
+        FROM session_results WHERE season = ? AND round_number = ? AND session_code = 'R'
+        ORDER BY position NULLS LAST, driver_code
+        """, params)
+    laps = store.query("""
+        SELECT driver_code, lap_number, position, stint, compound, tyre_life,
+               lap_time_ms, track_status, is_pit_in_lap, is_pit_out_lap
+        FROM laps WHERE season = ? AND round_number = ? AND session_code = 'R'
+        ORDER BY driver_code, lap_number LIMIT 5000
+        """, params)
+    sessions = store.query("""
+        SELECT session_code, session_name, status, source FROM sessions
+        WHERE season = ? AND round_number = ? ORDER BY session_date_utc
+        """, params)
+    return sanitize_nonfinite_json({**race, "results": results, "laps": laps, "sessions": sessions})
+
+
+@router.get("/races/{season}/{round_number}/events/{kind}")
+def race_events(season: int, round_number: int, kind: str, offset: Annotated[int, Query(ge=0, le=10000)] = 0):
+    store, _ = race_archive(season, round_number)
+    if kind not in EVENT_TABLES:
+        raise HTTPException(404, "Unknown event collection.")
+    table, columns, eligibility = EVENT_TABLES[kind]
+    rows = store.query(f"""
+        SELECT {columns} FROM {table} WHERE season = ? AND round_number = ? AND {eligibility}
+        ORDER BY event_time_s NULLS LAST, 1, 2 LIMIT 51 OFFSET ?
+        """,
+        [season, round_number, offset])
+    return sanitize_nonfinite_json({"rows": rows[:50], "next_offset": offset + 50 if len(rows) > 50 else None})
+
+
+@router.get("/races/{season}/{round_number}/laps")
+def lap_catalogue(season: int, round_number: int, session: Session = "R"):
+    store, race = race_archive(season, round_number)
+    path = store.partition(season, round_number, session)
+    bounds = None
+    if not path:
+        return {"race": race["name"], "session": session, "laps": [], "bounds": bounds}
+    identity = [str(path), season, round_number, session]
+    rows = store.query("""
+        WITH available AS (
+            SELECT driver_code, lap_number, count(*) AS samples
+            FROM read_parquet(?, hive_partitioning=false)
+            WHERE season = ? AND round_number = ? AND session_code = ?
+              AND driver_code IS NOT NULL AND lap_number > 0
+              AND isfinite(distance_m) AND isfinite(session_time_s)
+            GROUP BY driver_code, lap_number
+            HAVING count(DISTINCT distance_m) >= 2 AND count(*) <= 3000
+        ), meta AS (
+            SELECT driver_code, lap_number,
+                   CASE WHEN count(DISTINCT compound)=1 THEN min(compound) END AS compound,
+                   CASE WHEN count(DISTINCT tyre_life)=1 THEN min(tyre_life) END AS age,
+                   CASE WHEN count(DISTINCT lap_time_ms)=1 THEN min(lap_time_ms) END AS lapTime
+            FROM laps WHERE season = ? AND round_number = ? AND session_code = ?
+            GROUP BY driver_code, lap_number
+        )
+        SELECT driver_code || '-' || lap_number AS id, driver_code AS driver, lap_number AS lap,
+               compound, age, lapTime, samples
+        FROM available LEFT JOIN meta USING (driver_code, lap_number)
+        ORDER BY driver_code, lap_number LIMIT 3000
+        """, [*identity, season, round_number, session])
+    bounds = store.query("""
+        SELECT greatest(0, min(session_time_s)) AS start_s, max(session_time_s) AS end_s,
+               min(x) AS x_min, max(x) AS x_max, min(y) AS y_min, max(y) AS y_max
+        FROM read_parquet(?, hive_partitioning=false)
+        WHERE season = ? AND round_number = ? AND session_code = ?
+          AND session_time_s >= 0 AND isfinite(session_time_s) AND isfinite(x) AND isfinite(y)
+        """, identity)[0]
+    return sanitize_nonfinite_json({"race": race["name"], "session": session, "laps": rows, "bounds": bounds})
+
+
+@router.get("/races/{season}/{round_number}/telemetry")
+def lap_telemetry(season: int, round_number: int,
+                  laps: Annotated[list[str], Query(min_length=1, max_length=3)],
+                  session: Session = "R"):
+    store, race = race_archive(season, round_number)
+    path = store.partition(season, round_number, session)
+    if not path:
+        raise HTTPException(404, "Telemetry unavailable for this session.")
+    if len(set(laps)) != len(laps):
+        raise HTTPException(422, "Select distinct laps.")
+    selections = [re.fullmatch(r"([A-Z0-9]{2,5})-([1-9][0-9]{0,2})", lap) for lap in laps]
+    if not all(selections):
+        raise HTTPException(422, "Invalid driver and lap identifier.")
+    traces = []
+    for match in selections:
+        assert match is not None
+        driver, lap_text = match.groups()
+        lap = int(lap_text)
+        values = store.query("""
+            SELECT session_time_s, distance_m, x, y, speed_kmh, throttle_pct, brake, provenance_source
+            FROM read_parquet(?, hive_partitioning=false)
+            WHERE season = ? AND round_number = ? AND session_code = ?
+              AND driver_code = ? AND lap_number = ?
+              AND isfinite(session_time_s) AND isfinite(distance_m)
+            ORDER BY session_time_s, distance_m LIMIT 3001
+            """, [str(path), season, round_number, session, driver, lap])
+        if len(values) < 2:
+            raise HTTPException(404, f"Insufficient samples for {driver}, lap {lap}.")
+        if len(values) > 3000:
+            raise HTTPException(422, f"Lap {lap} exceeds the safe sample limit.")
+        meta = store.query("""
+            SELECT CASE WHEN count(DISTINCT compound)=1 THEN min(compound) END AS compound,
+                   CASE WHEN count(DISTINCT tyre_life)=1 THEN min(tyre_life) END AS age,
+                   CASE WHEN count(DISTINCT lap_time_ms)=1 THEN min(lap_time_ms) END AS lapTime
+            FROM laps WHERE season = ? AND round_number = ? AND session_code = ?
+              AND driver_code = ? AND lap_number = ?
+            """, [season, round_number, session, driver, lap])[0]
+        traces.append({"id": f"{driver}-{lap}", "driver": driver, "lap": lap, **meta,
+                       "rows": [list(row.values()) for row in values]})
+    return sanitize_nonfinite_json({
+        "race": race["name"], "season": season, "round": round_number, "session": session,
+        "source": "APEX development snapshot · archived telemetry",
+        "geometry": [], "corners": [], **(race["registration"] or {}), "traces": traces,
+    })
+
+
+@router.get("/races/{season}/{round_number}/replay")
+def replay_samples(season: int, round_number: int,
+                   start_s: Annotated[float, Query(ge=0, le=43200)],
+                   duration_s: Annotated[int, Query(ge=1, le=90)] = 45, session: Session = "R"):
+    store, _ = race_archive(season, round_number)
+    path = store.partition(season, round_number, session)
+    if not path:
+        raise HTTPException(404, "Location telemetry unavailable for this session.")
+    # One stored location nearest the end of each one-second bin, retaining actual timestamps.
+    rows = store.query("""
+        WITH positions AS (
+            SELECT session_time_s AS t, driver_code AS driver, min(lap_number) AS lap,
+                   min(x) AS x, min(y) AS y,
+                   CASE WHEN count(DISTINCT speed_kmh)=1 THEN min(speed_kmh) END AS speed,
+                   CASE WHEN count(DISTINCT provenance_source)=1 THEN min(provenance_source)
+                        ELSE 'mixed archive sources' END AS source
+            FROM read_parquet(?, hive_partitioning=false)
+            WHERE season = ? AND round_number = ? AND session_code = ?
+              AND session_time_s >= ? AND session_time_s < ?
+              AND driver_code IS NOT NULL AND isfinite(x) AND isfinite(y)
+              AND provenance_source IN ('pos', 'car_pos', 'interpolation')
+            GROUP BY session_time_s, driver_code
+            HAVING count(DISTINCT (x,y)) = 1
+        )
+        SELECT floor(t - ?) AS frame, t, driver, lap, x, y, speed, source
+        FROM positions
+        QUALIFY row_number() OVER (PARTITION BY frame, driver ORDER BY t DESC) = 1
+        ORDER BY frame, driver LIMIT 3600
+        """, [str(path), season, round_number, session, start_s, start_s + duration_s, start_s])
+    frames = [[] for _ in range(duration_s)]
+    for row in rows:
+        frames[int(row.pop("frame"))].append(row)
+    return sanitize_nonfinite_json({"start_s": start_s, "end_s": start_s + duration_s,
+                                    "frame_seconds": 1, "frames": frames})
+
+
+@router.get("/readiness")
+def model_readiness():
+    registry = settings.apex_registry_dir / "model_readiness.json"
+    try:
+        data = json.loads(registry.read_text())
+        return {"independent_approval": data["independent_approval"], "models": data["targets"]}
+    except (OSError, ValueError, KeyError):
+        raise HTTPException(503, "Model readiness evidence is unavailable.")

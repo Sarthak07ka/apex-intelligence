@@ -364,3 +364,13 @@
   .rl-inspector th:first-child { width: 39%; }
   .rl-inspector td { white-space: normal; overflow-wrap: anywhere; }
 }
+
+.rl-lap-slot { grid-template-columns:auto minmax(0,1fr) auto; }
+.rl-slot-fields { display:flex; align-items:center; min-width:0; gap:4px; }
+.rl-slot-fields select { width:auto; max-width:100%; }
+.rl-slot-fields select:first-child { padding-right:5px; border-right:1px solid var(--rl-border); }
+.rl-slot-fields select:only-child { border-right:0; }
+.rl-slot-fields svg { flex:none; color:var(--rl-muted); pointer-events:none; }
+@media(max-width:1190px) and (min-width:581px), (max-width:340px) {
+  .rl-lap-slot { grid-template-columns:auto minmax(0,1fr); }
+}

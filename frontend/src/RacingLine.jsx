@@ -2,6 +2,7 @@ import React, {useEffect, useId, useMemo, useRef, useState} from 'react';
 import {ChevronDown, Crosshair, Layers3, Minus, Plus, RotateCcw} from 'lucide-react';
 import {connected, elapsedAt, finite, nearest, prepareTrace, summarize} from './racingLineData.js';
 import './racing-line.css';
+import {archiveSelection, racePath, useWorkstation} from './WorkstationData.js';
 
 const slotLetters = ['A', 'B', 'C'];
 const colors = ['#77e2cb', '#f4bc79', '#bbb1ff'];
@@ -15,7 +16,7 @@ const channels = [
 ];
 const format = (value, digits = 0) => finite(value) ? value.toFixed(digits) : '—';
 const distanceLabel = value => `${format(value / 1000, 2)} km`;
-const lapLabel = trace => `${trace.driver} · Lap ${trace.lap} · ${trace.compound || 'Unknown tyre'}`;
+const lapLabel = trace => `Lap ${trace.lap} · ${trace.compound || 'Unknown tyre'}`;
 
 function lapTime(ms) {
   if (!finite(ms)) return '—';
@@ -24,9 +25,9 @@ function lapTime(ms) {
   return `${minutes}:${seconds}`;
 }
 
-function MapLegend({layer, traces}) {
+function MapLegend({layer, traces, registered}) {
   if (layer === 'drivers') return <div className="rl-legend-items">
-    <span><i className="rl-route-key"/>Registered route</span>
+    {registered ? <span><i className="rl-route-key"/>Registered route</span> : <span>Sampled locations · route unavailable</span>}
     {traces.map(trace => <span key={trace.slot}><i style={{'--key':trace.color}}/>
       {trace.driver} L{trace.lap}</span>)}
   </div>;
@@ -125,11 +126,13 @@ function CircuitMap({data, traces, cursor, range, layer, setLayer, anchor, selec
   const [panning, setPanning] = useState(false);
   const svg = useRef(null);
   const plane = useRef(null);
-  const xs = data.geometry.map(p => p.x);
-  const ys = data.geometry.map(p => p.y);
+  const coordinates = data.geometry.length ? data.geometry : traces.flatMap(trace => trace.samples
+    .filter(p => finite(p.x) && finite(p.y)));
+  const xs = coordinates.length ? coordinates.map(p => p.x) : [0,1];
+  const ys = coordinates.length ? coordinates.map(p => p.y) : [0,1];
   const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
   const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
-  const scale = Math.min(550 / (Math.max(...ys) - Math.min(...ys)), 300 / (Math.max(...xs) - Math.min(...xs)));
+  const scale = Math.min(550 / Math.max(1, Math.max(...ys) - Math.min(...ys)), 300 / Math.max(1, Math.max(...xs) - Math.min(...xs)));
   // Rotate the source plane for a landscape view while preserving its aspect ratio.
   const xy = p => [(p.y - cy) * scale + 330, (p.x - cx) * scale + 185];
   const coords = event => {
@@ -235,24 +238,36 @@ function CircuitMap({data, traces, cursor, range, layer, setLayer, anchor, selec
       </g>
     </svg>
     <div className="rl-map-legend">
-      <MapLegend layer={layer} traces={traces}/>
+      <MapLegend layer={layer} traces={traces} registered={Boolean(data.geometry.length)}/>
       {anchor && <span className="rl-map-focus" key={anchor}>Turn {anchor} selected</span>}
     </div>
   </section>;
 }
 
-export default function RacingLine() {
-  const [archive, setArchive] = useState(null);
-  const [error, setError] = useState('');
+export default function RacingLine({race = null, session = 'R', initialLap = '', initialCorner = ''}) {
+  const [extract, setExtract] = useState(null);
+  const [extractError, setExtractError] = useState('');
   const [retry, setRetry] = useState(0);
-  const [slots, setSlots] = useState(['VER-10','PER-10','']);
+  const [slots, setSlots] = useState(initialLap ? [initialLap,'',''] : []);
   const [layer,setLayer] = useState('drivers');
   const [window,setWindow] = useState(null);
   const [cursor,setCursor] = useState(0);
   const [anchor,setAnchor] = useState('');
+  const initialAnchorApplied = useRef(false);
+  const path = racePath(race);
+  const catalogue = useWorkstation(path && `${path}/laps?session=${session}`, retry);
+  const available = path ? catalogue.data?.laps ?? [] : extract?.traces ?? [];
+  const selected = archiveSelection(available, slots);
+  const query = new URLSearchParams({session});
+  selected.filter(Boolean).forEach(id => query.append('laps',id));
+  const live = useWorkstation(path && selected.some(Boolean) && `${path}/telemetry?${query}`, retry);
+  const sourceData = path ? live.data : extract;
+  const archive = useMemo(() => sourceData ? {...sourceData,traces:sourceData.traces.map(prepareTrace)} : null, [sourceData]);
+  const error = path ? catalogue.error || live.error : extractError;
   useEffect(() => {
+    if (path) return;
     const controller = new AbortController();
-    setError('');
+    setExtractError('');
     fetch(import.meta.env.BASE_URL + 'archive/bahrain-2024-racing-line.json', {signal:controller.signal})
       .then(response => {
         if (!response.ok) throw Error('The historical data extract could not be loaded.');
@@ -260,15 +275,15 @@ export default function RacingLine() {
       })
       .then(data => {
         if (!data.traces?.length || !data.geometry?.length) throw Error('The extract is missing geometry or telemetry.');
-        setArchive({...data,traces:data.traces.map(prepareTrace)});
+        if (!controller.signal.aborted) setExtract(data);
       })
-      .catch(error => {if (error.name !== 'AbortError') setError(error.message);});
+      .catch(error => {if (!controller.signal.aborted) setExtractError(error.message);});
     return () => controller.abort();
-  }, [retry]);
+  }, [retry,path]);
   const traces = useMemo(() => {
     if (!archive) return [];
-    const reference = archive.traces.find(trace => trace.id === slots[0]);
-    return slots.flatMap((id, slot) => {
+    const reference = archive.traces.find(trace => trace.id === selected[0]) ?? archive.traces[0];
+    return selected.flatMap((id, slot) => {
       const trace = archive.traces.find(item => item.id === id);
       if (!trace) return [];
       return [{...trace, slot, color:colors[slot], samples:trace.samples.map(point => {
@@ -276,11 +291,17 @@ export default function RacingLine() {
         return {...point, delta: referenceTime === null ? null : point.t - referenceTime};
       })}];
     });
-  }, [archive,slots]);
-  if (!archive) return <div className="rl-workbench"><h1>Racing Line Analysis</h1>
-    <p role="status">{error || 'Loading historical laps…'}</p>
+  }, [archive,selected[0],selected[1],selected[2]]);
+  useEffect(() => {
+    if (archive && initialCorner && !initialAnchorApplied.current) {
+      initialAnchorApplied.current = true;
+      selectCorner(initialCorner);
+    }
+  }, [archive, initialCorner]);
+  if (!available.length) return <div className="rl-workbench"><h1>Racing Line Analysis</h1>
+    <p role="status">{error || (catalogue.data ? 'Lap telemetry is unavailable for this session.' : 'Loading historical laps…')}</p>
     {error && <button onClick={() => setRetry(x => x + 1)}>Retry</button>}</div>;
-  const maximum = Math.floor(Math.max(...traces.map(trace => trace.samples.at(-1)?.d || 0)));
+  const maximum = Math.floor(Math.max(1,...traces.map(trace => trace.samples.at(-1)?.d || 0)));
   const range = window ?? [0, maximum];
   const updateBoundary = (index, value) => {
     if (!finite(value) || value === Math.round(range[index])) return;
@@ -289,7 +310,13 @@ export default function RacingLine() {
       : Math.max(bounds[0] + 1, Math.min(maximum, value));
     setAnchor(''); setWindow(bounds);
   };
-  const activeCorner = archive.corners.find(c => `${c.number}${c.letter || ''}` === anchor);
+  function changeLap(index,next) {
+    if (next && selected.some((item,slot) => slot !== index && item === next)) return;
+    setSlots(selected.map((item,slot) => slot === index ? next : item));
+    resetWindow(); setCursor(0);
+  }
+  const drivers = [...new Set(available.map(item => item.driver))];
+  const activeCorner = archive?.corners.find(c => `${c.number}${c.letter || ''}` === anchor);
   function anchorPoint(corner) {
     if (!corner) return null;
     return traces[0].samples.filter(p => finite(p.x) && finite(p.y)).reduce((best,p) => {
@@ -298,7 +325,8 @@ export default function RacingLine() {
     },null);
   }
   function selectCorner(name) {
-    const corner = archive.corners.find(c => `${c.number}${c.letter || ''}` === name);
+    const corner = archive?.corners.find(c => `${c.number}${c.letter || ''}` === name);
+    if (!corner) return;
     setAnchor(name);
     const point = anchorPoint(corner);
     if (point) {
@@ -314,34 +342,47 @@ export default function RacingLine() {
     <div className="rl-title">
       <div>
         <h1>Racing Line Analysis</h1>
-        <p>{archive.race} <span aria-hidden="true">/</span> {archive.season} <span aria-hidden="true">/</span> {archive.session}</p>
+        <p>{archive?.race ?? race?.name} <span aria-hidden="true">/</span> {archive?.season ?? race?.season} <span aria-hidden="true">/</span> {session === 'R' ? 'Race' : session}</p>
       </div>
       <span className="rl-source"><i/> Historical archive</span>
     </div>
     <div className="rl-controls" aria-label="Lap comparison">
-      {slots.map((id,index) => {
-        const trace = archive.traces.find(item => item.id === id);
+      {selected.map((id,index) => {
+        const trace = available.find(item => item.id === id);
         const label = ['Reference lap','Comparison lap','Optional lap'][index];
-        return <label className="rl-lap-slot" key={index} style={{'--slot':colors[index]}}>
+        const usedByOtherSlot = item => selected.some((slot,i) => i !== index && slot === item.id);
+        const driverLaps = available.filter(item => item.driver === trace?.driver);
+        return <div className="rl-lap-slot" key={index} style={{'--slot':colors[index]}}>
           <span className="rl-slot-id" aria-hidden="true">{slotLetters[index]}</span>
-          <span className="rl-slot-control"><span>{label}</span>
-            <select aria-label={label} value={id} onChange={event => {
-              const next = event.currentTarget.value;
-              if (next && slots.some((item,slot) => slot !== index && item === next)) return;
-              setSlots(items => items.map((item,slot) => slot === index ? next : item));
-              resetWindow(); setCursor(0);
-            }}>
-              {index > 0 && <option value="">{index === 2 ? 'Add a third lap' : 'None'}</option>}
-              {archive.traces.map(item => <option key={item.id} value={item.id}
-                disabled={slots.some((slot,i) => i !== index && slot === item.id)}>{lapLabel(item)}</option>)}
-            </select>
-          </span>
+          <div className="rl-slot-control">
+            <span>{label}</span>
+            <div className="rl-slot-fields">
+              <select aria-label={`${label} driver`} value={trace?.driver || ''} onChange={event => {
+                const driver = event.currentTarget.value;
+                const options = available.filter(item => item.driver === driver && !usedByOtherSlot(item));
+                const matching = options.find(item => item.lap === trace?.lap) ?? options.find(item => item.lap === 10) ?? options[0];
+                changeLap(index,matching?.id ?? '');
+              }}>
+                {index > 0 && <option value="">{index === 2 ? 'Add driver' : 'None'}</option>}
+                {drivers.map(driver => <option key={driver} value={driver}
+                  disabled={!available.some(item => item.driver === driver && !usedByOtherSlot(item))}>{driver}</option>)}
+              </select>
+              {trace && <><select aria-label={label} value={id} onChange={event => changeLap(index,event.currentTarget.value)}>
+                {driverLaps.map(item => <option key={item.id} value={item.id} disabled={usedByOtherSlot(item)}>{lapLabel(item)}</option>)}
+              </select><ChevronDown size={12} aria-hidden="true"/></>}
+            </div>
+          </div>
           {trace && <span className="rl-lap-time" title="Recorded lap time">{lapTime(trace.lapTime)}</span>}
-          <ChevronDown size={14} aria-hidden="true"/>
-        </label>;
+        </div>;
       })}
     </div>
-    <div className="rl-analysis">
+    {initialLap && !available.some(item => item.id === initialLap) && <p className="desk-footnote">
+      The requested lap {initialLap} is unavailable. The selectors show laps with archive samples.
+    </p>}
+    {!archive && <div className="desk-empty" role="status">
+      {error || 'Loading selected lap samples…'} {error && <button onClick={() => setRetry(x => x + 1)}>Retry</button>}
+    </div>}
+    {archive && <><div className="rl-analysis">
       <CircuitMap data={archive} {...{traces,cursor,range,layer,setLayer,anchor,selectCorner}} onCursor={setCursor}/>
       <section className="rl-telemetry">
         <div className="rl-panel-head"><div><h2>Linked telemetry</h2>
@@ -354,7 +395,7 @@ export default function RacingLine() {
           return <div key={trace.slot}><strong style={{color:trace.color}}>{trace.driver} L{trace.lap}</strong>
             {sample ? <><span>{format(sample.speed)} km/h</span><span>{format(sample.throttle)}%</span>
               <span>{trace.slot > 0 ? `Δ ${format(sample.delta,2)} s` : 'Reference'}</span><span>Brake {sample.brake === 1 ? 'on' : sample.brake === 0 ? 'off' : '—'}</span>
-              <small>{sample.source === 'interpolation' ? 'Interpolated' : sample.source === 'car_pos' ? 'Archived · aligned channels' : sample.source || 'Source unavailable'} · {format(sample.d)} m</small></>
+              <small>{sample.source === 'interpolation' ? 'Interpolated' : sample.source === 'car_pos' ? 'Archived · aligned channels' : sample.source === 'pos' ? 'Position stream · other channels may be aligned' : sample.source === 'car' ? 'Car stream · position may be aligned' : sample.source || 'Source unavailable'} · {format(sample.d)} m</small></>
               : <span>Unavailable near cursor</span>}</div>;
         })}</div>
         <div className="rl-charts">{channels.map(channel => <Chart key={channel[0]} {...{channel,traces,range,cursor}}
@@ -398,9 +439,9 @@ export default function RacingLine() {
       </section>
     </div>
     <details className="rl-method"><summary>Sources and measurement limits</summary>
-      <p>{archive.source}. Registered geometry: {archive.geometrySource}, layout {archive.layout}. Line widths are visual only. Archive position traces cannot resolve precise lateral positioning, track boundaries, or physical apexes.</p>
+      <p>{archive.source}. {archive.geometrySource ? `Registered geometry: ${archive.geometrySource}, layout ${archive.layout}.` : 'Registered geometry is unavailable for this season.'} Line widths are visual only. Archive position traces cannot resolve precise lateral positioning, track boundaries, or physical apexes.</p>
       <p>Distance and elapsed time start at each lap’s first retained sample. Elapsed delta uses bounded interpolation to compare sample-relative elapsed times at the same travelled distance. It is an approximate comparison and can include start-sample offsets.</p>
       <p>Archived channels may already be aligned by the ingestion pipeline. Dashed map segments flag explicitly interpolated archive rows. The corner window uses the reference lap sample nearest the registered anchor, and comparisons use its approximate travelled distance. Chart and map links stop across large gaps. Brake is binary. The first off-to-on interval gives a bracket, with no estimate of pedal pressure or exact onset.</p>
-    </details>
+    </details></>}
   </article>;
 }
