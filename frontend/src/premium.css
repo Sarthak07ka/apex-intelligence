@@ -21,3 +21,25 @@ header{height:58px;border-bottom-color:var(--apex-rule);padding:0 30px;backgroun
 @media(prefers-reduced-motion:no-preference){.flagship>section,.panel{animation:apex-enter .24s ease-out both}@keyframes apex-enter{from{opacity:.6;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}}
 :focus-visible{outline:2px solid #f8b291!important;outline-offset:4px!important}
 .intelligence,.intel-grid,.intel-grid section{min-width:0}.intelligence p{overflow-wrap:anywhere}.intel-bars{max-width:100%;overflow:hidden}.intel-bars>div{min-width:0}.intel-bars i{max-width:100%}
+
+/* Shared shell palette. Keep data colours in the individual workspaces. */
+:root {
+  --apex-ink: #f1f3f6;
+  --apex-muted: #aebac8;
+  --apex-ground: #10151d;
+  --apex-surface: #171d26;
+  --apex-rule: #2a3543;
+  --apex-accent: #77e2cb;
+  color: var(--apex-ink);
+}
+body, main { background: var(--apex-ground); }
+aside { background: #141b24; border-right-color: var(--apex-rule); }
+.brandmark { color: var(--apex-accent); border-color: var(--apex-accent); }
+.workspace { color: #91a1b5; font-size: 11px; font-weight: 600; letter-spacing: .04em; }
+nav button { color: #b7c3d1; border-radius: 5px; font-size: 12px; }
+nav button:hover { background: #202b39; }
+nav button.active { background: #26384b; color: #edf5ff; }
+nav i { background: var(--apex-accent); }
+main > header { background: #151d27; border-bottom-color: var(--apex-rule); }
+.header-right, .crumb { color: #aebac8; }
+.content-performance { padding-top: clamp(18px, 2.2vw, 32px); }

@@ -1,9 +1,12 @@
-import React, {useEffect, useMemo, useRef, useState} from 'react';
-import {Crosshair, Minus, Plus, RotateCcw} from 'lucide-react';
+import React, {useEffect, useId, useMemo, useRef, useState} from 'react';
+import {ChevronDown, Crosshair, Layers3, Minus, Plus, RotateCcw} from 'lucide-react';
 import {connected, elapsedAt, finite, nearest, prepareTrace, summarize} from './racingLineData.js';
 import './racing-line.css';
 
-const colors = ['#61e2cc', '#ff9b71', '#a4a9ff'];
+const slotLetters = ['A', 'B', 'C'];
+const colors = ['#77e2cb', '#f4bc79', '#bbb1ff'];
+const layerLabels = {drivers:'Trajectories', speed:'Speed', throttle:'Throttle', brake:'Brake'};
+const heatColors = ['#6e80bc', '#5e9eba', '#60c2c2', '#a1d5a3', '#f4be75'];
 const channels = [
   ['speed', 'Speed', 'km/h', 0, 350],
   ['throttle', 'Throttle', '%', 0, 100],
@@ -12,7 +15,33 @@ const channels = [
 ];
 const format = (value, digits = 0) => finite(value) ? value.toFixed(digits) : '—';
 const distanceLabel = value => `${format(value / 1000, 2)} km`;
-const lapLabel = trace => `${trace.driver} · L${trace.lap} · ${trace.compound || 'Unknown tyre'}`;
+const lapLabel = trace => `${trace.driver} · Lap ${trace.lap} · ${trace.compound || 'Unknown tyre'}`;
+
+function lapTime(ms) {
+  if (!finite(ms)) return '—';
+  const minutes = Math.floor(ms / 60000);
+  const seconds = ((ms % 60000) / 1000).toFixed(3).padStart(6, '0');
+  return `${minutes}:${seconds}`;
+}
+
+function MapLegend({layer, traces}) {
+  if (layer === 'drivers') return <div className="rl-legend-items">
+    <span><i className="rl-route-key"/>Registered route</span>
+    {traces.map(trace => <span key={trace.slot}><i style={{'--key':trace.color}}/>
+      {trace.driver} L{trace.lap}</span>)}
+  </div>;
+  if (layer === 'brake') return <div className="rl-legend-items">
+    <span>Lap A</span><span><i style={{'--key':'#5c7f9e'}}/>Off</span>
+    <span><i style={{'--key':'#f2ad7e'}}/>On</span><span><i className="rl-route-key"/>Unavailable</span>
+  </div>;
+  return <div className="rl-legend-items">
+    <span>Lap A</span><span>{layer === 'speed' ? '0 km/h' : '0%'}</span>
+    <span className="rl-heat-key" aria-hidden="true">
+      {heatColors.map(color => <i key={color} style={{background:color}}/>)}
+    </span><span>{layer === 'speed' ? '350 km/h' : '100%'}</span>
+    <span><i className="rl-route-key"/>Unavailable</span>
+  </div>;
+}
 
 function Chart({channel, traces, range, cursor, onCursor, onRange}) {
   const [key, title, unit, fixedLow, fixedHigh] = channel;
@@ -27,14 +56,32 @@ function Chart({channel, traces, range, cursor, onCursor, onRange}) {
   const chartWidth = width - 56;
   const [selection, setSelection] = useState(null);
   const [from, to] = range;
-  const values = traces.flatMap(trace => trace.samples
-    .filter(point => point.d >= from && point.d <= to)
-    .map(point => point[key]).filter(finite));
-  const extent = Math.max(.1, ...values.map(Math.abs));
-  const low = fixedLow ?? -extent;
-  const high = fixedHigh ?? extent;
+  const clipId = useId();
+  const [low, high] = useMemo(() => {
+    if (fixedLow !== null) return [fixedLow, fixedHigh];
+    const values = traces.flatMap(trace => trace.samples.filter(point => point.d >= from && point.d <= to)
+      .map(point => point[key]).filter(finite));
+    const extent = Math.max(.1, ...values.map(Math.abs));
+    return [-extent, extent];
+  }, [fixedLow, fixedHigh, from, to, traces, key]);
   const x = d => 42 + chartWidth * (d - from) / (to - from);
   const y = value => 86 - 74 * (value - low) / (high - low);
+  const paths = useMemo(() => traces.map(trace => {
+    let path = '';
+    let previous = null;
+    for (const point of trace.samples) {
+      // Retain adjacent observations for clipping at a selected segment boundary.
+      if (point.d < from - 130 || point.d > to + 130 || !finite(point[key])) {
+        previous = null;
+        continue;
+      }
+      const join = connected(previous, point);
+      path += join && key === 'brake' ? `H${x(point.d)}V${y(point[key])}`
+        : `${join ? 'L' : 'M'}${x(point.d)},${y(point[key])}`;
+      previous = point;
+    }
+    return {slot:trace.slot, color:trace.color, path};
+  }), [traces, from, to, key, chartWidth, low, high]);
   const eventDistance = event => {
     const bounds = event.currentTarget.getBoundingClientRect();
     const fraction = ((event.clientX - bounds.left) / bounds.width * width - 42) / chartWidth;
@@ -61,28 +108,23 @@ function Chart({channel, traces, range, cursor, onCursor, onRange}) {
         <line x1={x(d)} x2={x(d)} y1="12" y2="86" className="rl-gridline"/>
         <text x={x(d)} y="104" textAnchor={f === 1 ? 'end' : f === 0 ? 'start' : 'middle'}>{distanceLabel(d)}</text>
       </g>;})}
-      {traces.map(trace => {
-        let path = '';
-        let previous = null;
-        for (const point of trace.samples) {
-          if (point.d < from || point.d > to || !finite(point[key])) {previous = null; continue;}
-          const join = connected(previous, point);
-          path += join && key === 'brake' ? `H${x(point.d)}V${y(point[key])}`
-            : `${join ? 'L' : 'M'}${x(point.d)},${y(point[key])}`;
-          previous = point;
-        }
-        return <path key={trace.slot} d={path} fill="none" stroke={trace.color} strokeWidth="1.65" vectorEffect="non-scaling-stroke"/>;
-      })}
-      {selection && <rect x={x(Math.min(...selection))} width={Math.abs(x(selection[1]) - x(selection[0]))} y="12" height="74" fill="#61e2cc33"/>}
+      <defs><clipPath id={clipId}><rect x="42" y="9" width={chartWidth} height="80"/></clipPath></defs>
+      <g clipPath={`url(#${clipId})`}>
+        {paths.map(({slot,color,path}) => <path key={slot} d={path} fill="none" stroke={color}
+          strokeWidth="1.65" vectorEffect="non-scaling-stroke"/>)}
+      </g>
+      {selection && <rect x={x(Math.min(...selection))} width={Math.abs(x(selection[1]) - x(selection[0]))} y="12" height="74" className="rl-brush"/>}
       {cursor >= from && cursor <= to && <line className="rl-cursor" x1={x(cursor)} x2={x(cursor)} y1="9" y2="88"/>}
     </svg>
   </section>;
 }
 
-function CircuitMap({data, traces, cursor, range, layer, anchor, selectCorner, onCursor}) {
+function CircuitMap({data, traces, cursor, range, layer, setLayer, anchor, selectCorner, onCursor}) {
   const [camera, setCamera] = useState({zoom:1, x:0, y:0});
   const drag = useRef(null);
+  const [panning, setPanning] = useState(false);
   const svg = useRef(null);
+  const plane = useRef(null);
   const xs = data.geometry.map(p => p.x);
   const ys = data.geometry.map(p => p.y);
   const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
@@ -94,9 +136,23 @@ function CircuitMap({data, traces, cursor, range, layer, anchor, selectCorner, o
     const matrix = svg.current.getScreenCTM();
     return new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
   };
-  const local = point => [(point.x - camera.x) / camera.zoom, (point.y - camera.y) / camera.zoom];
+  function zoomBy(factor) {
+    setCamera(current => {
+      const zoom = Math.max(.75, Math.min(4, current.zoom * factor));
+      const ratio = zoom / current.zoom;
+      return {zoom, x:330 + (current.x - 330) * ratio, y:185 + (current.y - 185) * ratio};
+    });
+  }
+  function endPan(event) {
+    const gesture = drag.current;
+    drag.current = null;
+    setPanning(false);
+    if (event.type === 'pointerup' && gesture && gesture.distance < 4) inspect(event);
+  }
   function inspect(event) {
-    const [x, y] = local(coords(event));
+    const matrix = plane.current.getScreenCTM();
+    if (!matrix) return;
+    const {x, y} = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
     let best = null;
     let error = 18 / camera.zoom;
     for (const point of traces[0]?.samples || []) {
@@ -110,29 +166,45 @@ function CircuitMap({data, traces, cursor, range, layer, anchor, selectCorner, o
   const colorFor = (point, trace) => {
     if (layer === 'drivers') return trace.color;
     if (!finite(point[layer])) return '#64717e';
-    if (layer === 'brake') return point.brake ? '#ff916e' : '#3b7682';
+    if (layer === 'brake') return point.brake ? '#f2ad7e' : '#5c7f9e';
     const fraction = point[layer] / (layer === 'speed' ? 350 : 100);
-    return `hsl(${30 + 150 * Math.max(0, Math.min(1, fraction))} 77% 61%)`;
+    const band = Math.floor(Math.max(0, Math.min(.9999, fraction)) * heatColors.length);
+    return heatColors[band];
   };
   return <section className="rl-map">
-    <div className="rl-panel-head"><div><h2>Circuit map</h2><span>Archive coordinates · drag to pan</span></div>
+    <div className="rl-panel-head">
+      <div><h2>Circuit map</h2><span>Drag to pan · Select a turn or sample</span></div>
       <div className="rl-map-tools">
-        <button aria-label="Zoom in" onClick={() => setCamera(c => ({...c,zoom:Math.min(5,c.zoom * 1.25)}))}><Plus size={16}/></button>
-        <button aria-label="Zoom out" onClick={() => setCamera(c => ({...c,zoom:Math.max(.65,c.zoom / 1.25)}))}><Minus size={16}/></button>
-        <button aria-label="Fit circuit" onClick={() => setCamera({zoom:1,x:0,y:0})}><Crosshair size={16}/></button>
+        <button aria-label="Zoom out" title="Zoom out" disabled={camera.zoom <= .75} onClick={() => zoomBy(.8)}><Minus size={15}/></button>
+        <button aria-label="Zoom in" title="Zoom in" disabled={camera.zoom >= 4} onClick={() => zoomBy(1.25)}><Plus size={15}/></button>
+        <button aria-label="Fit circuit" title="Fit circuit" onClick={() => setCamera({zoom:1,x:0,y:0})}><Crosshair size={15}/></button>
       </div>
     </div>
-    <svg ref={svg} viewBox="0 0 660 370" aria-label="Circuit map with archive trajectories and registered corner anchors"
-      onPointerDown={event => {if (event.target.closest('[data-corner]')) return; drag.current = coords(event); event.currentTarget.setPointerCapture(event.pointerId);}}
+    <div className="rl-map-layers" role="group" aria-label="Map layer">
+      <Layers3 size={14} aria-hidden="true"/>
+      {Object.entries(layerLabels).map(([key, label]) => <button key={key} aria-pressed={layer === key}
+        onClick={() => setLayer(key)}>{label}</button>)}
+    </div>
+    <svg className={panning ? 'rl-map-canvas is-panning' : 'rl-map-canvas'} ref={svg} viewBox="0 0 660 370"
+      aria-label="Circuit map with archive trajectories and registered corner anchors"
+      onPointerDown={event => {
+        if (event.button !== 0 || event.target.closest('[data-corner]')) return;
+        drag.current = {point:coords(event), distance:0};
+        event.currentTarget.setPointerCapture(event.pointerId);
+      }}
       onPointerMove={event => {
         if (!drag.current) {inspect(event); return;}
         const point = coords(event);
-        const dx = point.x - drag.current.x, dy = point.y - drag.current.y;
-        setCamera(c => ({...c,x:c.x + dx,y:c.y + dy})); drag.current = point;
+        const dx = point.x - drag.current.point.x;
+        const dy = point.y - drag.current.point.y;
+        drag.current = {point, distance:drag.current.distance + Math.hypot(dx,dy)};
+        if (drag.current.distance < 4) return;
+        setPanning(true);
+        setCamera(current => ({...current, x:current.x + dx, y:current.y + dy}));
       }}
-      onPointerUp={() => {drag.current = null;}} onPointerCancel={() => {drag.current = null;}}>
-      <g transform={`translate(${camera.x} ${camera.y}) scale(${camera.zoom})`}>
-        <polyline points={data.geometry.map(p => xy(p).join(',')).join(' ')} fill="none" stroke="#43515d" strokeWidth="5" strokeLinejoin="round"/>
+      onPointerUp={endPan} onPointerCancel={endPan} onLostPointerCapture={endPan}>
+      <g ref={plane} className="rl-map-plane" style={{transform:`translate(${camera.x}px, ${camera.y}px) scale(${camera.zoom})`}}>
+        <polyline className="rl-route" points={data.geometry.map(p => xy(p).join(',')).join(' ')}/>
         {[...traces].reverse().map(trace => <g key={trace.slot}>
           {trace.samples.slice(1).map((p, index) => {
             const previous = trace.samples[index];
@@ -140,9 +212,9 @@ function CircuitMap({data, traces, cursor, range, layer, anchor, selectCorner, o
             if (layer !== 'drivers' && trace.slot !== 0) return null;
             const [x1,y1] = xy(previous), [x2,y2] = xy(p);
             const inRange = p.d >= range[0] && p.d <= range[1];
-            return <line key={p.d} {...{x1,y1,x2,y2}} stroke={colorFor(p,trace)} opacity={inRange ? .95 : .25}
+            return <line key={p.d} className="rl-map-sample" {...{x1,y1,x2,y2}} stroke={colorFor(p,trace)} opacity={inRange ? .95 : .24}
               strokeDasharray={p.source === 'interpolation' || previous.source === 'interpolation' ? '2 3' : undefined}
-              strokeWidth={trace.slot === 0 ? 2.7 : 1.7}/>;
+              strokeWidth={trace.slot === 0 ? 3.2 : 2.1}/>;
           })}
         </g>)}
         {data.corners.map(corner => {
@@ -151,20 +223,21 @@ function CircuitMap({data, traces, cursor, range, layer, anchor, selectCorner, o
           return <g data-corner key={name} transform={`translate(${x} ${y})`} className="rl-corner"
             role="button" tabIndex={0} aria-label={`Inspect registered turn ${name}`} aria-pressed={anchor === name}
             onClick={() => selectCorner(name)} onKeyDown={e => {if (e.key === 'Enter' || e.key === ' ') {e.preventDefault();selectCorner(name);}}}>
-            <circle r={10}/><text textAnchor="middle" y="3.5">{name}</text>
+            <circle className="rl-corner-ring" r="14"/><circle className="rl-corner-pin" r="9.5"/><text textAnchor="middle" y="3.5">{name}</text>
           </g>;
         })}
         {traces.map(trace => {
           const point = nearest(trace.samples, cursor, 55);
           if (!point || !finite(point.x) || !finite(point.y)) return null;
           const [x,y] = xy(point);
-          return <circle key={trace.slot} cx={x} cy={y} r="5.5" fill={trace.color} stroke="#111821" strokeWidth="2" pointerEvents="none"/>;
+          return <circle key={trace.slot} cx={x} cy={y} r="5.5" fill={trace.color} className="rl-location" pointerEvents="none"/>;
         })}
       </g>
     </svg>
-    <div className="rl-map-legend">{layer === 'drivers' ? 'Grey · registered route   /   Colour · sampled trajectories' :
-      layer === 'brake' ? 'Lap A · Blue off / Coral on / Grey unavailable' :
-      `Lap A · Orange low → Teal high · ${layer === 'speed' ? '0–350 km/h' : '0–100%'} · Grey unavailable`}</div>
+    <div className="rl-map-legend">
+      <MapLegend layer={layer} traces={traces}/>
+      {anchor && <span className="rl-map-focus" key={anchor}>Turn {anchor} selected</span>}
+    </div>
   </section>;
 }
 
@@ -238,81 +311,92 @@ export default function RacingLine() {
   const summaries = traces.map(trace => summarize(trace.samples,...range,referenceAnchor));
   const cursorReadings = traces.map(trace => nearest(trace.samples,cursor,55));
   return <article className="rl-workbench">
-    <div className="rl-title"><div>
-      <p className="rl-kicker">PERFORMANCE LABORATORY</p>
-      <h1>Racing Line Analysis</h1>
-      <p>{archive.race} · {archive.season} · {archive.session}</p>
-    </div><span className="rl-source"><i/> Historical archive extract</span></div>
-    <div className="rl-controls">
-      {slots.map((id,index) => <label key={index}><span style={{color:colors[index]}}>
-        {['A · Reference lap','B · Comparison lap','C · Optional lap'][index]}</span>
-        <select aria-label={['Reference lap','Comparison lap','Optional lap'][index]} value={id} onChange={event => {
-          const next = event.currentTarget.value;
-          if (next && slots.some((item,slot) => slot !== index && item === next)) return;
-          setSlots(items => items.map((item,slot) => slot === index ? next : item));
-          resetWindow(); setCursor(0);
-        }}>
-          {index > 0 && <option value="">None</option>}
-          {archive.traces.map(trace => <option key={trace.id} value={trace.id}
-            disabled={slots.some((slot,i) => i !== index && slot === trace.id)}>{lapLabel(trace)}</option>)}
-        </select></label>)}
-      <label><span>Map layer</span><select aria-label="Map layer" value={layer} onChange={event => setLayer(event.target.value)}>
-        <option value="drivers">Driver trajectories</option><option value="speed">Speed</option>
-        <option value="throttle">Throttle</option><option value="brake">Brake switch</option>
-      </select></label>
+    <div className="rl-title">
+      <div>
+        <h1>Racing Line Analysis</h1>
+        <p>{archive.race} <span aria-hidden="true">/</span> {archive.season} <span aria-hidden="true">/</span> {archive.session}</p>
+      </div>
+      <span className="rl-source"><i/> Historical archive</span>
     </div>
-    <div className="rl-spatial">
-      <CircuitMap data={archive} {...{traces,cursor,range,layer,anchor,selectCorner}} onCursor={setCursor}/>
+    <div className="rl-controls" aria-label="Lap comparison">
+      {slots.map((id,index) => {
+        const trace = archive.traces.find(item => item.id === id);
+        const label = ['Reference lap','Comparison lap','Optional lap'][index];
+        return <label className="rl-lap-slot" key={index} style={{'--slot':colors[index]}}>
+          <span className="rl-slot-id" aria-hidden="true">{slotLetters[index]}</span>
+          <span className="rl-slot-control"><span>{label}</span>
+            <select aria-label={label} value={id} onChange={event => {
+              const next = event.currentTarget.value;
+              if (next && slots.some((item,slot) => slot !== index && item === next)) return;
+              setSlots(items => items.map((item,slot) => slot === index ? next : item));
+              resetWindow(); setCursor(0);
+            }}>
+              {index > 0 && <option value="">{index === 2 ? 'Add a third lap' : 'None'}</option>}
+              {archive.traces.map(item => <option key={item.id} value={item.id}
+                disabled={slots.some((slot,i) => i !== index && slot === item.id)}>{lapLabel(item)}</option>)}
+            </select>
+          </span>
+          {trace && <span className="rl-lap-time" title="Recorded lap time">{lapTime(trace.lapTime)}</span>}
+          <ChevronDown size={14} aria-hidden="true"/>
+        </label>;
+      })}
+    </div>
+    <div className="rl-analysis">
+      <CircuitMap data={archive} {...{traces,cursor,range,layer,setLayer,anchor,selectCorner}} onCursor={setCursor}/>
+      <section className="rl-telemetry">
+        <div className="rl-panel-head"><div><h2>Linked telemetry</h2>
+          <span>Hover to inspect · Drag a chart to select a segment</span></div>
+          <output aria-label="Cursor distance"><Crosshair size={14} aria-hidden="true"/>{distanceLabel(cursor)}</output></div>
+        <label className="rl-scrub"><span>Distance cursor</span><input type="range" aria-label="Distance cursor" min={0}
+          max={maximum} step={1} value={cursor} onChange={event => setCursor(Number(event.target.value))}/></label>
+        <div className="rl-readings" aria-label="Telemetry near cursor">{traces.map((trace,index) => {
+          const sample = cursorReadings[index];
+          return <div key={trace.slot}><strong style={{color:trace.color}}>{trace.driver} L{trace.lap}</strong>
+            {sample ? <><span>{format(sample.speed)} km/h</span><span>{format(sample.throttle)}%</span>
+              <span>{trace.slot > 0 ? `Δ ${format(sample.delta,2)} s` : 'Reference'}</span><span>Brake {sample.brake === 1 ? 'on' : sample.brake === 0 ? 'off' : '—'}</span>
+              <small>{sample.source === 'interpolation' ? 'Interpolated' : sample.source === 'car_pos' ? 'Archived · aligned channels' : sample.source || 'Source unavailable'} · {format(sample.d)} m</small></>
+              : <span>Unavailable near cursor</span>}</div>;
+        })}</div>
+        <div className="rl-charts">{channels.map(channel => <Chart key={channel[0]} {...{channel,traces,range,cursor}}
+          onCursor={setCursor} onRange={bounds => {setAnchor('');setWindow(bounds);}}/>)}</div>
+      </section>
       <section className="rl-inspector">
-        <div className="rl-panel-head"><div><h2>{anchor ? `Turn ${anchor} vicinity` : 'Segment inspector'}</h2>
-          <span>{distanceLabel(range[0])} – {distanceLabel(range[1])}</span></div>
-          <button aria-label="Reset segment" title="Reset segment" onClick={resetWindow}><RotateCcw size={16}/></button>
+        <div className="rl-inspector-controls">
+          <div className="rl-panel-head"><div><h2>Segment inspector</h2>
+            <span className="rl-segment" key={anchor || 'range'}>{anchor ? `Turn ${anchor} vicinity · ` : window ? 'Custom · ' : 'Full lap · '}
+              {distanceLabel(range[0])}–{distanceLabel(range[1])}</span></div>
+            <button aria-label="Reset segment" title="Reset segment" onClick={resetWindow}><RotateCcw size={16}/></button>
+          </div>
+          <div className="rl-segment-controls"><label className="rl-corner-select"><span>Registered corner</span><select aria-label="Registered corner" value={anchor} onChange={event =>
+            event.target.value ? selectCorner(event.target.value) : resetWindow()}>
+            <option value="">Full lap / custom segment</option>
+            {archive.corners.map(c => {const n = `${c.number}${c.letter || ''}`; return <option key={n} value={n}>Turn {n}</option>;})}
+          </select></label>
+          <div className="rl-bounds">{range.map((bound,index) => <label key={index}>{index ? 'End (m)' : 'Start (m)'}
+            <input key={Math.round(bound)} type="number" defaultValue={Math.round(bound)} min={0} max={maximum} step={1}
+              onBlur={event => updateBoundary(index,event.target.valueAsNumber)}
+              onKeyDown={event => {if (event.key === 'Enter') event.currentTarget.blur();}}/>
+          </label>)}</div>
+          </div>
         </div>
-        <label className="rl-corner-select">Registered corner<select aria-label="Registered corner" value={anchor} onChange={event =>
-          event.target.value ? selectCorner(event.target.value) : resetWindow()}>
-          <option value="">Full lap / custom segment</option>
-          {archive.corners.map(c => {const n = `${c.number}${c.letter || ''}`; return <option key={n} value={n}>Turn {n}</option>;})}
-        </select></label>
-        <table><thead><tr><th>Lap evidence</th>{traces.map(trace => <th key={trace.slot} style={{color:trace.color}}>{trace.driver}<small>L{trace.lap}</small></th>)}</tr></thead>
+        <table><thead><tr><th scope="col">Metric</th>{traces.map(trace => <th key={trace.slot} style={{color:trace.color}}>{trace.driver}<small>Lap {trace.lap}</small></th>)}</tr></thead>
           <tbody>
-            <tr><th scope="row">Tyre</th>{traces.map(t => <td key={t.slot}>{t.compound}<small>{format(t.age)} laps</small></td>)}</tr>
-            <tr><th scope="row">Entry / exit <small>km/h, nearest sample</small></th>{summaries.map((s,i) => <td key={i}>{format(s.entry)} / {format(s.exit)}</td>)}</tr>
-            <tr><th scope="row">Anchor speed <small>km/h, matched distance</small></th>{summaries.map((s,i) => <td key={i}>{format(s.apex)}</td>)}</tr>
+            <tr><th scope="row">Tyre</th>{traces.map(t => <td key={t.slot}><span className={`rl-compound ${t.compound === 'SOFT' ? 'rl-soft' : ''}`}>{t.compound || 'Unknown'}</span><small>{format(t.age)} laps</small></td>)}</tr>
+            <tr><th scope="row">Entry / exit <small>km/h · nearest sample</small></th>{summaries.map((s,i) => <td key={i}>{format(s.entry)} / {format(s.exit)}</td>)}</tr>
+            <tr><th scope="row">Anchor speed <small>km/h · matched distance</small></th>{summaries.map((s,i) => <td key={i}>{format(s.apex)}</td>)}</tr>
             <tr><th scope="row">Minimum <small>km/h</small></th>{summaries.map((s,i) => <td key={i}>{format(s.minimum)}</td>)}</tr>
-            <tr><th scope="row">First brake transition <small>sample bracket, m</small></th>{summaries.map((s,i) => <td key={i}>{s.brake ? s.brake.map(d => format(d)).join('–') : '—'}</td>)}</tr>
-            <tr><th scope="row">Brake offset vs A <small>possible range, m</small></th>{summaries.map((s,i) => {
+            <tr><th scope="row">First brake transition <small>bracket · m</small></th>{summaries.map((s,i) => <td key={i}>{s.brake ? s.brake.map(d => format(d)).join('–') : '—'}</td>)}</tr>
+            <tr><th scope="row">Brake offset vs A <small>range · m</small></th>{summaries.map((s,i) => {
               const reference = summaries[0].brake;
               return <td key={i}>{reference && s.brake && i > 0
                 ? `${format(s.brake[0] - reference[1])} to ${format(s.brake[1] - reference[0])}`
                 : '—'}</td>;
             })}</tr>
-            <tr><th scope="row">Segment elapsed <small>derived, s</small></th>{summaries.map((s,i) => <td key={i}>{format(s.time,2)}</td>)}</tr>
+            <tr><th scope="row">Segment elapsed <small>derived · s</small></th>{summaries.map((s,i) => <td key={i}>{format(s.time,2)}</td>)}</tr>
             <tr><th scope="row">Samples</th>{summaries.map((s,i) => <td key={i}>{s.count}</td>)}</tr>
           </tbody></table>
-        <div className="rl-bounds">{range.map((bound,index) => <label key={index}>{index ? 'End (m)' : 'Start (m)'}
-          <input key={Math.round(bound)} type="number" defaultValue={Math.round(bound)} min={0} max={maximum} step={1}
-            onBlur={event => updateBoundary(index,event.target.valueAsNumber)}
-            onKeyDown={event => {if (event.key === 'Enter') event.currentTarget.blur();}}/>
-        </label>)}</div>
       </section>
     </div>
-    <section className="rl-telemetry">
-      <div className="rl-panel-head"><div><h2>Linked telemetry</h2>
-        <span>Drag a chart to select a segment. Hover the map or charts to move the cursor.</span></div>
-        <output>{distanceLabel(cursor)}</output></div>
-      <label className="rl-scrub"><span>Distance cursor</span><input type="range" aria-label="Distance cursor" min={0}
-        max={maximum} step={1} value={cursor} onChange={event => setCursor(Number(event.target.value))}/></label>
-      <div className="rl-readings">{traces.map((trace,index) => {
-        const sample = cursorReadings[index];
-        return <div key={trace.slot}><strong style={{color:trace.color}}>{trace.driver} L{trace.lap}</strong>
-          {sample ? <><span>{format(sample.speed)} km/h</span><span>{format(sample.throttle)}%</span>
-            <span>{trace.slot > 0 ? `Δ ${format(sample.delta,2)} s` : 'Reference'}</span><span>Brake {sample.brake === 1 ? 'on' : sample.brake === 0 ? 'off' : '—'}</span>
-            <small>{sample.source === 'interpolation' ? 'Interpolated' : sample.source === 'car_pos' ? 'Archived · aligned channels' : sample.source || 'Source unavailable'} · {format(sample.d)} m</small></>
-            : <span>Unavailable near cursor</span>}</div>;
-      })}</div>
-      <div className="rl-charts">{channels.map(channel => <Chart key={channel[0]} {...{channel,traces,range,cursor}}
-        onCursor={setCursor} onRange={bounds => {setAnchor('');setWindow(bounds);}}/>)}</div>
-    </section>
     <details className="rl-method"><summary>Sources and measurement limits</summary>
       <p>{archive.source}. Registered geometry: {archive.geometrySource}, layout {archive.layout}. Line widths are visual only. Archive position traces cannot resolve precise lateral positioning, track boundaries, or physical apexes.</p>
       <p>Distance and elapsed time start at each lap’s first retained sample. Elapsed delta uses bounded interpolation to compare sample-relative elapsed times at the same travelled distance. It is an approximate comparison and can include start-sample offsets.</p>
