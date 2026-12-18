@@ -38,8 +38,20 @@ export function DriverTable({results = [], onDriver}) {
 
 export function Overview({race,data,onDriver,onView}) {
   const event = useWorkstation(racePath(race)+ '/events/control');
+  const winner = data.results.find(row => row.position === 1);
+  const finishers = data.results.filter(row => row.status === 'Finished' || /^\+\d+ laps?$/i.test(row.status || ''));
   return <>
-    <ViewTitle title="Race briefing" tag="Archived race">{race.name} · {race.season} · Round {race.round_number}</ViewTitle>
+    <ViewTitle title="Race briefing" tag="Final classification">{race.name} · {race.season} · Round {race.round_number}</ViewTitle>
+    {winner && <section className="desk-finish-band" aria-label="Race result at a glance">
+      <div><span>Race winner</span><strong>{winner.driver_name || winner.driver_code}</strong>
+        <small>{winner.constructor_name || 'Constructor unavailable'}</small></div>
+      <dl>
+        <div><dt>Winning time</dt><dd>{winner.time_text || '—'}</dd></div>
+        <div><dt>Laps completed</dt><dd>{winner.laps_completed ?? '—'}</dd></div>
+        <div><dt>Recorded finishers</dt><dd>{finishers.length}<small> / {data.results.length} entries</small></dd></div>
+      </dl>
+      <button className="desk-finish-link" onClick={() => onDriver(winner.driver_code)}>Compare winner’s laps <ArrowUpRight size={15}/></button>
+    </section>}
     <div className="desk-overview">
       <section className="desk-panel"><div className="desk-panel-title"><h2>Classification</h2><span>Final result</span></div>
         {data.results.length ? <DriverTable results={data.results} onDriver={onDriver}/> : <Empty>Classification unavailable.</Empty>}
@@ -302,15 +314,20 @@ function ScenarioLab() {
 }
 
 export function Strategy({race,data,onAnalysis}) {
-  const [focus,setFocus] = useState('');
+  const [chosen,setFocus] = useState('');
   const runs = useMemo(() => tyreRuns(data.laps),[data.laps]);
   const total = Math.max(1,...data.laps.map(lap => lap.lap_number || 0));
   const ordered = [...new Set([...data.results.map(row=>row.driver_code),...runs.keys()])].filter(code=>runs.has(code));
+  const focus = chosen || ordered[0] || '';
+  const lapTicks = Array.from({length:5}, (_, index) => Math.round(total * index/4));
   const laps = data.laps.filter(row=>row.driver_code === focus).sort((a,b)=>a.lap_number-b.lap_number);
   return <><ViewTitle title="Strategy Laboratory" tag="Observed stints">{race.name} · {race.season}</ViewTitle>
     <div className="desk-overview"><section className="desk-panel"><div className="desk-panel-title"><h2>Tyre strategy</h2><span>Race lap</span></div>
       <div className="desk-stint-legend">{Object.entries(tyreColours).map(([compound,color])=><span key={compound}><i style={{background:color}}/>{compound}</span>)}</div>
       <div className="desk-stints" role="group" aria-label="Driver stint timelines">
+        <div className="desk-stint-axis" aria-hidden="true"><span>Lap</span><div>
+          {lapTicks.map((tick,index) => <span key={index} style={{left:`${tick/total*100}%`}}>{tick}</span>)}
+        </div></div>
         {ordered.map(code=><button key={code} aria-pressed={focus===code} onClick={()=>setFocus(code)}>
           <strong>{code}</strong><span className="desk-stint-track">{runs.get(code).map(run=><span key={run.start}
             title={`${run.compound} · laps ${run.start}–${run.end}`}
