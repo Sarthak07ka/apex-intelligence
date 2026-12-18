@@ -6,6 +6,8 @@ test('race lap selection keeps a valid initial lap across the archive adapter', 
   const laps = [{id:'VER-10',driver:'VER',lap:10},{id:'PER-10',driver:'PER',lap:10},{id:'PER-40',driver:'PER',lap:40}];
   assert.deepEqual(archiveSelection(laps,[]), ['VER-10','PER-10','']);
   assert.deepEqual(archiveSelection(laps,['PER-40','','']), ['PER-40','','']);
+  assert.deepEqual(archiveSelection(laps,['MISSING-8','PER-40','PER-40']), ['PER-40','','']);
+  assert.deepEqual(archiveSelection(laps,['VER-10','VER-10','PER-40']), ['VER-10','','PER-40']);
   assert.deepEqual(archiveSelection([],['PER-40','','']), ['','','']);
 });
 

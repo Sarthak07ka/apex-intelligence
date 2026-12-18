@@ -297,7 +297,7 @@ export default function RacingLine({race = null, session = 'R', initialLap = '',
   const [extract, setExtract] = useState(null);
   const [extractError, setExtractError] = useState('');
   const [retry, setRetry] = useState(0);
-  const [slots, setSlots] = useState(initialLap ? [initialLap,initialLapB,initialLapC] : []);
+  const [slots, setSlots] = useState(initialLap || initialLapB || initialLapC ? [initialLap,initialLapB,initialLapC] : []);
   const [layer,setLayer] = useState('drivers');
   const [window,setWindow] = useState(null);
   const [cursor,setCursor] = useState(0);
@@ -310,6 +310,7 @@ export default function RacingLine({race = null, session = 'R', initialLap = '',
     ?? available.find(row=>row.driver===initialDriver));
   const preferred = slots.length ? slots : driverLap ? [driverLap.id,'',''] : slots;
   const selected = archiveSelection(available, preferred);
+  const unavailableLaps = [...new Set(slots)].filter(id=>id && !available.some(row=>row.id===id));
   const query = new URLSearchParams({session});
   selected.filter(Boolean).forEach(id => query.append('laps',id));
   const live = useWorkstation(path && selected.some(Boolean) && `${path}/telemetry?${query}`, retry);
@@ -450,8 +451,9 @@ export default function RacingLine({race = null, session = 'R', initialLap = '',
         </div>;
       })}
     </div>
-    {initialLap && !available.some(item => item.id === initialLap) && <p className="desk-footnote">
-      The requested lap {initialLap} is unavailable. The selectors show laps with archive samples.
+    {unavailableLaps.length>0 && <p className="desk-footnote">
+      Requested {unavailableLaps.length===1?'lap':'laps'} unavailable in this session: {unavailableLaps.join(', ')}.
+      The selectors show laps with archive samples.
     </p>}
     {!initialLap && initialDriver && !driverLap && <p className="desk-footnote">
       No lap telemetry is available for {initialDriver} in this session. The selectors show laps with archive samples.

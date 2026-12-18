@@ -1,0 +1,14 @@
+{
+  "width": 390,
+  "height": 844,
+  "reduced_motion": true,
+  "checks": [
+    "Race briefing",
+    "Racing line analysis",
+    "Race Replay",
+    "Tyre degradation",
+    "Model validation",
+    "Vehicle physics evidence"
+  ],
+  "errors": []
+}

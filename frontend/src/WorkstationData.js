@@ -28,8 +28,16 @@ export function useWorkstation(path, retry = 0) {
 export const racePath = race => race ? `/races/${race.season}/${race.round_number}` : null;
 
 export function archiveSelection(laps, selected) {
-  const choices = selected.filter(id => id && laps.some(lap => lap.id === id));
-  if (choices.length) return selected.map(id => choices.includes(id) ? id : '');
+  const available = new Set(laps.map(lap=>lap.id));
+  const seen = new Set();
+  const slots = selected.map(id=>{
+    if (!available.has(id) || seen.has(id)) return '';
+    seen.add(id);
+    return id;
+  });
+  if (slots[0]) return slots;
+  const usable = slots.filter(Boolean);
+  if (usable.length) return [...usable,'','',''].slice(0,3);
   const first = laps.find(lap => lap.id === 'VER-10') ?? laps.find(lap => lap.lap === 10) ?? laps[0];
   const second = first && laps.find(lap => lap.driver !== first.driver && lap.lap === first.lap);
   return [first?.id ?? '', second?.id ?? '', ''];

@@ -112,6 +112,12 @@ async function run() {
     await page.getByLabel('Comparison lap driver').selectOption('');
     await page.getByText('Choose a comparison lap to see the time difference.').waitFor();
     checks.push('Paired development lap handoff and missing comparison');
+    await page.goto(urlFor('track','racing-line')+'&lap=VER-999&lapB=PIA-10&lapC=PIA-10');
+    await page.getByText(/Requested lap unavailable.*VER-999/).waitFor();
+    await page.getByRole('slider',{name:'Distance cursor'}).waitFor();
+    assert.equal(await page.getByLabel('Reference lap',{exact:true}).inputValue(),'PIA-10');
+    assert.equal(await page.getByLabel('Comparison lap driver').inputValue(),'');
+    checks.push('Unavailable reference and duplicate comparison retain one genuine lap');
 
     await open('research','physics');
     await page.getByLabel('Estimated quantity').selectOption('drag_proxy_inv_m');

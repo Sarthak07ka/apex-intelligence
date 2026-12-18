@@ -16,10 +16,11 @@
     "frontend_unit_passed": 19,
     "backend_regression_passed": 9,
     "chromium_rendered_workspaces": 27,
-    "chromium_total_checks": 41,
+    "chromium_total_checks": 42,
     "uncaught_browser_errors": [],
     "production_build_passed": true,
-    "initial_production_js_gzip_kb": 89.6
+    "initial_production_js_gzip_kb": 89.64,
+    "webkit_mobile_smoke_passed": 6
   },
   "review": {
     "chromium_viewports": [
@@ -42,7 +43,8 @@
     ],
     "independent_shell_critique": true,
     "evidence": "browser-results.json",
-    "limitations_and_defects": "FRONTEND_EXECUTION.md"
+    "limitations_and_defects": "FRONTEND_EXECUTION.md",
+    "webkit_evidence": "webkit-results.json"
   },
   "gates": {
     "independent_operational_approval": "NOT_GRANTED",
