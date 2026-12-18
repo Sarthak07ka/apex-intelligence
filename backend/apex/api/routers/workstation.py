@@ -265,3 +265,80 @@ def encounter_research(
     totals = {key: sum(row[key] for row in rows) for key in ("total","converted","defended","interrupted","ended")}
     return {"races": rows, "totals": totals,
             "provenance": "Stored encounter classifications, grouped by race. Driver filter applies to the attacker."}
+
+
+@router.get("/prediction-evidence")
+def prediction_evidence():
+    """Expose recorded development aggregate scores without opening any evaluation data."""
+    path = settings.apex_registry_dir / "backend_release_candidate.json"
+    try:
+        report = json.loads(path.read_text(encoding="utf-8"))
+        if not report["validation_scope"].startswith("Development 2025 R12-R22 only"):
+            raise ValueError("Archive scope does not match the development report")
+        results = report["model_validation"]
+        selected = {}
+        for target in ("next_lap_time", "overtake_3laps", "top10_finish"):
+            summary = results[target]
+            selected[target] = {key: summary[key] for key in (
+                "test_rows", "test_races", "recommended_state", "baseline_comparisons", "calibration",
+            )}
+        return {
+            "validation_scope": "Archived development evaluation, 2025 rounds 12–22",
+            "generated_at_utc": report.get("generated_at_utc"),
+            "model_validation": selected,
+        }
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        raise HTTPException(503, "Archived development evaluation is unavailable.")
+
+
+@router.get("/scientific-evidence")
+def scientific_evidence():
+    """Expose selected V4.1 and V5 development aggregates without running a model."""
+    path = settings.apex_registry_dir / "v4_1_v5_real_validation.json"
+    try:
+        report = json.loads(path.read_text(encoding="utf-8"))
+        if report["data_scope"] != "DEVELOPMENT_PARTITION_ONLY (2022-01..2025-22)":
+            raise ValueError("Unexpected evaluation scope")
+        cliff = report["v4_1_real_data"]["m5_tyre_cliff_conformal"]
+        physics = report["v5_real_data"]["programme_a_vehicle_physics"]
+        attribution = report["v5_real_data"]["programme_c_driver_constructor_separation"]
+        inverse = physics["inverse_dynamics"]
+        identifiability = attribution["identifiability"]
+        return sanitize_nonfinite_json({
+            "generated_at_utc": report["generated_at_utc"],
+            "scope": "Archived development research, 2022 through 2025 round 22",
+            "tyre_cliff": {
+                "decision": cliff["promotion_decision"],
+                "calibration_laps": cliff["calibration"]["calibration_scores_n"],
+                "target_coverage": cliff["calibration"]["target_coverage"],
+                "benchmark": {key: cliff["benchmark"][key] for key in (
+                    "eval_laps", "kalman_state_space_mae_s", "persistence_baseline_mae_s",
+                    "expanding_ols_linear_mae_s", "kalman_pi90_empirical_coverage",
+                )},
+            },
+            "vehicle_physics": {
+                "sample_lap": physics["sample_lap"],
+                "sample_count": physics["n_samples"],
+                "fit_count": inverse["n_samples"],
+                "metrics": {metric: {field: inverse[metric][field] for field in (
+                    "value", "ci95", "units", "confounding_note",
+                )} for metric in ("specific_power_W_per_kg", "drag_proxy_inv_m")},
+                "rmse": inverse["model_rmse_mps2"],
+                "baseline_rmse": inverse["constant_accel_baseline_rmse_mps2"],
+            },
+            "driver_constructor": {
+                "panel_size": attribution["panel_driver_races"],
+                "train_size": attribution["train_driver_races_2022_2024"],
+                "connected_components": identifiability["connected_components"],
+                "prior_sensitivity_s": attribution["prior_sensitivity_max_shift_s"],
+                "benchmark": {key: attribution["out_of_sample_2025_benchmark"][key] for key in (
+                    "test_n", "hierarchical_separation_rmse_s", "raw_driver_mean_baseline_rmse_s",
+                    "car_season_only_baseline_rmse_s",
+                )},
+                "independent_decision": report["independent_validation_framework"][
+                    "driver_constructor_separation"
+                ]["recommended_state"],
+            },
+        })
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        raise HTTPException(503, "Archived development research is unavailable.")

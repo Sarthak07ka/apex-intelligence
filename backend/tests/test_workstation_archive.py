@@ -6,7 +6,7 @@ import duckdb
 from fastapi.testclient import TestClient
 
 from apex.api.workstation_main import app
-from apex.config import settings
+from apex.config import ROOT_DIR, settings
 from apex.db.workstation_archive import telemetry_file
 
 
@@ -62,3 +62,36 @@ def test_workstation_reports_missing_archive_without_opening_live_store(tmp_path
     with TestClient(app) as client:
         assert client.get("/api/v1/workstation/races").status_code == 503
         assert client.get("/api/v1/predictive/backtest").status_code == 404
+
+
+def test_aggregate_evidence_has_explicit_development_scope_and_no_archive_dependency(tmp_path, monkeypatch):
+    monkeypatch.setattr(settings, "apex_workstation_dir", tmp_path)
+    monkeypatch.setattr(settings, "apex_registry_dir", ROOT_DIR / "registry")
+    with TestClient(app) as client:
+        predictions = client.get("/api/v1/workstation/prediction-evidence")
+        science = client.get("/api/v1/workstation/scientific-evidence")
+    assert predictions.status_code == science.status_code == 200
+    archived = predictions.json()
+    assert set(archived["model_validation"]) == {"next_lap_time", "overtake_3laps", "top10_finish"}
+    assert all(entry["test_races"] == 11 for entry in archived["model_validation"].values())
+    research = science.json()
+    assert research["scope"] == "Archived development research, 2022 through 2025 round 22"
+    assert set(research) == {"generated_at_utc", "scope", "tyre_cliff", "vehicle_physics", "driver_constructor"}
+    cliff = research["tyre_cliff"]
+    assert cliff["decision"] == "REMAINS_RESEARCH_ONLY"
+    assert cliff["benchmark"]["kalman_state_space_mae_s"] > cliff["benchmark"]["persistence_baseline_mae_s"]
+    assert research["driver_constructor"]["independent_decision"] == "FAILED_VALIDATION"
+    assert research["vehicle_physics"]["sample_lap"] == "2025_R01_BOR_L39"
+
+
+def test_aggregate_evidence_fails_closed_on_relabelled_evaluation_scope(tmp_path, monkeypatch):
+    monkeypatch.setattr(settings, "apex_registry_dir", tmp_path)
+    (tmp_path / "backend_release_candidate.json").write_text(json.dumps({
+        "validation_scope": "2026 protected scope", "model_validation": {},
+    }))
+    (tmp_path / "v4_1_v5_real_validation.json").write_text(json.dumps({
+        "data_scope": "2026 protected scope", "v4_1_real_data": {}, "v5_real_data": {},
+    }))
+    with TestClient(app) as client:
+        assert client.get("/api/v1/workstation/prediction-evidence").status_code == 503
+        assert client.get("/api/v1/workstation/scientific-evidence").status_code == 503

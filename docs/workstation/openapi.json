@@ -493,6 +493,46 @@
                     }
                 }
             }
+        },
+        "/api/v1/workstation/prediction-evidence": {
+            "get": {
+                "tags": [
+                    "workstation"
+                ],
+                "summary": "Prediction Evidence",
+                "description": "Expose recorded development aggregate scores without opening any evaluation data.",
+                "operationId": "prediction_evidence_api_v1_workstation_prediction_evidence_get",
+                "responses": {
+                    "200": {
+                        "description": "Successful Response",
+                        "content": {
+                            "application/json": {
+                                "schema": {}
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/workstation/scientific-evidence": {
+            "get": {
+                "tags": [
+                    "workstation"
+                ],
+                "summary": "Scientific Evidence",
+                "description": "Expose selected V4.1 and V5 development aggregates without running a model.",
+                "operationId": "scientific_evidence_api_v1_workstation_scientific_evidence_get",
+                "responses": {
+                    "200": {
+                        "description": "Successful Response",
+                        "content": {
+                            "application/json": {
+                                "schema": {}
+                            }
+                        }
+                    }
+                }
+            }
         }
     },
     "components": {
