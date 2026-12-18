@@ -49,8 +49,9 @@ function Workstation() {
   const catalogue = useWorkstation('/races',retry);
   const races = catalogue.data?.races ?? [];
   const defaultRace = races.find(race => race.season === 2025 && race.circuit_id === 'bahrain' && race.has_geometry) ?? races.find(race => race.has_geometry) ?? races[0];
-  const race = choice === EXTRACT ? null : races.find(race=>raceKey(race)===choice) ?? defaultRace ?? null;
-  const effectiveChoice = race ? raceKey(race) : EXTRACT;
+  const unavailableChoice = Boolean(choice && choice !== EXTRACT && catalogue.data && !races.some(race=>raceKey(race)===choice));
+  const race = choice === EXTRACT || unavailableChoice ? null : races.find(race=>raceKey(race)===choice) ?? defaultRace ?? null;
+  const effectiveChoice = race ? raceKey(race) : unavailableChoice ? 'unavailable' : EXTRACT;
   const sessionChoices = race?.telemetry_sessions ?? ['R'];
   const effectiveSession = sessionChoices.includes(session) ? session : sessionChoices[0] ?? 'R';
   const overview = useWorkstation(racePath(race),retry);
@@ -87,12 +88,14 @@ function Workstation() {
   const key = `${effectiveChoice}:${effectiveSession}`;
 
   let page;
-  if (view === 'performance') {
+  if (unavailableChoice && !['predictive','research','coverage'].includes(view)) {
+    page = <Empty>This race is unavailable in the development archive. Choose an available Grand Prix.</Empty>;
+  } else if (view === 'performance') {
     page = catalogue.loading && choice !== EXTRACT ? <Empty>Connecting to the development archive…</Empty>
       : <RacingLine key={`${key}:${context.lap ?? ''}:${context.corner ?? ''}`} race={race} session={effectiveSession}
         initialLap={context.lap} initialCorner={context.corner}/>;
   } else if (view === 'predictive') page = <Readiness/>;
-  else if (view === 'research') page = <Research onView={navigate}/>;
+  else if (view === 'research') page = <Research onView={navigate} onRace={row => {chooseRace(raceKey(row));navigate('racecraft');}}/>;
   else if (view === 'coverage') page = <Coverage catalogue={catalogue.data}/>;
   else if (!race) page = <Empty error={catalogue.error} retry={() => setRetry(value => value+1)}>
     Select a race from the development archive to open this workspace.
@@ -121,15 +124,13 @@ function Workstation() {
         {races.length ? 'Development archive connected' : 'Local evidence mode'}</div>
     </aside>
     <main>
-      <header><button className="mobile-menu outline" aria-label="Toggle navigation" aria-expanded={drawer}
+      <header className="desk-topbar"><div className="desk-breadcrumb"><button className="mobile-menu outline" aria-label="Toggle navigation" aria-expanded={drawer}
         onClick={()=>setDrawer(value=>!value)}><Menu size={18}/></button>
-        <div><span className="crumb">Workspace</span><span className="slash">/</span>{title}</div>
-        <span className="header-right">{races.length ? `${races.length} development races` : 'Local workspace'}</span>
-      </header>
-      <section className="content content-performance desk-content">
+        <div>{title}</div></div>
         <div className="desk-context">
           <label><span>Grand Prix</span><select aria-label="Grand Prix" value={effectiveChoice} onChange={event=>chooseRace(event.target.value)}>
             <option value={EXTRACT}>Bahrain 2024 · bundled extract</option>
+            {unavailableChoice && <option value="unavailable" disabled>Requested race unavailable</option>}
             {[...new Set(races.map(race=>race.season))].map(season => <optgroup key={season} label={season}>
               {races.filter(race=>race.season===season).map(race=> <option key={raceKey(race)} value={raceKey(race)}>
                 {race.season} · {race.name}
@@ -141,11 +142,10 @@ function Workstation() {
             onChange={event=>{setSession(event.target.value);setContext({});}}>
             {(sessionChoices.length ? sessionChoices : ['R']).map(code => <option key={code} value={code}>{sessionNames[code] || code}</option>)}
           </select></label>
-          <div className="desk-context-status">
-            {catalogue.loading ? 'Connecting to archive' : race ? <><span>{race.date || 'Race date unavailable'}</span><span>{race.has_geometry ? 'Registered layout' : 'Sampled locations where available'}</span></> : 'Bundled historical laps'}
-          </div>
           {catalogue.error && <button className="desk-link" type="button" onClick={() => setRetry(value=>value+1)}>Reconnect archive</button>}
         </div>
+      </header>
+      <section className="content content-performance desk-content">
         {page}
         <footer className="desk-footer"><BookOpen size={13}/> APEX Intelligence <span>Local development workspace</span></footer>
       </section>

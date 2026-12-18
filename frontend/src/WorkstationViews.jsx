@@ -55,7 +55,7 @@ export function Overview({race,data,onDriver,onView}) {
   </>;
 }
 
-function Projection({registration, bounds, points = [], selectedCorner = '', onCorner, onDriver}) {
+function Projection({registration, bounds, points = [], selectedCorner = '', counts = null, onCorner, onDriver}) {
   const grid = useId();
   const geometry = registration?.geometry ?? [];
   let xBounds, yBounds;
@@ -82,7 +82,10 @@ function Projection({registration, bounds, points = [], selectedCorner = '', onC
         aria-pressed={selectedCorner === name} aria-label={`Select turn ${name}`}
         onClick={() => onCorner?.(name)}
         onKeyDown={event => {if (event.key === 'Enter' || event.key === ' ') {event.preventDefault();onCorner?.(name);}}}>
+        {counts?.get(corner.number) > 0 && <circle r={Math.min(24,11 + Math.sqrt(counts.get(corner.number))*3)}
+          fill="#f4bc7940" stroke="#f4bc79" strokeWidth=".65"/>}
         <circle className="rl-corner-pin" r="10"/><text y="3.5" textAnchor="middle">{name}</text>
+        {counts && <title>{counts.get(corner.number) ?? 0} archived records assigned to turn {name}</title>}
       </g>;
     })}
     {points.map(point => {
@@ -98,20 +101,37 @@ function Projection({registration, bounds, points = [], selectedCorner = '', onC
   </svg>;
 }
 
+const cornerLayers = {route:'Layout',pass_origin:'Pass origins',pass_completion:'Pass completions',incident:'Incidents'};
+
 export function Circuit({race,data,session,onAnalysis,initialCorner}) {
   const [corner,setCorner] = useState(initialCorner || '');
+  const [layer,setLayer] = useState('route');
   const registration = data.registration;
+  const evidence = useWorkstation(registration ? racePath(race)+'/corner-evidence' : null);
+  const records = (evidence.data?.rows ?? []).filter(item => item.layer === layer);
+  const counts = layer === 'route' || !evidence.data ? null : new Map(records.map(row => [row.corner,row.records]));
+  const total = records.reduce((sum,row) => sum+row.records,0);
+  const unmapped = counts ? records.filter(row => row.corner == null ||
+    !registration?.corners.some(item=>item.number===row.corner)).reduce((sum,row) => sum+row.records,0) : 0;
   return <><ViewTitle title="Circuit Intelligence" tag={registration ? `Layout ${registration.layout}` : 'Registration unavailable'}>
     {race.name} · {race.season}</ViewTitle>
     <div className="desk-overview">
       <section className="desk-panel"><div className="desk-panel-title"><h2>Registered circuit</h2>
         <span>{registration?.geometrySource || 'No matching layout'}</span></div>
-        <Projection registration={registration} selectedCorner={corner} onCorner={setCorner}/>
+        {registration && <div className="rl-map-layers" role="group" aria-label="Circuit evidence layer">
+          {Object.entries(cornerLayers).map(([key,label])=><button key={key} onClick={()=>setLayer(key)}
+            aria-pressed={layer===key}>{label}</button>)}
+        </div>}
+        <Projection registration={registration} selectedCorner={corner} counts={counts} onCorner={setCorner}/>
+        {layer !== 'route' && <p className="desk-footnote" role="status">
+          {evidence.error || (evidence.loading ? 'Loading archived evidence…' : `${total} archived records · ${unmapped} without a matching anchor. Marker size reflects assigned record count.`)}
+        </p>}
       </section>
       <section className="desk-panel desk-copy">
         <div className="desk-panel-title"><h2>{corner ? `Turn ${corner}` : 'Corner anchors'}</h2></div>
-        <p>{registration ? 'Select a registered anchor to open the matching vicinity in the lap comparison. Anchor positions remain approximate.'
+        <p>{registration ? 'Select a registered anchor to open the matching vicinity in lap comparison. Event overlays use inferred assignments and archive classifications.'
           : 'This race season has no eligible registration. Lap comparison can still show archived driver locations in provider coordinates.'}</p>
+        {counts && corner && <dl className="desk-facts"><div><dt>{cornerLayers[layer]}</dt><dd>{counts.get(parseInt(corner,10)) ?? 0} archive records</dd></div></dl>}
         {registration?.corners?.length > 0 && <div className="desk-pills" role="group" aria-label="Corners">
           {registration.corners.map(item => {
             const id = `${item.number}${item.letter || ''}`;
@@ -127,6 +147,7 @@ export function Circuit({race,data,session,onAnalysis,initialCorner}) {
 export function Replay({race,data,session,initialTime,initialDriver,onAnalysis}) {
   const path = racePath(race);
   const laps = useWorkstation(`${path}/laps?session=${session}`);
+  const controls = useWorkstation(session==='R' ? path+'/events/control' : null);
   const bounds = laps.data?.bounds;
   const origin = Math.max(0,Math.floor(bounds?.start_s ?? 0));
   const end = Number.isFinite(bounds?.end_s) ? Math.floor(bounds.end_s) : origin;
@@ -146,6 +167,10 @@ export function Replay({race,data,session,initialTime,initialDriver,onAnalysis})
   const frame = replay.data?.frames[Math.floor(time-start)];
   const points = frame?.map(point => ({...point,selected:point.driver === driver})) ?? [];
   const selected = points.find(point => point.driver === driver);
+  const markers = (controls.data?.rows ?? []).filter(event =>
+    Number.isFinite(event.event_time_s) && event.event_time_s >= origin && event.event_time_s <= end &&
+    (event.flag || /safety car|red flag/i.test(event.message ?? ''))).slice(0,12);
+  const latest = markers.filter(event => event.event_time_s <= time).at(-1);
   return <><ViewTitle title="Race Replay" tag="Archived positions">{race.name} · {race.season} · {session}</ViewTitle>
     <div className="desk-overview">
       <section className="desk-panel">
@@ -163,6 +188,16 @@ export function Replay({race,data,session,initialTime,initialDriver,onAnalysis})
             {[1,2,4,8].map(rate => <option key={rate} value={rate}>{rate}×</option>)}
           </select>
         </div>
+        {markers.length>0 && <div className="desk-replay-events">
+          <strong>Race control</strong>
+          {latest && <span>{latest.flag || latest.category} · {clock(latest.event_time_s)}</span>}
+          <div className="desk-pills">{markers.map((event,index) => <button key={index}
+            title={event.message || event.flag} aria-label={`Jump to ${event.flag || event.category} at ${clock(event.event_time_s)}`}
+            aria-pressed={Math.floor(event.event_time_s) === time}
+            onClick={() => {setPlaying(false);setTime(Math.floor(event.event_time_s));}}>
+            {clock(event.event_time_s)} · {event.flag || event.category}
+          </button>)}</div>
+        </div>}
         <p className="desk-footnote">One stored location per driver per second. The table shows the actual sample time and provenance.</p>
       </section>
       <section className="desk-panel">
@@ -310,16 +345,46 @@ export function Readiness() {
   </>;
 }
 
-export function Research({onView}) {
-  return <><ViewTitle title="Research Intelligence">Inspect the observations behind a comparison or classification.</ViewTitle>
+export function Research({onView,onRace}) {
+  const [season,setSeason] = useState('');
+  const [draft,setDraft] = useState('');
+  const [driver,setDriver] = useState('');
+  const query = new URLSearchParams();
+  if (season) query.set('season',season);
+  if (driver) query.set('driver',driver);
+  const report = useWorkstation(`/research/encounters?${query}`);
+  const totals = report.data?.totals;
+  const resolved = totals ? totals.converted + totals.defended : 0;
+  const rate = (row) => row.converted + row.defended ? `${number(row.converted/(row.converted+row.defended)*100,1)}%` : '—';
+  return <><ViewTitle title="Research Intelligence" tag="Descriptive analysis">Encounter outcomes by race and attacking driver</ViewTitle>
+    <section className="desk-panel">
+      <div className="desk-panel-title"><h2>Encounter conversion</h2><span>{report.data?.races.length ?? '—'} races with matching records</span></div>
+      <form className="desk-scenario-fields desk-research-filters" onSubmit={event=>{event.preventDefault();setDriver(draft.trim().toUpperCase());}}>
+        <label>Season<select value={season} onChange={event=>setSeason(event.target.value)}>{['',2022,2023,2024,2025].map(value=>
+          <option value={value} key={value}>{value || 'All development seasons'}</option>)}</select></label>
+        <label>Attacking driver code<input value={draft} onChange={event=>setDraft(event.target.value)}
+          pattern="[A-Za-z0-9]{2,5}" maxLength={5} placeholder="e.g. VER"/></label>
+        <button type="submit" className="desk-action">Apply filters</button>
+      </form>
+      {totals ? <>
+        <div className="desk-research-totals"><span><strong>{rate(totals)}</strong> Conversion among resolved encounters</span>
+          <span>{totals.converted} converted / {resolved} resolved</span><span>{totals.total} total archive records</span></div>
+        <div className="desk-table-scroll desk-research-table"><table className="desk-table">
+          <thead><tr><th>Race</th><th>Converted</th><th>Defended</th><th>Pit interrupted</th><th>Race end / DNF</th><th>Conversion</th></tr></thead>
+          <tbody>{report.data.races.map(row => <tr key={`${row.season}-${row.round_number}`}>
+            <td><button className="desk-link" onClick={()=>onRace(row)}>{row.season} · {row.race_name}<ArrowUpRight size={13}/></button></td>
+            <td>{row.converted}</td><td>{row.defended}</td><td>{row.interrupted}</td><td>{row.ended}</td><td>{rate(row)}</td>
+          </tr>)}</tbody>
+        </table></div>
+        <p className="desk-footnote">The denominator contains only archived pass conversions and successful defences. Pit interruptions and race ends remain visible separately. These rates depend on the encounter detector and selection criteria.</p>
+      </> : <Empty error={report.error}>Loading encounter observations…</Empty>}
+    </section>
     <div className="desk-research">
-      {[
-        ['performance','Telemetry alignment','Compare archived samples by travelled distance. Examine missing channels, brake intervals and approximate elapsed delta.'],
-        ['racecraft','Racecraft evidence','Inspect race control, encounter and incident records alongside archived evidence and classification provenance.'],
-        ['strategy','Tyre and stint records','Compare historical tyre runs and inspect the underlying lap observations, including missing records.'],
-        ['predictive','Validation and approval','Review the model readiness registry and the evidence limiting operational use.'],
-      ].map(([key,title,text]) => <article key={key} className="desk-panel desk-copy"><h2>{title}</h2><p>{text}</p>
-        <button className="desk-link" onClick={() => onView(key)}>Open evidence <ArrowUpRight size={14}/></button></article>)}
+      {[['performance','Lap telemetry','Review source samples and alignment limits.'],
+        ['predictive','Validation and approval','Review model readiness and limitations.']].map(([key,title,text]) =>
+        <article key={key} className="desk-panel desk-copy"><h2>{title}</h2><p>{text}</p>
+          <button className="desk-link" onClick={()=>onView(key)}>Open evidence <ArrowUpRight size={14}/></button>
+        </article>)}
     </div>
   </>;
 }

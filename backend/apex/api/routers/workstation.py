@@ -218,3 +218,50 @@ def model_readiness():
         return {"independent_approval": data["independent_approval"], "models": data["targets"]}
     except (OSError, ValueError, KeyError):
         raise HTTPException(503, "Model readiness evidence is unavailable.")
+
+
+@router.get("/races/{season}/{round_number}/corner-evidence")
+def corner_evidence(season: int, round_number: int):
+    store, _ = race_archive(season, round_number)
+    totals = store.query("""
+        SELECT 'pass_origin' AS layer, origin_corner AS corner, count(*) AS records
+        FROM overtakes WHERE season = ? AND round_number = ? AND is_genuine_on_track
+        GROUP BY origin_corner
+        UNION ALL
+        SELECT 'pass_completion', completion_corner, count(*)
+        FROM overtakes WHERE season = ? AND round_number = ? AND is_genuine_on_track
+        GROUP BY completion_corner
+        UNION ALL
+        SELECT 'incident', corner_number, count(*)
+        FROM incidents WHERE season = ? AND round_number = ? AND session_code = 'R'
+        GROUP BY corner_number
+        ORDER BY layer, corner NULLS LAST
+        """, [season, round_number] * 3)
+    return {"rows": totals, "provenance": "Archived classifications with inferred corner assignments."}
+
+
+@router.get("/research/encounters")
+def encounter_research(
+    season: Annotated[int | None, Query(ge=2022, le=2025)] = None,
+    driver: Annotated[str | None, Query(pattern=r"^[A-Z0-9]{2,5}$")] = None,
+):
+    store = archive()
+    rows = store.query("""
+        SELECT r.season, r.round_number, r.race_name,
+               count(*) AS total,
+               count(*) FILTER (WHERE event_class = 'CONVERTED_PASS') AS converted,
+               count(*) FILTER (WHERE event_class = 'SUCCESSFUL_DEFENCE') AS defended,
+               count(*) FILTER (WHERE event_class = 'INTERRUPTED_PIT') AS interrupted,
+               count(*) FILTER (WHERE event_class = 'RACE_END_OR_DNF') AS ended
+        FROM competitive_encounters e
+        JOIN races r USING (season,round_number)
+        WHERE (? IS NULL OR r.season = ?)
+          AND (? IS NULL OR e.attacker = ?)
+          AND r.season BETWEEN 2022 AND 2025 AND r.round_number BETWEEN 1 AND 24
+          AND (r.season < 2025 OR r.round_number <= 22)
+        GROUP BY r.season, r.round_number, r.race_name
+        ORDER BY r.season DESC, r.round_number
+        """, [season, season, driver, driver])
+    totals = {key: sum(row[key] for row in rows) for key in ("total","converted","defended","interrupted","ended")}
+    return {"races": rows, "totals": totals,
+            "provenance": "Stored encounter classifications, grouped by race. Driver filter applies to the attacker."}

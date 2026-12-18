@@ -374,3 +374,5 @@
 @media(max-width:1190px) and (min-width:581px), (max-width:340px) {
   .rl-lap-slot { grid-template-columns:auto minmax(0,1fr); }
 }
+.rl-title-tools { display:flex; align-items:center; flex-wrap:wrap; gap:7px; }
+.rl-title-tools button:disabled { opacity:.5;cursor:default; }

@@ -1,5 +1,5 @@
 import React, {useEffect, useId, useMemo, useRef, useState} from 'react';
-import {ChevronDown, Crosshair, Layers3, Minus, Plus, RotateCcw} from 'lucide-react';
+import {ChevronDown, Crosshair, Download, Layers3, Minus, Plus, RotateCcw} from 'lucide-react';
 import {connected, elapsedAt, finite, nearest, prepareTrace, summarize} from './racingLineData.js';
 import './racing-line.css';
 import {archiveSelection, racePath, useWorkstation} from './WorkstationData.js';
@@ -337,6 +337,21 @@ export default function RacingLine({race = null, session = 'R', initialLap = '',
   function resetWindow() {setWindow(null);setAnchor('');}
   const referenceAnchor = anchorPoint(activeCorner)?.d ?? null;
   const summaries = traces.map(trace => summarize(trace.samples,...range,referenceAnchor));
+  function exportSegment() {
+    const data = {
+      race:archive.race, season:archive.season, round:archive.round, session:archive.session,
+      source:archive.source, range_m:range, registration:archive.geometrySource ?? null,
+      method:'Distances and elapsed times use each lap’s first retained sample. Delta uses bounded alignment to the reference.',
+      traces:traces.map(({driver,lap,compound,samples}) => ({
+        driver,lap,compound,samples:samples.filter(sample=>sample.d>=range[0] && sample.d<=range[1]),
+      })),
+    };
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+    const link = document.createElement('a');
+    link.href = url; link.download = `apex-${archive.season}-${archive.round}-segment.json`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url),1000);
+  }
   const cursorReadings = traces.map(trace => nearest(trace.samples,cursor,55));
   return <article className="rl-workbench">
     <div className="rl-title">
@@ -344,7 +359,10 @@ export default function RacingLine({race = null, session = 'R', initialLap = '',
         <h1>Racing Line Analysis</h1>
         <p>{archive?.race ?? race?.name} <span aria-hidden="true">/</span> {archive?.season ?? race?.season} <span aria-hidden="true">/</span> {session === 'R' ? 'Race' : session}</p>
       </div>
-      <span className="rl-source"><i/> Historical archive</span>
+      <div className="rl-title-tools">
+        <span className="rl-source"><i/>{path ? 'Historical archive' : 'Bundled historical extract'}</span>
+        <button className="desk-action" disabled={!archive} onClick={exportSegment}><Download size={14}/> Export segment</button>
+      </div>
     </div>
     <div className="rl-controls" aria-label="Lap comparison">
       {selected.map((id,index) => {
