@@ -1,0 +1,670 @@
+{
+  "schema_version": 1,
+  "purpose": "Source-backed integration inventory for the definitive APEX workstation. Status describes the frozen baseline; the current branch can subsequently promote an integration when it has a scoped source, an exposed contract and verified behavior.",
+  "baseline": {
+    "workstation_commit": "1a58997989fbefaeb2f7dd17f372aa4eea67fcaa",
+    "reconciled_backend_commit": "eebde21595412b223f00d7b2b1e5def2b9a0dd83",
+    "entry_point": "frontend/src/main.jsx",
+    "isolated_app": "apex.api.workstation_main:app",
+    "scoped_openapi": "docs/workstation/openapi.json",
+    "legacy_openapi": "docs/reconciliation/openapi.json",
+    "recovery_checkpoints": [
+      {
+        "ref": "frontend/flagship-experiences",
+        "commit": "ad22cbe",
+        "role": "Alternate frontend implementation; inspect for recoverable interactions."
+      },
+      {
+        "ref": "research/motorsport-science",
+        "commit": "2a71a1c5d1fe1fe9ea81b6e1c82fff2bd4f65e33",
+        "role": "Research source and reports; individually verify evidence before display."
+      },
+      {
+        "ref": "research/empirical-validation-v4-4",
+        "commit": "8d070d53840f897782cc384409deb8b721443866",
+        "role": "Research checkpoint identified by Git metadata; result contents and eligibility unverified."
+      }
+    ]
+  },
+  "data_boundary": {
+    "permitted": "The physically isolated development snapshot is allowlisted to 2022–2024 and 2025 rounds 1–22; inclusion additionally requires the race and partition in the manifest.",
+    "materialized_snapshot_documentation": {
+      "race_catalogues": 90,
+      "season_matched_registrations": 37,
+      "source": "docs/workstation/README.md",
+      "scope": "Prior local smoke results. Counts describe that snapshot; channel and circuit quality vary."
+    },
+    "authoritative_readiness": "registry/model_readiness.json",
+    "restriction": "Preserve all exposure records. Keep predictive execution, new evaluations, protected rows and unaudited aggregates outside the workstation. Verify evidence provenance before publication."
+  },
+  "states": {
+    "shipped": "Mounted and consumed by the baseline workstation. Own limits apply.",
+    "eligible_integration": "Eligible for a new isolated data adapter or UI. Requires the named source, evidence checks and contract tests before display.",
+    "research_only": "Source or method is present. Display methods or already archived, permitted evidence with provenance and limitations. No evaluation or promotion follows from this status.",
+    "blocked": "An exact dependency is absent or unverified. Display the gap where relevant."
+  },
+  "capabilities": [
+    {
+      "id": "race-briefing",
+      "domain": "race",
+      "state": "shipped",
+      "summary": "Race selection, classification and race-control messages retain retrospective provenance. The standalone weather observation table has no workstation endpoint.",
+      "evidence": [
+        "backend/apex/api/routers/workstation.py",
+        "docs/workstation/openapi.json"
+      ],
+      "workstation_get": [
+        "/api/v1/workstation/races",
+        "/api/v1/workstation/races/{season}/{round_number}",
+        "/api/v1/workstation/races/{season}/{round_number}/events/{kind}"
+      ]
+    },
+    {
+      "id": "bounded-historical-replay",
+      "domain": "race",
+      "state": "shipped",
+      "summary": "Bounded historical tracks select one stored location per driver per populated second; original timestamps survive and ambiguous positions are omitted.",
+      "evidence": [
+        "backend/apex/api/routers/workstation.py",
+        "frontend/src/WorkstationViews.jsx"
+      ],
+      "workstation_get": [
+        "/api/v1/workstation/races/{season}/{round_number}/replay"
+      ]
+    },
+    {
+      "id": "replay-extended-modes",
+      "domain": "race",
+      "state": "eligible_integration",
+      "summary": "Full-field, driver and encounter workflows can share a historical clock and source-labelled telemetry.",
+      "evidence": [
+        "backend/apex/api/routers/workstation.py",
+        "frontend/src/WorkstationViews.jsx",
+        "backend/apex/db/workstation_archive.py"
+      ],
+      "requires": [
+        "Mapped driver, event-time and lap contexts from the same snapshot race; expose missing or asynchronous classifications, pit and tyre observations."
+      ]
+    },
+    {
+      "id": "verified-instantaneous-running-order",
+      "domain": "race",
+      "state": "blocked",
+      "summary": "Sub-second race order and purported instantaneous positions require additional evidence.",
+      "evidence": [
+        "backend/apex/api/routers/workstation.py",
+        "docs/workstation/README.md"
+      ],
+      "requires": [
+        "A timestamped race-relative order or lap-progress feed, gap and restart validation, source accuracy and stale-age semantics."
+      ]
+    },
+    {
+      "id": "archived-circuit-and-corners",
+      "domain": "circuit",
+      "state": "shipped",
+      "summary": "Season-matched archive layout and race-specific corner evidence are rendered with inferred assignments and unmapped counts.",
+      "evidence": [
+        "backend/apex/api/routers/workstation.py",
+        "frontend/src/WorkstationViews.jsx"
+      ],
+      "workstation_get": [
+        "/api/v1/workstation/races/{season}/{round_number}",
+        "/api/v1/workstation/races/{season}/{round_number}/corner-evidence"
+      ]
+    },
+    {
+      "id": "spatial-metric-heatmaps",
+      "domain": "circuit",
+      "state": "eligible_integration",
+      "summary": "Group-filtered maps are possible for metrics supported by consistent race layout and denominators.",
+      "evidence": [
+        "backend/apex/api/routers/workstation.py",
+        "backend/apex/db/workstation_archive.py"
+      ],
+      "requires": [
+        "Race-layout-specific metric joins, exposure denominators, known missingness and inferred attribution labels."
+      ]
+    },
+    {
+      "id": "authoritative-lateral-geometry",
+      "domain": "circuit",
+      "state": "blocked",
+      "summary": "High-precision racing lines, track boundaries and authoritative corner coordinates require survey-grade evidence.",
+      "evidence": [
+        "backend/apex/api/routers/workstation.py",
+        "docs/workstation/README.md"
+      ],
+      "requires": [
+        "Verified event/layout geometry, coordinate registration and source resolution; independently verify any disputed circuit assignment before plotting."
+      ]
+    },
+    {
+      "id": "racing-line-lap-comparison",
+      "domain": "performance",
+      "state": "shipped",
+      "summary": "Up to three stored lap traces, sample-relative distance alignment, channels, segment inspection and source-labelled export. Tyre metadata is available with archived laps.",
+      "evidence": [
+        "backend/apex/api/routers/workstation.py",
+        "frontend/src/RacingLine.jsx",
+        "frontend/src/WorkstationData.js"
+      ],
+      "workstation_get": [
+        "/api/v1/workstation/races/{season}/{round_number}/laps",
+        "/api/v1/workstation/races/{season}/{round_number}/telemetry"
+      ]
+    },
+    {
+      "id": "corner-sector-performance",
+      "domain": "performance",
+      "state": "eligible_integration",
+      "summary": "Sector, entry, speed minimum, exit, braking and acceleration analysis can use measured or explicitly derived samples from approved race/lap scope.",
+      "evidence": [
+        "backend/apex/api/routers/workstation.py",
+        "frontend/src/RacingLine.jsx"
+      ],
+      "requires": [
+        "Validated sector/lap landmarks or declared distance windows, overlap and stationary-car exclusions, signal units, gap checks and missing-channel handling. Use speed minimum as a proxy rather than physical apex."
+      ]
+    },
+    {
+      "id": "historical-encounters-and-incidents",
+      "domain": "racecraft",
+      "state": "shipped",
+      "summary": "Historical encounters, overtakes, incidents and race control retain their stored classification, evidence scope and attribution limits.",
+      "evidence": [
+        "backend/apex/api/routers/workstation.py",
+        "frontend/src/WorkstationViews.jsx"
+      ],
+      "workstation_get": [
+        "/api/v1/workstation/races/{season}/{round_number}/events/{kind}",
+        "/api/v1/workstation/research/encounters"
+      ]
+    },
+    {
+      "id": "overtake-autopsy-and-cross-corner",
+      "domain": "racecraft",
+      "state": "eligible_integration",
+      "summary": "Individual pass evidence can be linked through replay, trace and encounter context. Opportunity, completion and placement are different measures.",
+      "evidence": [
+        "backend/apex/api/routers/circuits_events.py",
+        "backend/apex/api/routers/workstation.py"
+      ],
+      "requires": [
+        "Isolated autopsy/evidence route or client composition with consistent race, drivers and event identity; corroboration and sensitivity to pit cycling, interruptions and timing corrections."
+      ]
+    },
+    {
+      "id": "tyre-stint-explorer",
+      "domain": "tyres",
+      "state": "shipped",
+      "summary": "Observed stint and pit-lap context shares archive lap and tyre labels. Gaps remain visible.",
+      "evidence": [
+        "backend/apex/api/routers/workstation.py",
+        "frontend/src/WorkstationViews.jsx"
+      ],
+      "workstation_get": [
+        "/api/v1/workstation/races/{season}/{round_number}/laps"
+      ]
+    },
+    {
+      "id": "tyre-compound-degradation-driver",
+      "domain": "tyres",
+      "state": "eligible_integration",
+      "summary": "Race or comparable development-race pace by tyre age, compound and driver is descriptive. Driver tyre management is a proxy.",
+      "evidence": [
+        "backend/apex/api/routers/workstation.py",
+        "backend/apex/api/routers/intelligence_sim.py",
+        "backend/apex/db/workstation_archive.py"
+      ],
+      "requires": [
+        "Isolated stint and lap inputs, documented green/pit filters and comparable cohort definition, sample sizes and uncertainty; preserve fuel, traffic and condition confounding."
+      ]
+    },
+    {
+      "id": "tyre-versus-racecraft",
+      "domain": "tyres",
+      "state": "eligible_integration",
+      "summary": "Relate observed tyre and compound age differences to encounter formation or resolved conversion where joining evidence is possible.",
+      "evidence": [
+        "backend/apex/api/routers/workstation.py",
+        "backend/apex/db/workstation_archive.py"
+      ],
+      "requires": [
+        "Windowed tyre/encounter join by driver and race, exposure denominators, interrupted outcome handling, missingness and uncertainty."
+      ]
+    },
+    {
+      "id": "profiles-teammates-constructors",
+      "domain": "people",
+      "state": "eligible_integration",
+      "summary": "Historical driver and constructor profiles, teammate comparisons and race pace can be rebuilt from permitted results and laps.",
+      "evidence": [
+        "backend/apex/api/routers/intelligence_sim.py",
+        "backend/apex/db/workstation_archive.py"
+      ],
+      "requires": [
+        "Reaggregate scoped races by season; align teams and driver identity; qualifying comparisons need matching permitted qualifying coverage; disclose selection, DNFs and incomplete seasons."
+      ]
+    },
+    {
+      "id": "driver-constructor-attribution",
+      "domain": "people",
+      "state": "research_only",
+      "summary": "Hierarchical driver-constructor separation and development or track-evolution methods exist. Identified contrasts depend on assumptions and do not identify private performance.",
+      "evidence": [
+        "backend/apex/science_v5/driver_constructor_separation.py",
+        "backend/apex/science_v5/development_and_track_evolution.py"
+      ],
+      "requires": [
+        "Permitted archived fit with uncertainty and identifiability checks for interactive numerical estimates."
+      ]
+    },
+    {
+      "id": "constructor-reliability",
+      "domain": "people",
+      "state": "eligible_integration",
+      "summary": "Observed finishing, failure classifications and retirement exposure can be aggregated from development event records.",
+      "evidence": [
+        "backend/apex/api/routers/intelligence_sim.py",
+        "backend/apex/db/workstation_archive.py"
+      ],
+      "requires": [
+        "Verified status taxonomy, events at risk, classification censoring and coverage; validated component history for any component-level estimate."
+      ]
+    },
+    {
+      "id": "component-health-and-optimization",
+      "domain": "people",
+      "state": "blocked",
+      "summary": "The optimization endpoint represents scenario modeling; actual component health is unavailable.",
+      "evidence": [
+        "backend/apex/api/routers/intelligence_sim.py"
+      ],
+      "requires": [
+        "Component-level component usage, penalties and age provenance plus independently supported reliability estimates."
+      ]
+    },
+    {
+      "id": "standings-and-scoring-history",
+      "domain": "championship",
+      "state": "eligible_integration",
+      "summary": "Historical driver and constructor race points can be summarized where observed.",
+      "evidence": [
+        "backend/apex/api/routers/intelligence_sim.py",
+        "backend/apex/db/workstation_archive.py"
+      ],
+      "requires": [
+        "Sprint, penalty/disqualification, race status and scoring rules plus coverage labels; scope incomplete totals to the available races."
+      ]
+    },
+    {
+      "id": "observed-strategy-and-local-scenario",
+      "domain": "strategy",
+      "state": "shipped",
+      "summary": "Recorded tyre choices and pit-lap flags are observed. Existing scenario arithmetic is illustrative and user-parameterized.",
+      "evidence": [
+        "backend/apex/api/routers/workstation.py",
+        "frontend/src/WorkstationViews.jsx"
+      ],
+      "workstation_get": [
+        "/api/v1/workstation/races/{season}/{round_number}/laps"
+      ]
+    },
+    {
+      "id": "strategy-simulation-optimization",
+      "domain": "strategy",
+      "state": "eligible_integration",
+      "summary": "Existing scenario, Pareto, adaptive tree, pit-window, undercut/overcut and neutralisation logic can support explicit hypothetical workflows.",
+      "evidence": [
+        "backend/apex/api/routers/intelligence_sim.py",
+        "docs/reconciliation/openapi.json"
+      ],
+      "requires": [
+        "Scoped input adapter for observed historical parameters, policy and assumption schema, bounded execution, uncertainty and verification against observed development pit/timing data before making accuracy claims."
+      ]
+    },
+    {
+      "id": "counterfactual-interventions",
+      "domain": "strategy",
+      "state": "research_only",
+      "summary": "SCM implementation supports methodological investigation of interventions under explicit assumptions.",
+      "evidence": [
+        "backend/apex/science_v5/counterfactual_scm.py",
+        "backend/apex/contracts.py"
+      ],
+      "requires": [
+        "An eligible validated factual input panel, identification assumptions, support and evaluated counterfactual provenance for numerical results."
+      ]
+    },
+    {
+      "id": "model-readiness",
+      "domain": "predictive",
+      "state": "shipped",
+      "summary": "Registry reports independent production approval NOT_GRANTED and separate effective statuses by target.",
+      "evidence": [
+        "registry/model_readiness.json",
+        "backend/apex/api/routers/workstation.py"
+      ],
+      "workstation_get": [
+        "/api/v1/workstation/readiness"
+      ]
+    },
+    {
+      "id": "multi-horizon-overtake-and-proximity",
+      "domain": "predictive",
+      "state": "research_only",
+      "summary": "Explore archived encounters and multi-horizon methods. Proximity, persistence and a completed pass are different outcomes.",
+      "evidence": [
+        "backend/apex/research_v4/multi_horizon_overtake.py",
+        "backend/apex/models/overtake_model.py",
+        "registry/model_readiness.json"
+      ],
+      "requires": [
+        "Approved horizon-specific causal-at-issue-time predictor and independently validated probabilities, or eligible archived estimates with exact horizon and label definitions."
+      ]
+    },
+    {
+      "id": "competing-risk-defence",
+      "domain": "predictive",
+      "state": "research_only",
+      "summary": "Descriptive outcome frequencies and competing-risk methodology preserve races ending in pass, defence, interruption or missing evidence.",
+      "evidence": [
+        "backend/apex/research_v4/competing_risk_defence.py",
+        "backend/apex/api/routers/workstation.py"
+      ],
+      "requires": [
+        "For forecast curves, an eligible archived fit and validated censoring, risk-set and calibration at each horizon."
+      ]
+    },
+    {
+      "id": "next-lap-and-pace-forecasts",
+      "domain": "predictive",
+      "state": "research_only",
+      "summary": "The conditional green target remains RESEARCH_ONLY. The unconditional target is FAILED_VALIDATION. Keep those targets, their metrics, censoring and intervals distinct.",
+      "evidence": [
+        "backend/apex/models/laptime_model.py",
+        "registry/model_readiness.json"
+      ],
+      "requires": [
+        "Eligible archived race-grouped predictions and baselines for interactive validation figures; independent promotion for operational forecasts."
+      ]
+    },
+    {
+      "id": "tyre-cliff-and-pace-forecast",
+      "domain": "predictive",
+      "state": "research_only",
+      "summary": "Historical pace, research degradation trajectory and possible prior fallbacks have different evidence status.",
+      "evidence": [
+        "backend/apex/research_v4/tyre_cliff_forecaster.py",
+        "backend/apex/api/routers/intelligence_sim.py"
+      ],
+      "requires": [
+        "Eligible archived observed episodes and validated as-of estimates, baseline comparisons and interval evidence."
+      ]
+    },
+    {
+      "id": "pit-window-and-opponent-strategy",
+      "domain": "predictive",
+      "state": "research_only",
+      "summary": "Observed reactions, hypothetical candidate windows and inferred strategy must retain separate labels.",
+      "evidence": [
+        "backend/apex/research_v4/opponent_strategy.py",
+        "backend/apex/api/routers/intelligence_sim.py"
+      ],
+      "requires": [
+        "Timestamped target and feature source, approved forecast policy, calibrated uncertainty and baseline; private strategic intent is unavailable."
+      ]
+    },
+    {
+      "id": "race-and-championship-probabilities",
+      "domain": "predictive",
+      "state": "research_only",
+      "summary": "Conventional top-ten remains RESEARCH_ONLY; wider simulation distributions are hypothetical. Expose only evidenced targets.",
+      "evidence": [
+        "backend/apex/research_v4/race_outcome_sim.py",
+        "backend/apex/science_v5/championship_intelligence.py",
+        "backend/apex/models/outcome_model.py",
+        "registry/model_readiness.json"
+      ],
+      "requires": [
+        "Eligible artefacts, validated point-in-time target probabilities and rule/scoring context; independent approval for operational display."
+      ]
+    },
+    {
+      "id": "model-explanations-and-uncertainty",
+      "domain": "predictive",
+      "state": "research_only",
+      "summary": "Inspect model provenance and explanation methodology. Global importance, local associations and uncertainty represent different things.",
+      "evidence": [
+        "backend/apex/research_v4/explainability_uncertainty.py",
+        "registry/model_provenance_report.json"
+      ],
+      "requires": [
+        "A supplied eligible prediction record, model hash, feature observations and validated interval/explanation payload; record method and availability."
+      ]
+    },
+    {
+      "id": "backtest-tournament-and-transfer",
+      "domain": "predictive",
+      "state": "research_only",
+      "summary": "Compare saved permitted validation evidence by target and cohort. Avoid new runs, a universal ranking and claims of verified transfers into quarantined periods.",
+      "evidence": [
+        "backend/apex/models/tournament.py",
+        "backend/apex/research_v4/regulation_transfer.py",
+        "backend/apex/models/backtester.py",
+        "backend/apex/validation/schemas/FROZEN_ACCEPTANCE_CRITERIA_V1.json",
+        "docs/reconciliation/INTEGRATION_RESULT.md"
+      ],
+      "requires": [
+        "Read-safe archived out-of-sample development evidence with lineage, partition, target, baselines and uncertainty."
+      ]
+    },
+    {
+      "id": "prospective-prediction-ledger",
+      "domain": "predictive",
+      "state": "blocked",
+      "summary": "The broader source contains prospective and integrity-ledger paths. Archive availability and safe release are separate.",
+      "evidence": [
+        "backend/apex/api/routers/predictive_research.py",
+        "docs/reconciliation/INTEGRATION_RESULT.md"
+      ],
+      "requires": [
+        "Verified published development-only ledger with as-of issue timestamp, features/model digest, outcome linkage and safe exposure history; the referred persistent V5 evaluation ledger is missing in reconciliation."
+      ]
+    },
+    {
+      "id": "operational-predictive-execution",
+      "domain": "predictive",
+      "state": "blocked",
+      "summary": "The reconciled execution route fails closed and independent operational approval remains absent.",
+      "evidence": [
+        "backend/apex/models/backtester.py",
+        "registry/model_readiness.json",
+        "docs/reconciliation/INTEGRATION_RESULT.md"
+      ],
+      "requires": [
+        "Independent approval under effective readiness, verified artifact and dataset hashes, persistent exposure tracking, target-specific baseline/calibration evidence and a certified isolated execution path."
+      ]
+    },
+    {
+      "id": "descriptive-encounter-research",
+      "domain": "research",
+      "state": "shipped",
+      "summary": "Season and attacker filters produce race-grouped descriptive detector outcomes. Conversion uses only classified pass and defence outcomes as denominator.",
+      "evidence": [
+        "backend/apex/api/routers/workstation.py",
+        "frontend/src/WorkstationViews.jsx"
+      ],
+      "workstation_get": [
+        "/api/v1/workstation/research/encounters"
+      ]
+    },
+    {
+      "id": "finding-library-and-evidence-graphs",
+      "domain": "research",
+      "state": "eligible_integration",
+      "summary": "Existing finding and graph contracts support a navigable source-indexed archive after scoping.",
+      "evidence": [
+        "backend/apex/api/routers/predictive_research.py",
+        "backend/apex/contracts.py"
+      ],
+      "requires": [
+        "Read-only allowlist of findings and graph relationships whose race, partition, data lineage and evidence status are verified."
+      ]
+    },
+    {
+      "id": "vehicle-physics-anomaly-and-discovery",
+      "domain": "research",
+      "state": "research_only",
+      "summary": "Inverse dynamics with input assumptions and discovery/multiple-testing methods are available as research source. Candidates require evidence-backed acceptance.",
+      "evidence": [
+        "backend/apex/science_v5/vehicle_physics.py",
+        "backend/apex/science_v5/autonomous_discovery.py",
+        "backend/apex/research_v4/anomaly_discovery.py"
+      ],
+      "requires": [
+        "Eligible archived results and diagnostics; validated signal availability and calibration for quantitative claims; real worker job/heartbeat evidence for any progress display."
+      ]
+    },
+    {
+      "id": "contextual-query-and-copilot",
+      "domain": "research",
+      "state": "blocked",
+      "summary": "The scoped app has no free-form research-query or copilot route. Existing broader contracts do not establish safe evidence access.",
+      "evidence": [
+        "backend/apex/api/routers/predictive_research.py",
+        "backend/apex/db/workstation_archive.py"
+      ],
+      "requires": [
+        "Allowlisted read-only query model or reviewed template catalog, result lineage, source citations and a grounded retrieval/runtime policy compatible with archive isolation."
+      ]
+    },
+    {
+      "id": "live-feed-and-recovery",
+      "domain": "operations",
+      "state": "blocked",
+      "summary": "The broader app implements a separate live provider/emulator/stream surface. The mounted archive app serves historical replay.",
+      "evidence": [
+        "backend/apex/api/routers/live.py",
+        "backend/apex/api/workstation_main.py"
+      ],
+      "requires": [
+        "Approved live-auth deployment and provider entitlement, reconnect and monotonic time validation, health and stale-data state."
+      ]
+    },
+    {
+      "id": "historical-coverage-and-jobs",
+      "domain": "operations",
+      "state": "shipped",
+      "summary": "Coverage shows the materialized permitted races and their file and registration availability. The workstation has no worker dashboard.",
+      "evidence": [
+        "backend/apex/api/routers/workstation.py",
+        "docs/workstation/README.md"
+      ],
+      "workstation_get": [
+        "/api/v1/workstation/races"
+      ]
+    },
+    {
+      "id": "current-acquisition-observability",
+      "domain": "operations",
+      "state": "eligible_integration",
+      "summary": "Scoped, read-only ingestion status may be added with operational metadata permission.",
+      "evidence": [
+        "backend/apex/api/routers/predictive_research.py",
+        "registry/historical_coverage_report.json"
+      ],
+      "requires": [
+        "Sanitized real scheduler/task, heartbeat and log hook; differentiate unknown, stale, inactive and actively processing."
+      ]
+    }
+  ],
+  "model_release_status": {
+    "overall": "NOT_GRANTED",
+    "next_lap_conditional_green_ms": "RESEARCH_ONLY",
+    "next_lap_unconditional_ms": "FAILED_VALIDATION",
+    "overtake_3laps": "RESEARCH_ONLY",
+    "top10_finish": "RESEARCH_ONLY",
+    "recorded_by": "registry/model_readiness.json"
+  },
+  "current_checkpoint": {
+    "branch": "frontend/definitive-workstation",
+    "baseline_records_are_immutable_classifications": true,
+    "overrides": {
+      "race-briefing": {
+        "state": "shipped",
+        "verified_scope": "New briefing feature and searchable historical atlas"
+      },
+      "bounded-historical-replay": {
+        "state": "shipped",
+        "verified_scope": "Sample source and timestamp, event and driver links, paused clock restoration; jump to the first mapped catalogue sample for a selected driver lap"
+      },
+      "archived-circuit-and-corners": {
+        "state": "shipped",
+        "verified_scope": "Inferred pass and incident layers exclude ambiguous turn identifiers"
+      },
+      "overtake-autopsy-and-cross-corner": {
+        "state": "partial",
+        "verified_scope": "Single-event evidence graph and replay/lap links; systematic cross-corner attribution remains unavailable"
+      },
+      "tyre-compound-degradation-driver": {
+        "state": "shipped",
+        "verified_scope": "Per-race observed compound cohorts and clean-stint trajectory comparisons"
+      },
+      "profiles-teammates-constructors": {
+        "state": "partial",
+        "verified_scope": "Observed matched race laps and grouped constructor driver medians; long-run driver profiles and qualifying unavailable"
+      },
+      "driver-constructor-attribution": {
+        "state": "failed_validation",
+        "verified_scope": "V5 development benchmark and assumptions are visible; independent registry records failed validation"
+      },
+      "constructor-reliability": {
+        "state": "partial",
+        "verified_scope": "Filter reported finish statuses; mechanical failure causes and component exposures not identifiable"
+      },
+      "observed-strategy-and-local-scenario": {
+        "state": "shipped",
+        "verified_scope": "Recorded strategy and a separate one-stop decision lab with pit-loss sensitivity"
+      },
+      "multi-horizon-overtake-and-proximity": {
+        "state": "research_only",
+        "verified_scope": "Horizon definitions, archived three-lap aggregate and retrospective encounter evidence"
+      },
+      "next-lap-and-pace-forecasts": {
+        "state": "research_only",
+        "verified_scope": "Archived unconditional model results; separate green-flag benchmark unavailable"
+      },
+      "tyre-cliff-and-pace-forecast": {
+        "state": "research_only",
+        "verified_scope": "V4.1 conformal coverage and relative baseline loss; no event-level cliff predictions"
+      },
+      "race-and-championship-probabilities": {
+        "state": "research_only",
+        "verified_scope": "Archived top-ten aggregate; no race-position distributions or title forecasts"
+      },
+      "backtest-tournament-and-transfer": {
+        "state": "research_only",
+        "verified_scope": "Benchmark and calibration views for three archived development targets; no evaluation execution"
+      },
+      "finding-library-and-evidence-graphs": {
+        "state": "partial",
+        "verified_scope": "Selectable evidence graph for individual events; general-purpose finding library not integrated"
+      },
+      "vehicle-physics-anomaly-and-discovery": {
+        "state": "research_only",
+        "verified_scope": "Single development-lap V5 physics proxy estimates and intervals; no fleet profiles or autonomous discovery execution"
+      },
+      "tyre-versus-racecraft": {
+        "state": "shipped",
+        "verified_scope": "Race-scoped descriptive encounter cohorts by archived tyre age and compound with source-event links"
+      },
+      "standings-and-scoring-history": {
+        "state": "partial",
+        "verified_scope": "Driver and constructor points subtotals with season, session and missing-result coverage; no official standings verification or forecast"
+      }
+    },
+    "policy": "A partial or research-only display is not a promotion of the underlying science. All other inventory entries retain their baseline state."
+  }
+}

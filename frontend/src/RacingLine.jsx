@@ -1,7 +1,6 @@
 import React, {useEffect, useId, useMemo, useRef, useState} from 'react';
 import {ChevronDown, Crosshair, Download, Focus, Layers3, Minus, Plus, RotateCcw} from 'lucide-react';
 import {connected, elapsedAt, finite, nearest, prepareTrace, summarize} from './racingLineData.js';
-import './racing-line.css';
 import {archiveSelection, racePath, useWorkstation} from './WorkstationData.js';
 
 const slotLetters = ['A', 'B', 'C'];
@@ -293,11 +292,12 @@ function CircuitMap({data, traces, cursor, range, layer, setLayer, anchor, selec
   </section>;
 }
 
-export default function RacingLine({race = null, session = 'R', initialLap = '', initialCorner = ''}) {
+export default function RacingLine({race = null, session = 'R', initialLap = '', initialLapB = '',
+  initialLapC = '', initialCorner = '', initialDriver = '', onContext}) {
   const [extract, setExtract] = useState(null);
   const [extractError, setExtractError] = useState('');
   const [retry, setRetry] = useState(0);
-  const [slots, setSlots] = useState(initialLap ? [initialLap,'',''] : []);
+  const [slots, setSlots] = useState(initialLap ? [initialLap,initialLapB,initialLapC] : []);
   const [layer,setLayer] = useState('drivers');
   const [window,setWindow] = useState(null);
   const [cursor,setCursor] = useState(0);
@@ -306,7 +306,10 @@ export default function RacingLine({race = null, session = 'R', initialLap = '',
   const path = racePath(race);
   const catalogue = useWorkstation(path && `${path}/laps?session=${session}`, retry);
   const available = path ? catalogue.data?.laps ?? [] : extract?.traces ?? [];
-  const selected = archiveSelection(available, slots);
+  const driverLap = initialDriver && (available.find(row=>row.driver===initialDriver && row.lap===10)
+    ?? available.find(row=>row.driver===initialDriver));
+  const preferred = slots.length ? slots : driverLap ? [driverLap.id,'',''] : slots;
+  const selected = archiveSelection(available, preferred);
   const query = new URLSearchParams({session});
   selected.filter(Boolean).forEach(id => query.append('laps',id));
   const live = useWorkstation(path && selected.some(Boolean) && `${path}/telemetry?${query}`, retry);
@@ -344,7 +347,7 @@ export default function RacingLine({race = null, session = 'R', initialLap = '',
   useEffect(() => {
     if (archive && initialCorner && !initialAnchorApplied.current) {
       initialAnchorApplied.current = true;
-      selectCorner(initialCorner);
+      selectCorner(initialCorner, false);
     }
   }, [archive, initialCorner]);
   if (!available.length) return <div className="rl-workbench"><h1>Racing Line Analysis</h1>
@@ -357,23 +360,25 @@ export default function RacingLine({race = null, session = 'R', initialLap = '',
     const bounds = [...range];
     bounds[index] = index === 0 ? Math.min(bounds[1] - 1, Math.max(0, value))
       : Math.max(bounds[0] + 1, Math.min(maximum, value));
-    setAnchor(''); setWindow(bounds);
+    setAnchor(''); setWindow(bounds); onContext?.({corner:''});
   };
   function changeLap(index,next) {
     if (next && selected.some((item,slot) => slot !== index && item === next)) return;
-    setSlots(selected.map((item,slot) => slot === index ? next : item));
-    resetWindow(); setCursor(0);
+    const nextSlots = selected.map((item,slot) => slot === index ? next : item);
+    setSlots(nextSlots);
+    setWindow(null); setAnchor(''); setCursor(0);
+    onContext?.({lap:nextSlots[0],lapB:nextSlots[1],lapC:nextSlots[2],driver:nextSlots[0]?.split('-')[0],corner:''});
   }
   const drivers = [...new Set(available.map(item => item.driver))];
   const activeCorner = archive?.corners.find(c => `${c.number}${c.letter || ''}` === anchor);
   function anchorPoint(corner) {
-    if (!corner) return null;
+    if (!corner || !traces[0]) return null;
     return traces[0].samples.filter(p => finite(p.x) && finite(p.y)).reduce((best,p) => {
       const distance = Math.hypot(p.x-corner.x,p.y-corner.y);
       return !best || distance < best.distance ? {d:p.d,distance} : best;
     },null);
   }
-  function selectCorner(name) {
+  function selectCorner(name, sync = true) {
     const corner = archive?.corners.find(c => `${c.number}${c.letter || ''}` === name);
     if (!corner) return;
     setAnchor(name);
@@ -382,10 +387,12 @@ export default function RacingLine({race = null, session = 'R', initialLap = '',
       setWindow([Math.max(0,point.d-200),Math.min(maximum,point.d+200)]);
       setCursor(point.d);
     }
+    if (sync) onContext?.({corner:name});
   }
-  function resetWindow() {setWindow(null);setAnchor('');}
+  function resetWindow() {setWindow(null);setAnchor('');onContext?.({corner:''});}
   const referenceAnchor = anchorPoint(activeCorner)?.d ?? null;
   const summaries = traces.map(trace => summarize(trace.samples,...range,referenceAnchor));
+  const comparisonTraces = traces.filter(trace=>trace.slot!==traces[0]?.slot);
   function exportSegment() {
     const data = {
       race:archive.race, season:archive.season, round:archive.round, session:archive.session,
@@ -446,6 +453,9 @@ export default function RacingLine({race = null, session = 'R', initialLap = '',
     {initialLap && !available.some(item => item.id === initialLap) && <p className="desk-footnote">
       The requested lap {initialLap} is unavailable. The selectors show laps with archive samples.
     </p>}
+    {!initialLap && initialDriver && !driverLap && <p className="desk-footnote">
+      No lap telemetry is available for {initialDriver} in this session. The selectors show laps with archive samples.
+    </p>}
     {!archive && <div className="desk-empty" role="status">
       {error || 'Loading selected lap samples…'} {error && <button onClick={() => setRetry(x => x + 1)}>Retry</button>}
     </div>}
@@ -468,8 +478,12 @@ export default function RacingLine({race = null, session = 'R', initialLap = '',
           return <div key={trace.slot}><strong style={{color:trace.color}}>{trace.driver}</strong>
             <small>{sample ? `${label} · ${format(sample.d)} m` : 'No nearby sample'}</small></div>;
         })}</div>
-        <div className="rl-charts">{channels.map(channel => <Chart key={channel[0]} {...{channel,traces,range,cursor}}
-          onCursor={setCursor} onRange={bounds => {setAnchor('');setWindow(bounds);}}/>)}</div>
+        <div className="rl-charts">{channels.map(channel => channel[0] === 'delta' && !comparisonTraces.length
+          ? <div className="rl-chart rl-delta-empty" key={channel[0]}><header><strong>Elapsed delta <small>s · vs A</small></strong></header>
+            <p>Choose a comparison lap to see the time difference.</p></div>
+          : <Chart key={channel[0]} {...{channel,range,cursor}}
+            traces={channel[0] === 'delta' ? comparisonTraces : traces}
+            onCursor={setCursor} onRange={bounds => {setAnchor('');setWindow(bounds);onContext?.({corner:''});}}/>)}</div>
       </section>
       <section className="rl-inspector">
         <div className="rl-inspector-controls">

@@ -1,7 +1,8 @@
-import React,{useEffect,useId,useMemo,useState} from 'react';
-import {Activity, ArrowUpRight, ChevronLeft, ChevronRight, Crosshair, Flag, Pause, Play, RotateCcw} from 'lucide-react';
+import React,{useEffect,useId,useMemo,useRef,useState} from 'react';
+import {ArrowUpRight, ChevronLeft, ChevronRight, Pause, Play, RotateCcw} from 'lucide-react';
 import {racePath, tyreRuns, useWorkstation} from './WorkstationData.js';
 import {simulateAssumptions} from './scenario.js';
+import ArchiveEvidenceGraph from './ArchiveEvidenceGraph.jsx';
 
 const scenarioFields = [
   ['laps_remaining','Remaining laps',15,1,'1'], ['old_age','Current tyre age',12,0,'1'],
@@ -42,15 +43,24 @@ export function Overview({race,data,onDriver,onView}) {
   const finishers = data.results.filter(row => row.status === 'Finished' || /^\+\d+ laps?$/i.test(row.status || ''));
   return <>
     <ViewTitle title="Race briefing" tag="Final classification">{race.name} · {race.season} · Round {race.round_number}</ViewTitle>
-    {winner && <section className="desk-finish-band" aria-label="Race result at a glance">
-      <div><span>Race winner</span><strong>{winner.driver_name || winner.driver_code}</strong>
-        <small>{winner.constructor_name || 'Constructor unavailable'}</small></div>
-      <dl>
-        <div><dt>Winning time</dt><dd>{winner.time_text || '—'}</dd></div>
-        <div><dt>Laps completed</dt><dd>{winner.laps_completed ?? '—'}</dd></div>
-        <div><dt>Recorded finishers</dt><dd>{finishers.length}<small> / {data.results.length} entries</small></dd></div>
-      </dl>
-      <button className="desk-finish-link" onClick={() => onDriver(winner.driver_code)}>Compare winner’s laps <ArrowUpRight size={15}/></button>
+    {winner && <section className="desk-race-feature" aria-label="Race result at a glance">
+      <div className="desk-race-feature-copy">
+        <p>Race winner</p><strong>{winner.driver_name || winner.driver_code}</strong>
+        <span>{winner.constructor_name || 'Constructor unavailable'}</span>
+        <dl>
+          <div><dt>Winning time</dt><dd>{winner.time_text || '—'}</dd></div>
+          <div><dt>Laps completed</dt><dd>{winner.laps_completed ?? '—'}</dd></div>
+          <div><dt>Recorded finishers</dt><dd>{finishers.length} / {data.results.length}</dd></div>
+        </dl>
+        <div className="desk-feature-actions">
+          <button className="desk-action" onClick={() => onDriver(winner.driver_code)}>Compare winner’s laps <ArrowUpRight size={15}/></button>
+          <button className="desk-finish-link" onClick={() => onView('replay')}>Open replay <ArrowUpRight size={15}/></button>
+        </div>
+      </div>
+      {data.registration && <div className="desk-race-feature-map">
+        <Projection registration={{...data.registration,corners:[]}}/>
+        <span>Registered route · {data.registration.layout}</span>
+      </div>}
     </section>}
     <div className="desk-overview">
       <section className="desk-panel"><div className="desk-panel-title"><h2>Classification</h2><span>Final result</span></div>
@@ -97,7 +107,7 @@ function Projection({registration, bounds, points = [], selectedCorner = '', cou
         {counts?.get(corner.number) > 0 && <circle r={Math.min(24,11 + Math.sqrt(counts.get(corner.number))*3)}
           fill="#f4bc7940" stroke="#f4bc79" strokeWidth=".65"/>}
         <circle className="rl-corner-pin" r="10"/><text y="3.5" textAnchor="middle">{name}</text>
-        {counts && <title>{counts.get(corner.number) ?? 0} archived records assigned to turn {name}</title>}
+        {counts?.has(corner.number) && <title>{counts.get(corner.number)} archived records assigned to turn {name}</title>}
       </g>;
     })}
     {points.map(point => {
@@ -115,16 +125,23 @@ function Projection({registration, bounds, points = [], selectedCorner = '', cou
 
 const cornerLayers = {route:'Layout',pass_origin:'Pass origins',pass_completion:'Pass completions',incident:'Incidents'};
 
-export function Circuit({race,data,session,onAnalysis,initialCorner}) {
+export function Circuit({race,data,session,onAnalysis,initialCorner,onCorner}) {
   const [corner,setCorner] = useState(initialCorner || '');
   const [layer,setLayer] = useState('route');
   const registration = data.registration;
   const evidence = useWorkstation(registration ? racePath(race)+'/corner-evidence' : null);
   const records = (evidence.data?.rows ?? []).filter(item => item.layer === layer);
-  const counts = layer === 'route' || !evidence.data ? null : new Map(records.map(row => [row.corner,row.records]));
+  function uniqueAnchor(number) {
+    return number != null && registration?.corners.filter(item=>item.number===number).length===1;
+  }
+  const counts = layer === 'route' || !evidence.data ? null
+    : new Map(records.filter(row=>uniqueAnchor(row.corner)).map(row=>[row.corner,row.records]));
   const total = records.reduce((sum,row) => sum+row.records,0);
-  const unmapped = counts ? records.filter(row => row.corner == null ||
-    !registration?.corners.some(item=>item.number===row.corner)).reduce((sum,row) => sum+row.records,0) : 0;
+  const unmapped = counts ? records.filter(row=>!uniqueAnchor(row.corner)).reduce((sum,row)=>sum+row.records,0) : 0;
+  function selectCorner(corner) {
+    setCorner(corner);
+    onCorner?.(corner);
+  }
   return <><ViewTitle title="Circuit Intelligence" tag={registration ? `Layout ${registration.layout}` : 'Registration unavailable'}>
     {race.name} · {race.season}</ViewTitle>
     <div className="desk-overview">
@@ -134,20 +151,26 @@ export function Circuit({race,data,session,onAnalysis,initialCorner}) {
           {Object.entries(cornerLayers).map(([key,label])=><button key={key} onClick={()=>setLayer(key)}
             aria-pressed={layer===key}>{label}</button>)}
         </div>}
-        <Projection registration={registration} selectedCorner={corner} counts={counts} onCorner={setCorner}/>
+        <Projection registration={registration} selectedCorner={corner} counts={counts} onCorner={selectCorner}/>
         {layer !== 'route' && <p className="desk-footnote" role="status">
-          {evidence.error || (evidence.loading ? 'Loading archived evidence…' : `${total} archived records · ${unmapped} without a matching anchor. Marker size reflects assigned record count.`)}
+          {evidence.error || (evidence.loading ? 'Loading archived evidence…' : total
+            ? `${total} archived records · ${unmapped} without an unambiguous registered anchor. Marker size reflects assigned record count.`
+            : 'No archived records in this layer. Observation coverage is unavailable.')}
         </p>}
       </section>
       <section className="desk-panel desk-copy">
         <div className="desk-panel-title"><h2>{corner ? `Turn ${corner}` : 'Corner anchors'}</h2></div>
         <p>{registration ? 'Select a registered anchor to open the matching vicinity in lap comparison. Event overlays use inferred assignments and archive classifications.'
           : 'This race season has no eligible registration. Lap comparison can still show archived driver locations in provider coordinates.'}</p>
-        {counts && corner && <dl className="desk-facts"><div><dt>{cornerLayers[layer]}</dt><dd>{counts.get(parseInt(corner,10)) ?? 0} archive records</dd></div></dl>}
+        {counts && corner && <dl className="desk-facts"><div><dt>{cornerLayers[layer]}</dt><dd>{
+          !uniqueAnchor(parseInt(corner,10)) ? 'Assignment ambiguous'
+            : counts.has(parseInt(corner,10)) ? `${counts.get(parseInt(corner,10))} archived records`
+              : 'No records assigned in archive'
+        }</dd></div></dl>}
         {registration?.corners?.length > 0 && <div className="desk-pills" role="group" aria-label="Corners">
           {registration.corners.map(item => {
             const id = `${item.number}${item.letter || ''}`;
-            return <button key={id} aria-pressed={corner === id} onClick={() => setCorner(id)}>T{id}</button>;
+            return <button key={id} aria-pressed={corner === id} onClick={() => selectCorner(id)}>T{id}</button>;
           })}
         </div>}
         <button className="desk-action" onClick={() => onAnalysis({corner,session})}>Compare laps <ArrowUpRight size={14}/></button>
@@ -156,7 +179,7 @@ export function Circuit({race,data,session,onAnalysis,initialCorner}) {
   </>;
 }
 
-export function Replay({race,data,session,initialTime,initialDriver,onAnalysis}) {
+export function Replay({race,data,session,initialTime,initialDriver,onContext,onAnalysis}) {
   const path = racePath(race);
   const laps = useWorkstation(`${path}/laps?session=${session}`);
   const controls = useWorkstation(session==='R' ? path+'/events/control' : null);
@@ -167,6 +190,7 @@ export function Replay({race,data,session,initialTime,initialDriver,onAnalysis})
   const [playing,setPlaying] = useState(false);
   const [speed,setSpeed] = useState(1);
   const [driver,setDriver] = useState(initialDriver || '');
+  const [lapJump,setLapJump] = useState('');
   const time = Math.min(end,Math.max(origin,requested ?? origin));
   const start = origin + Math.floor((time-origin)/45)*45;
   const replay = useWorkstation(end > origin ? `${path}/replay?session=${session}&start_s=${start}&duration_s=45` : null);
@@ -183,34 +207,65 @@ export function Replay({race,data,session,initialTime,initialDriver,onAnalysis})
     Number.isFinite(event.event_time_s) && event.event_time_s >= origin && event.event_time_s <= end &&
     (event.flag || /safety car|red flag/i.test(event.message ?? ''))).slice(0,12);
   const latest = markers.filter(event => event.event_time_s <= time).at(-1);
+  const mappedLaps = (laps.data?.laps ?? []).filter(lap => Number.isFinite(lap.first_position_time_s));
+  const drivers = [...new Set(mappedLaps.map(lap=>lap.driver))];
+  const navigationDriver = drivers.includes(driver) ? driver : '';
+  function seek(next) {
+    setPlaying(false);
+    setLapJump('');
+    setTime(next);
+    onContext?.({time:next});
+  }
+  function selectDriver(next) {
+    setDriver(next);
+    setLapJump('');
+    onContext?.({time,driver:next});
+  }
   return <><ViewTitle title="Race Replay" tag="Archived positions">{race.name} · {race.season} · {session}</ViewTitle>
     <div className="desk-overview">
       <section className="desk-panel">
         <div className="desk-panel-title"><h2>Session position map</h2><span>{clock(time)} · session elapsed</span></div>
-        <Projection registration={data.registration} bounds={bounds} points={points} onDriver={setDriver}/>
+        <Projection registration={data.registration} bounds={bounds} points={points} onDriver={selectDriver}/>
         <div className="desk-transport">
           <button className="desk-action" disabled={end <= origin} onClick={() => {
+            if (playing) onContext?.({time});
             if (time >= end) setTime(origin);
             setPlaying(value => !value);
           }}>{playing ? <Pause size={16}/> : <Play size={16}/>} {playing ? 'Pause' : 'Play'}</button>
-          <button title="Reset replay" aria-label="Reset replay" onClick={() => {setTime(origin);setPlaying(false);}}><RotateCcw size={15}/></button>
+          <button title="Reset replay" aria-label="Reset replay" onClick={() => seek(origin)}><RotateCcw size={15}/></button>
           <input min={origin} max={end} value={time} step={1} type="range" aria-label="Replay session time"
-            disabled={end <= origin} onChange={event => {setPlaying(false);setTime(Number(event.target.value));}}/>
+            disabled={end <= origin} onChange={event => seek(Number(event.target.value))}/>
           <select aria-label="Playback speed" value={speed} onChange={event => setSpeed(Number(event.target.value))}>
             {[1,2,4,8].map(rate => <option key={rate} value={rate}>{rate}×</option>)}
           </select>
         </div>
+        {mappedLaps.length>0 && <div className="desk-scenario-fields desk-replay-jump">
+          <label>Driver focus<select value={navigationDriver} onChange={event=>selectDriver(event.target.value)}>
+            <option value="">No driver selected</option>
+            {drivers.map(code=><option key={code}>{code}</option>)}
+          </select></label>
+          <label>Jump to archived lap<select value={lapJump} disabled={!navigationDriver} onChange={event=>{
+            const lap = mappedLaps.find(row=>row.id===event.target.value);
+            if (!lap) return;
+            const next = Math.floor(lap.first_position_time_s);
+            setPlaying(false);setTime(next);setLapJump(lap.id);setDriver(lap.driver);
+            onContext?.({time:next,driver:lap.driver});
+          }}>
+            <option value="">Choose lap</option>
+            {mappedLaps.filter(row=>row.driver===navigationDriver).map(row=><option key={row.id} value={row.id}>Lap {row.lap}</option>)}
+          </select></label>
+        </div>}
         {markers.length>0 && <div className="desk-replay-events">
           <strong>Race control</strong>
           {latest && <span>{latest.flag || latest.category} · {clock(latest.event_time_s)}</span>}
           <div className="desk-pills">{markers.map((event,index) => <button key={index}
             title={event.message || event.flag} aria-label={`Jump to ${event.flag || event.category} at ${clock(event.event_time_s)}`}
             aria-pressed={Math.floor(event.event_time_s) === time}
-            onClick={() => {setPlaying(false);setTime(Math.floor(event.event_time_s));}}>
+            onClick={() => seek(Math.floor(event.event_time_s))}>
             {clock(event.event_time_s)} · {event.flag || event.category}
           </button>)}</div>
         </div>}
-        <p className="desk-footnote">One stored location per driver per second. The table shows the actual sample time and provenance.</p>
+        <p className="desk-footnote">One stored location per driver per second. Lap jumps use the earliest mapped catalogue sample, and the table shows the actual sample time and provenance.</p>
       </section>
       <section className="desk-panel">
         <div className="desk-panel-title"><h2>Samples in frame</h2><span>{points.length} drivers reporting</span></div>
@@ -218,12 +273,12 @@ export function Replay({race,data,session,initialTime,initialDriver,onAnalysis})
           : replay.loading || laps.loading ? <Empty>Loading position window…</Empty>
           : !points.length ? <Empty>No location samples around this time.</Empty>
           : <div className="desk-position-list">
-            {points.map(point => <button key={point.driver} aria-pressed={point.driver === driver} onClick={() => setDriver(point.driver)}>
+            {points.map(point => <button key={point.driver} aria-pressed={point.driver === driver} onClick={() => selectDriver(point.driver)}>
               <strong>{point.driver}</strong><span>Lap {point.lap || '—'}</span><span>{number(point.speed)} km/h</span>
               <small>{clock(point.t)} · {point.source === 'interpolation' ? 'Interpolated by archive' : 'Archive sample'}</small>
             </button>)}
           </div>}
-        {selected?.lap > 0 && <button className="desk-action desk-panel-action" onClick={() => onAnalysis({lap:`${driver}-${selected.lap}`,session})}>
+        {selected?.lap > 0 && <button className="desk-action desk-panel-action" onClick={() => onAnalysis({lap:`${driver}-${selected.lap}`,driver,time,session})}>
           Inspect {driver} lap {selected.lap}<ArrowUpRight size={14}/></button>}
       </section>
     </div>
@@ -231,28 +286,46 @@ export function Replay({race,data,session,initialTime,initialDriver,onAnalysis})
 }
 
 const eventKinds = {control:'Race control',passes:'Overtake records',encounters:'Encounters',incidents:'Incidents'};
-export function Racecraft({race,onReplay,onAnalysis}) {
-  const [kind,setKind] = useState('control');
-  const [offset,setOffset] = useState(0);
+export function Racecraft({race,kind='control',eventId,eventPage,onEvent,onReplay,onAnalysis}) {
+  const [offset,setOffset] = useState(eventPage ?? 0);
   const [selection,setSelection] = useState(null);
+  const inspector = useRef(null);
   const query = useWorkstation(`${racePath(race)}/events/${kind}?offset=${offset}`);
   const eventRows = query.data?.rows ?? [];
-  const picked = selection ?? eventRows[0];
-  const describe = row => row.message || (row.attacker ? `${row.attacker} / ${row.defender}` : row.driver_code) || row.incident_type || 'Archived event';
-  return <><ViewTitle title="Racecraft Intelligence" tag="Race evidence">{race.name} · {race.season}</ViewTitle>
-    <div className="desk-pills" role="group" aria-label="Event type">{Object.entries(eventKinds).map(([key,label]) =>
-      <button key={key} aria-pressed={kind===key} onClick={() => {setKind(key);setOffset(0);setSelection(null);}}>{label}</button>)}</div>
+  const rowId = (row,index) => row.overtake_id || row.encounter_id || row.incident_id || `${kind}:${offset+index}`;
+  const picked = selection ?? eventRows.find((row,index)=>rowId(row,index)===eventId)
+    ?? (kind==='passes' ? eventRows.find(row=>row.is_genuine_on_track===true || row.is_genuine_on_track===1) : null)
+    ?? eventRows[0];
+  const pickedId = picked ? rowId(picked,eventRows.indexOf(picked)) : '';
+  const describe = row => row.message || [row.attacker,row.defender].filter(Boolean).join(' / ')
+    || row.driver_code || row.incident_type || 'Archived event';
+  function paginate(next) {
+    setOffset(next);
+    setSelection(null);
+    onEvent?.('',next);
+  }
+  function selectEvent(event,row,id) {
+    setSelection(row);
+    onEvent?.(id,offset);
+    if (matchMedia('(max-width:850px)').matches || event.detail === 0) {
+      requestAnimationFrame(()=>inspector.current?.focus());
+    }
+  }
+  const title = {control:'Race control',passes:'Overtake autopsy',encounters:'Competitive encounters',incidents:'Incident archive'}[kind];
+  return <><ViewTitle title={title} tag="Race evidence">{race.name} · {race.season}</ViewTitle>
+
     <div className="desk-overview"><section className="desk-panel">
       <div className="desk-panel-title"><h2>{eventKinds[kind]}</h2><span>{eventRows.length ? `Rows ${offset+1}–${offset+eventRows.length}` : 'Archive'}</span></div>
+      {kind==='passes' && <p className="desk-footnote">The detector archive includes on-track passes, grid changes, and other position changes.</p>}
       {eventRows.length ? <div className="desk-event-list">{eventRows.map((row,i) =>
-        <button key={i} onClick={() => setSelection(row)} aria-pressed={picked === row}>
+        <button key={rowId(row,i)} onClick={event=>selectEvent(event,row,rowId(row,i))} aria-pressed={picked === row}>
           <time>{clock(row.event_time_s)}</time><span>{describe(row)}</span><small>{row.lap_number || row.lap_start ? `L${row.lap_number || row.lap_start}` : '—'}</small>
         </button>)}</div> : <Empty error={query.error}>{query.loading ? 'Loading events…' : 'No records in this collection.'}</Empty>}
       <div className="desk-pagination">
-        <button disabled={offset===0} onClick={() => {setOffset(value=>value-50);setSelection(null);}}><ChevronLeft size={14}/>Previous</button>
-        <button disabled={query.data?.next_offset == null} onClick={() => {setOffset(query.data.next_offset);setSelection(null);}}>Next<ChevronRight size={14}/></button>
+        <button disabled={offset===0} onClick={() => paginate(Math.max(0,offset-50))}><ChevronLeft size={14}/>Previous</button>
+        <button disabled={query.data?.next_offset == null} onClick={() => paginate(query.data.next_offset)}>Next<ChevronRight size={14}/></button>
       </div>
-    </section><section className="desk-panel desk-copy">
+    </section><section ref={inspector} tabIndex={-1} aria-label="Event evidence" className="desk-panel desk-copy desk-event-inspector">
       <div className="desk-panel-title"><h2>Event evidence</h2></div>
       {picked ? <>
         <h3>{describe(picked)}</h3>
@@ -266,11 +339,14 @@ export function Racecraft({race,onReplay,onAnalysis}) {
           {picked.min_gap_s != null && <div><dt>Min. gap</dt><dd>{number(picked.min_gap_s,2)} s</dd></div>}
         </dl>
         {picked.evidence_text && <p>{picked.evidence_text}</p>}
-        {picked.evidence_json && <details><summary>Stored encounter evidence</summary><pre>{picked.evidence_json}</pre></details>}
-        {picked.autopsy_json && <details><summary>Stored overtake evidence</summary><pre>{picked.autopsy_json}</pre></details>}
+        <ArchiveEvidenceGraph record={picked}/>
         <div className="desk-pills">
-          {Number.isFinite(picked.event_time_s) && <button onClick={() => onReplay({time:picked.event_time_s,driver:picked.attacker || picked.driver_code})}>Open replay <ArrowUpRight size={14}/></button>}
-          {picked.attacker && (picked.lap_number || picked.lap_start) && <button onClick={() => onAnalysis({lap:`${picked.attacker}-${picked.lap_number || picked.lap_start}`})}>
+          {Number.isFinite(picked.event_time_s) && <button onClick={() => onReplay({time:picked.event_time_s,driver:picked.attacker || picked.driver_code,event:pickedId,eventPage:offset})}>Open replay <ArrowUpRight size={14}/></button>}
+          {picked.attacker && (picked.lap_number || picked.lap_start) && <button onClick={() => onAnalysis({
+            lap:`${picked.attacker}-${picked.lap_number || picked.lap_start}`,
+            lapB:picked.defender ? `${picked.defender}-${picked.lap_number || picked.lap_start}` : '',
+            driver:picked.attacker,event:pickedId,eventPage:offset,
+          })}>
             Compare event lap <ArrowUpRight size={14}/></button>}
         </div>
       </> : <p>Select an event to review its provenance.</p>}
@@ -278,9 +354,14 @@ export function Racecraft({race,onReplay,onAnalysis}) {
   </>;
 }
 
-function ScenarioLab() {
-  const [result,setResult] = useState(null);
+function ScenarioLab({onObserved}) {
+  const [result,setResult] = useState(()=>{
+    const assumptions = Object.fromEntries(scenarioFields.map(([key,,value])=>[key,value]));
+    return simulateAssumptions(assumptions);
+  });
   const [error,setError] = useState('');
+  const [pitLap,setPitLap] = useState(null);
+  const [sensitivity,setSensitivity] = useState(4);
   function calculate(event) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -289,11 +370,21 @@ function ScenarioLab() {
       return [key, typeof value === 'string' && value.trim() ? Number(value) : NaN];
     }));
     try {
-      setResult(simulateAssumptions(assumptions));setError('');
+      setResult(simulateAssumptions(assumptions));setError('');setPitLap(null);
     } catch (error) {setError(error.message);setResult(null);}
   }
-  return <details className="desk-panel desk-scenario">
-    <summary>Strategy scenario calculator</summary>
+  const options = result?.options ?? [];
+  const best = options.reduce((a,b)=>!a || b.delta_vs_stay_out_s<a.delta_vs_stay_out_s ? b : a,null);
+  const selected = options[pitLap] ?? best;
+  const bound = sensitivity;
+  const lower = Math.min(bound,result?.assumptions.pit_cost ?? 0);
+  const min = Math.min(0,...options.map(row=>row.delta_vs_stay_out_s-lower));
+  const max = Math.max(.01,...options.map(row=>row.delta_vs_stay_out_s+bound));
+  const x = lap=>45+565*lap/Math.max(1,options.length-1);
+  const y = value=>148-128*(value-min)/(max-min);
+  const points = (rows,offset) => rows.map(row=>`${x(row.pit_after_completed_laps)},${y(row.delta_vs_stay_out_s+offset)}`).join(' ');
+  return <section className="desk-panel desk-scenario">
+    <div className="desk-panel-title"><h2>One-stop timing</h2><button className="desk-link" onClick={onObserved}>View recorded strategy <ArrowUpRight size={14}/></button></div>
     <p>Compare one pit stop with staying out using your assumptions. Illustrative parameters are prefilled. The calculation excludes traffic, neutralisation and tyre warm-up.</p>
     <form onSubmit={calculate} onChange={() => {setResult(null);setError('');}}>
       <div className="desk-scenario-fields">{scenarioFields.map(([key,label,value,min,step]) => <label key={key}>
@@ -303,17 +394,42 @@ function ScenarioLab() {
       <button type="submit" className="desk-action">Calculate scenario</button>
     </form>
     {error && <Empty error={error}/>}
-    {result && <div className="desk-table-scroll"><table className="desk-table">
-      <thead><tr><th>Pit after laps from now</th><th>Time difference vs. staying out</th></tr></thead>
-      <tbody>{[...result.options].sort((a,b)=>a.delta_vs_stay_out_s-b.delta_vs_stay_out_s).slice(0,5).map(option => <tr key={option.pit_after_completed_laps}>
-        <td>{option.pit_after_completed_laps === 0 ? 'Pit now' : option.pit_after_completed_laps}</td>
-        <td>{option.delta_vs_stay_out_s >= 0 ? '+' : ''}{number(option.delta_vs_stay_out_s,2)} s</td>
-      </tr>)}</tbody>
-    </table></div>}
-  </details>;
+    {selected && <>
+      <div className="desk-strategy-result">
+        <div><span>Lowest modeled time</span><strong>{best.delta_vs_stay_out_s>=0 ? 'Stay out'
+          : best.pit_after_completed_laps ? `Pit after ${best.pit_after_completed_laps} laps` : 'Pit now'}</strong>
+          <small>Under the entered assumptions</small></div>
+        <div><span>Selected option vs. staying out</span><strong>{selected.delta_vs_stay_out_s>=0?'+':''}{number(selected.delta_vs_stay_out_s,2)} s</strong>
+          <small>Pit after {selected.pit_after_completed_laps} laps</small></div>
+      </div>
+      <svg className="desk-strategy-plot" viewBox="0 0 644 183" role="img"
+        aria-label="Simulated time difference versus staying out by pit lap. The shaded area shows the selected pit-loss sensitivity.">
+        {[min,0,max].map((tick,index)=><g key={index}>
+          <line x1="45" x2="610" y1={y(tick)} y2={y(tick)} className={index===1?'is-baseline':''}/>
+          <text x="39" y={y(tick)+4} textAnchor="end">{number(tick,1)}s</text>
+        </g>)}
+        <polygon points={`${points(options,bound)} ${points([...options].reverse(),-lower)}`}/>
+        <polyline points={points(options,0)}/>
+        <line x1={x(selected.pit_after_completed_laps)} x2={x(selected.pit_after_completed_laps)} y1="20" y2="148"/>
+        <circle cx={x(selected.pit_after_completed_laps)} cy={y(selected.delta_vs_stay_out_s)} r="5"/>
+        <text x="45" y="169">Pit now</text><text x="610" y="169" textAnchor="end">After {options.length-1} laps</text>
+      </svg>
+      <div className="desk-scenario-fields desk-strategy-controls">
+        <label>Inspect pit lap<select value={selected.pit_after_completed_laps} onChange={event=>setPitLap(Number(event.target.value))}>
+          {options.map(row=><option key={row.pit_after_completed_laps} value={row.pit_after_completed_laps}>
+            {row.pit_after_completed_laps?`After ${row.pit_after_completed_laps} laps`:'Pit now'}
+          </option>)}
+        </select></label>
+        <label>Pit time loss sensitivity<select value={sensitivity} onChange={event=>setSensitivity(Number(event.target.value))}>
+          {[0,2,4,8].map(value=><option key={value} value={value}>±{value} s</option>)}
+        </select></label>
+      </div>
+      <p className="desk-footnote">The shaded range varies pit loss within the selected sensitivity, with a floor of zero. It carries no probability interpretation.</p>
+    </>}
+  </section>;
 }
 
-export function Strategy({race,data,onAnalysis}) {
+export function Strategy({race,data,section,onObserved,onAnalysis}) {
   const [chosen,setFocus] = useState('');
   const runs = useMemo(() => tyreRuns(data.laps),[data.laps]);
   const total = Math.max(1,...data.laps.map(lap => lap.lap_number || 0));
@@ -321,7 +437,9 @@ export function Strategy({race,data,onAnalysis}) {
   const focus = chosen || ordered[0] || '';
   const lapTicks = Array.from({length:5}, (_, index) => Math.round(total * index/4));
   const laps = data.laps.filter(row=>row.driver_code === focus).sort((a,b)=>a.lap_number-b.lap_number);
-  return <><ViewTitle title="Strategy Laboratory" tag="Observed stints">{race.name} · {race.season}</ViewTitle>
+  if (section==='scenarios') return <><ViewTitle title="Strategy decision lab" tag="Illustrative simulation">
+    Compare pit timing against a stay-out baseline</ViewTitle><ScenarioLab onObserved={onObserved}/></>;
+  return <><ViewTitle title="Recorded strategy" tag="Observed stints">{race.name} · {race.season}</ViewTitle>
     <div className="desk-overview"><section className="desk-panel"><div className="desk-panel-title"><h2>Tyre strategy</h2><span>Race lap</span></div>
       <div className="desk-stint-legend">{Object.entries(tyreColours).map(([compound,color])=><span key={compound}><i style={{background:color}}/>{compound}</span>)}</div>
       <div className="desk-stints" role="group" aria-label="Driver stint timelines">
@@ -346,19 +464,6 @@ export function Strategy({race,data,onAnalysis}) {
         </tr>)}</tbody>
       </table></div> : <Empty>Select a driver to inspect lap times and pit laps.</Empty>}
     </section></div>
-    <ScenarioLab/>
-  </>;
-}
-
-export function Readiness() {
-  const registry = useWorkstation('/readiness');
-  return <><ViewTitle title="Predictive Intelligence" tag="Readiness registry">Evidence and approval status by model target</ViewTitle>
-    {registry.data ? <section className="desk-panel"><div className="desk-panel-title"><h2>Model readiness</h2><span>{registry.data.independent_approval.replaceAll('_',' ')}</span></div>
-      <div className="desk-models">{Object.entries(registry.data.models).map(([name,model]) => <div key={name}>
-        <Activity size={16}/><div><h3>{name.replaceAll('_',' ')}</h3><p>{model.reason}</p></div>
-        <span className={`desk-status ${model.status === 'FAILED_VALIDATION' ? 'desk-failed' : ''}`}>{model.status.replaceAll('_',' ')}</span>
-      </div>)}</div>
-    </section> : <Empty error={registry.error}>Loading readiness evidence…</Empty>}
   </>;
 }
 
@@ -403,6 +508,38 @@ export function Research({onView,onRace}) {
           <button className="desk-link" onClick={()=>onView(key)}>Open evidence <ArrowUpRight size={14}/></button>
         </article>)}
     </div>
+  </>;
+}
+
+export function HistoricalAtlas({catalogue,error,onRace}) {
+  const [season,setSeason] = useState('');
+  const [query,setQuery] = useState('');
+  const [mappedOnly,setMappedOnly] = useState(false);
+  const races = catalogue?.races ?? [];
+  const terms = query.trim().toLowerCase();
+  const visible = races.filter(race=>(!season || String(race.season)===season)
+    && (!mappedOnly || race.has_geometry)
+    && (!terms || `${race.name} ${race.circuit_id}`.toLowerCase().includes(terms)));
+  return <><ViewTitle title="Historical atlas" tag="Development archive">Find a race and open its original archive evidence.</ViewTitle>
+    {error ? <Empty error={error}/> : !catalogue ? <Empty>Loading archived races…</Empty> :
+      <section className="desk-panel desk-atlas">
+        <div className="desk-panel-title"><h2>Calendar</h2><span>{visible.length} of {races.length} races</span></div>
+        <div className="desk-atlas-filters">
+          <label>Search<input type="search" placeholder="Grand Prix or circuit" value={query} onChange={event=>setQuery(event.target.value)}/></label>
+          <label>Season<select value={season} onChange={event=>setSeason(event.target.value)}>
+            <option value="">All development seasons</option>
+            {[...new Set(races.map(row=>row.season))].map(value=><option key={value}>{value}</option>)}
+          </select></label>
+          <label className="desk-atlas-check"><input type="checkbox" checked={mappedOnly} onChange={event=>setMappedOnly(event.target.checked)}/> Registered layout available</label>
+        </div>
+        {visible.length ? <div className="desk-table-scroll desk-atlas-results"><table className="desk-table">
+          <thead><tr><th>Grand Prix</th><th>Round</th><th>Date</th><th>Layout</th><th>Telemetry</th></tr></thead>
+          <tbody>{visible.map(row=><tr key={`${row.season}-${row.round_number}`}>
+            <td><button className="desk-link" onClick={()=>onRace(row)}>{row.season} · {row.name}<ArrowUpRight size={13}/></button></td>
+            <td>{row.round_number}</td><td>{row.date || '—'}</td><td>{row.has_geometry?'Registered':'Unavailable'}</td>
+            <td>{row.telemetry_sessions.length?row.telemetry_sessions.join(', '):'Unavailable'}</td></tr>)}</tbody>
+        </table></div> : <Empty>No races match these filters.</Empty>}
+      </section>}
   </>;
 }
 

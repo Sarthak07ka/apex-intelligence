@@ -251,7 +251,8 @@
 .rl-chart header small { color: var(--desk-dim); margin-left: 3px; font-size: 10px; font-weight: 525; }
 .rl-chart-values { display: flex; gap: 9px; font: 650 11px var(--desk-mono); }
 .rl-chart svg { display: block; width: 100%; height: 86px; touch-action: none; cursor: crosshair; }
-.rl-chart svg text { fill: #675e56; font: 11px var(--desk-mono); }
+.rl-chart svg text { fill: #675e56; font: 12px var(--desk-mono); }
+.rl-delta-empty p { color:var(--desk-dim); padding:18px 12px 9px; margin:0; font-size:12px; }
 .rl-gridline { stroke: #e4dcd0; stroke-width: 1; vector-effect: non-scaling-stroke; }
 .rl-cursor { stroke: #865d54; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
 .rl-brush { fill: #ce573a20; stroke: #b44731; stroke-width: .6; }

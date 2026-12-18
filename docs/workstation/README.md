@@ -59,3 +59,23 @@ APEX_DATA_DIR=/tmp/apex-workstation-tests PYTHONPATH=backend python -m pytest \
 ```
 
 The workstation remains local. Live race ingestion, independent validation, and the broader backend correctness work have separate release gates and are tracked in the backend resume notes.
+
+## Definitive workstation
+
+The command centre, track and telemetry, driver and constructor, racecraft, tyres, strategy, predictive intelligence and research domains share the archive and use secondary navigation. Press Control/Command+K to find a workspace. Copy the address after selecting a race, comparison, turn or event to reopen that context. Replay time is in seconds from the provider’s session origin. Pause or deliberately scrub to update the address. A Grand Prix change clears selections from the previous race.
+
+The narrow API adds GET /api/v1/workstation/prediction-evidence and GET /api/v1/workstation/scientific-evidence. These read the checked-in archived aggregate reports and return HTTP 503 if the expected development scope or the report is missing. They expose sample counts, calibration or intervals, benchmarks and supporting assumptions. The prediction readiness registry remains authoritative. No endpoint triggers training, validation or prediction. The tyre, field and strategy observations use the existing race overview. Existing archive routes and response formats are unchanged.
+
+The historical atlas shows the catalogue served by the current local snapshot. The verified instance had 90 race sessions and 37 season-matched registrations, with race telemetry only. Weather instruments, qualifying telemetry and live connections require separately eligible sources. The old frontend checkpoints remain available in Git.
+
+Run the browser suite from the repository root after the startup steps above. Install Playwright in an isolated directory to avoid adding application dependencies. Set APEX_CHROME_PATH to an existing Chrome binary, or install Chromium with Playwright.
+
+```bash
+npm install --prefix /tmp/apex-browser-qa playwright
+NODE_PATH=/tmp/apex-browser-qa/node_modules \
+  APEX_CHROME_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
+  APEX_BROWSER_OUTPUT=/tmp/apex-workstation-browser \
+  node frontend/review/workstation-browser.cjs
+```
+
+See the [execution checkpoint](FRONTEND_EXECUTION.md) and [capability inventory](capabilities.json) for current verification and remaining dependencies.

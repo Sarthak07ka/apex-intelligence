@@ -1,0 +1,52 @@
+{
+  "branch": "frontend/definitive-workstation",
+  "status": "verified_development_checkpoint",
+  "application_entry": "frontend/src/main.jsx",
+  "backend_start": "apex.api.workstation_main:app",
+  "permitted_local_coverage": {
+    "race_sessions": 90,
+    "season_matched_layouts": 37,
+    "session_codes": [
+      "R"
+    ],
+    "earliest_season": 2022,
+    "latest_race": "2025 R22"
+  },
+  "checks": {
+    "frontend_unit_passed": 19,
+    "backend_regression_passed": 9,
+    "chromium_rendered_workspaces": 27,
+    "chromium_total_checks": 41,
+    "uncaught_browser_errors": [],
+    "production_build_passed": true,
+    "initial_production_js_gzip_kb": 89.6
+  },
+  "review": {
+    "chromium_viewports": [
+      [
+        1280,
+        800
+      ],
+      [
+        1440,
+        900
+      ],
+      [
+        1920,
+        1080
+      ],
+      [
+        390,
+        844
+      ]
+    ],
+    "independent_shell_critique": true,
+    "evidence": "browser-results.json",
+    "limitations_and_defects": "FRONTEND_EXECUTION.md"
+  },
+  "gates": {
+    "independent_operational_approval": "NOT_GRANTED",
+    "holdout_queries_executed": false,
+    "predictive_evaluations_executed": false
+  }
+}
