@@ -39,6 +39,14 @@
 .archive-proof-map, .archive-proof-details {
   min-width: 0;
 }
+.archive-proof { container-type:inline-size; }
+@container (max-width:390px) {
+  .archive-proof-layout { grid-template-columns:1fr; }
+}
+.archive-gap-plot { display:block; width:100%; max-height:150px; }
+.archive-gap-plot line { stroke:var(--proof-border); }
+.archive-gap-plot circle { fill:var(--proof-accent); }
+.archive-gap-plot text { fill:var(--proof-muted); font:9px var(--desk-mono); }
 
 .archive-proof-branches {
   position: relative;

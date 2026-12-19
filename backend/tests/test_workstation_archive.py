@@ -25,7 +25,8 @@ def test_workstation_partitions_are_scoped_and_preserve_sample_provenance(tmp_pa
     with duckdb.connect(str(root / "workstation.duckdb")) as connection:
         connection.execute("""
             CREATE TABLE laps AS SELECT 2024 AS season, 1 AS round_number, 'R' AS session_code,
-                'VER' AS driver_code, 10 AS lap_number, 'SOFT' AS compound, 7 AS tyre_life, 94000 AS lap_time_ms;
+                'VER' AS driver_code, 10 AS lap_number, 'SOFT' AS compound, 7 AS tyre_life,
+                4200 AS lap_time_ms, 1.0 AS lap_start_time_s;
             CREATE TABLE telemetry(
                 season INTEGER, round_number INTEGER, session_code VARCHAR, driver_code VARCHAR,
                 lap_number INTEGER, session_time_s DOUBLE, distance_m DOUBLE, x DOUBLE, y DOUBLE,
@@ -35,6 +36,8 @@ def test_workstation_partitions_are_scoped_and_preserve_sample_provenance(tmp_pa
                 (2024, 1, 'R', 'VER', 10, 1.1, 5, 0, 10, 100, 90, FALSE, 'car_pos'),
                 (2024, 1, 'R', 'VER', 10, 1.9, 35, 3, 20, 130, 95, FALSE, 'interpolation'),
                 (2024, 1, 'R', 'VER', 10, 5.1, 95, 6, 40, 150, 100, NULL, 'car_pos'),
+                (2024, 1, 'R', 'VER', 10, 0.1, -10, 0, 0, 0, 0, NULL, 'car'),
+                (2024, 1, 'R', 'VER', 10, 5.2, 100, 7, 41, 150, 100, NULL, 'car'),
                 (2025, 23, 'R', 'VER', 10, 5.2, 98, 7, 45, 200, 100, FALSE, 'car_pos');
         """)
         connection.execute("COPY telemetry TO ? (FORMAT PARQUET)", [str(path)])
@@ -46,7 +49,7 @@ def test_workstation_partitions_are_scoped_and_preserve_sample_provenance(tmp_pa
             assert client.get(base + "/2025/23" + endpoint).status_code == 404
         catalogue = client.get(base + "/2024/1/laps").json()
         assert catalogue["laps"][0]["samples"] == 3
-        assert catalogue["bounds"]["end_s"] == 5.1
+        assert catalogue["bounds"]["end_s"] == 5.2
         result = client.get(base + "/2024/1/telemetry?laps=VER-10").json()
         rows = result["traces"][0]["rows"]
         assert len(rows) == 3 and rows[1][-1] == "interpolation" and rows[2][-2] is None
@@ -55,6 +58,7 @@ def test_workstation_partitions_are_scoped_and_preserve_sample_provenance(tmp_pa
         assert frames[0][0]["t"] == 1.9 and frames[0][0]["source"] == "interpolation"
         assert frames[1:4] == [[], [], []]
         assert frames[4][0]["t"] == 5.1
+        assert client.get("/api/v1/workstation/coverage/evidence").status_code == 503
 
 
 def test_workstation_reports_missing_archive_without_opening_live_store(tmp_path, monkeypatch):
@@ -70,7 +74,9 @@ def test_aggregate_evidence_has_explicit_development_scope_and_no_archive_depend
     with TestClient(app) as client:
         predictions = client.get("/api/v1/workstation/prediction-evidence")
         science = client.get("/api/v1/workstation/scientific-evidence")
-    assert predictions.status_code == science.status_code == 200
+        prospective = client.get("/api/v1/workstation/prospective-readiness")
+    assert predictions.status_code == science.status_code == prospective.status_code == 200
+    assert prospective.json()["prospective_sample_count"] is None
     archived = predictions.json()
     assert set(archived["model_validation"]) == {"next_lap_time", "overtake_3laps", "top10_finish"}
     assert all(entry["test_races"] == 11 for entry in archived["model_validation"].values())
@@ -99,7 +105,8 @@ def test_aggregate_evidence_fails_closed_on_relabelled_evaluation_scope(tmp_path
 
 def test_points_and_tyre_encounters_stay_within_race_manifest(tmp_path, monkeypatch):
     (tmp_path / "manifest.json").write_text(json.dumps({"version": 1, "races": [
-        {"season": 2025, "round_number": 1}, {"season": 2025, "round_number": 23},
+        {"season": 2025, "round_number": 1, "telemetry_sessions": ["R"]},
+        {"season": 2025, "round_number": 23, "telemetry_sessions": ["R"]},
     ]}))
     with duckdb.connect(str(tmp_path / "workstation.duckdb")) as connection:
         connection.execute("""
@@ -107,8 +114,16 @@ def test_points_and_tyre_encounters_stay_within_race_manifest(tmp_path, monkeypa
                 UNION ALL SELECT 2025, 2, 'Not materialized in manifest'
                 UNION ALL SELECT 2025, 23, 'Sealed test fixture';
             CREATE TABLE session_results AS SELECT 2025 season, round_number, 'R' session_code,
-                'VER' driver_code, 'Driver' driver_name, 'Team' constructor_name, 25.0 points
+                'VER' driver_code, 'Driver' driver_name, 'Team' constructor_name, 25.0 points,
+                1 AS position, 91000 AS q1_ms, NULL::DOUBLE AS q2_ms, 90000 AS q3_ms, 'timing fixture' AS source
                 FROM races;
+            INSERT INTO session_results SELECT season, round_number, 'Q', driver_code, driver_name,
+                constructor_name, points, position, q1_ms, q2_ms, q3_ms, source FROM session_results;
+            CREATE TABLE weather (season INT, round_number INT, session_code VARCHAR, event_time_s DOUBLE,
+                air_temp_c DOUBLE, track_temp_c DOUBLE, humidity_pct DOUBLE, rainfall BOOL, source VARCHAR);
+            INSERT INTO weather VALUES (2025, 1, 'R', 15, 26, NULL, 25, NULL, 'weather fixture'),
+                (2025, 1, 'Q', 15, 40, 30, 86, TRUE, 'exclude non-race'),
+                (2025, 23, 'R', 12, 40, 30, 86, TRUE, 'exclude sealed fixture');
             CREATE TABLE competitive_encounters AS SELECT 'TEST-' || i encounter_id, 2025 season,
                 1 AS round_number, 'AAA' attacker, 'BBB' defender, 10 lap_start,
                 'SUCCESSFUL_DEFENCE' event_class, 'SOFT' attacker_compound, 'HARD' defender_compound,
@@ -127,3 +142,9 @@ def test_points_and_tyre_encounters_stay_within_race_manifest(tmp_path, monkeypa
         assert rows[49]["event_page"] == 0
         assert rows[50]["event_page"] == 50
         assert client.get(base + "/races/2025/23/tyre-encounters").status_code == 404
+        q = client.get(base + "/races/2025/1/qualifying").json()
+        assert len(q["rows"]) == 1 and q["rows"][0]["q2_ms"] is None and not q["telemetry_available"]
+        conditions = client.get(base + "/races/2025/1/conditions").json()
+        assert len(conditions["rows"]) == 1 and conditions["rows"][0]["rainfall"] is None
+        for endpoint in ["qualifying", "conditions"]:
+            assert client.get(f"{base}/races/2025/23/{endpoint}").status_code == 404

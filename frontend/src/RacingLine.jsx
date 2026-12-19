@@ -2,12 +2,14 @@ import React, {useEffect, useId, useMemo, useRef, useState} from 'react';
 import {ChevronDown, Crosshair, Download, Focus, Layers3, Minus, Plus, RotateCcw} from 'lucide-react';
 import {connected, elapsedAt, finite, nearest, prepareTrace, summarize} from './racingLineData.js';
 import {archiveSelection, racePath, useWorkstation} from './WorkstationData.js';
+import {GuideButton,useIntelligence} from './IntelligenceGuide.jsx';
 
 const slotLetters = ['A', 'B', 'C'];
 const colors = ['#c84129', '#3654bd', '#7748a8'];
 const mapColors = ['#ff8065', '#96b8ff', '#d9aeff'];
-const layerLabels = {drivers:'Trajectories', speed:'Speed', throttle:'Throttle', brake:'Brake'};
+const layerLabels = {drivers:'Trajectories', speed:'Speed', throttle:'Throttle', brake:'Brake', acceleration:'Acceleration'};
 const heatColors = ['#92a5f1', '#80c7ed', '#9ad8b7', '#e7da8d', '#ff9b73'];
+const accelerationColors = ['#9bc9ff','#748dcc','#d3cddb','#eda96b','#ff765b'];
 const channels = [
   ['speed', 'Speed', 'km/h', 0, 350],
   ['throttle', 'Throttle', '%', 0, 100],
@@ -35,11 +37,12 @@ function MapLegend({layer, traces, registered}) {
     <span>Lap A</span><span><i style={{'--key':'#8fb3e0'}}/>Off</span>
     <span><i style={{'--key':'#ff8b69'}}/>On</span><span><i className="rl-route-key"/>Unavailable</span>
   </div>;
+  const acceleration = layer==='acceleration';
   return <div className="rl-legend-items">
-    <span>Lap A</span><span>{layer === 'speed' ? '0 km/h' : '0%'}</span>
+    <span>Lap A{acceleration?' · derived':''}</span><span>{layer === 'speed' ? '0 km/h' : acceleration? '≤ −10 m/s²':'0%'}</span>
     <span className="rl-heat-key" aria-hidden="true">
-      {heatColors.map(color => <i key={color} style={{background:color}}/>)}
-    </span><span>{layer === 'speed' ? '350 km/h' : '100%'}</span>
+      {(acceleration?accelerationColors:heatColors).map(color => <i key={color} style={{background:color}}/>)}
+    </span><span>{layer === 'speed' ? '350 km/h' : acceleration?'≥ 10 m/s²':'100%'}</span>
     <span><i className="rl-route-key"/>Unavailable</span>
   </div>;
 }
@@ -131,12 +134,13 @@ function Chart({channel, traces, range, cursor, onCursor, onRange}) {
   </section>;
 }
 
-function CircuitMap({data, traces, cursor, range, layer, setLayer, anchor, selectCorner, onCursor}) {
+function CircuitMap({data, traces, cursor, range, layer, setLayer, anchor, selectCorner, onCursor, expertTools}) {
   const [camera, setCamera] = useState({zoom:1, x:0, y:0});
   const drag = useRef(null);
   const [panning, setPanning] = useState(false);
   const svg = useRef(null);
   const plane = useRef(null);
+  const framed = useRef('');
   const [size,setSize] = useState({width:660,height:370});
   useEffect(() => {
     const observer = new ResizeObserver(([entry]) => {
@@ -176,6 +180,15 @@ function CircuitMap({data, traces, cursor, range, layer, setLayer, anchor, selec
     )));
     setCamera({zoom,x:center.x-(minX+maxX)/2*zoom,y:center.y-(minY+maxY)/2*zoom});
   }
+  useEffect(()=>{
+    if (anchor && focusPoints.length>1) {
+      frameSegment();
+      framed.current=anchor;
+    } else if (!anchor && framed.current) {
+      framed.current='';
+      setCamera({zoom:1,x:0,y:0});
+    }
+  },[anchor,range[0],range[1],size.width,size.height,traces]);
   const coords = event => {
     const matrix = svg.current.getScreenCTM();
     return new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
@@ -211,9 +224,9 @@ function CircuitMap({data, traces, cursor, range, layer, setLayer, anchor, selec
     if (layer === 'drivers') return mapColors[trace.slot];
     if (!finite(point[layer])) return '#64717e';
     if (layer === 'brake') return point.brake ? '#ff8b69' : '#8fb3e0';
-    const fraction = point[layer] / (layer === 'speed' ? 350 : 100);
+    const fraction = layer === 'acceleration' ? (point[layer]+10)/20 : point[layer] / (layer === 'speed' ? 350 : 100);
     const band = Math.floor(Math.max(0, Math.min(.9999, fraction)) * heatColors.length);
-    return heatColors[band];
+    return (layer==='acceleration'?accelerationColors:heatColors)[band];
   };
   return <section className="rl-map">
     <div className="rl-panel-head">
@@ -228,7 +241,7 @@ function CircuitMap({data, traces, cursor, range, layer, setLayer, anchor, selec
     </div>
     <div className="rl-map-layers" role="group" aria-label="Map layer">
       <Layers3 size={14} aria-hidden="true"/>
-      {Object.entries(layerLabels).map(([key, label]) => <button key={key} aria-pressed={layer === key}
+      {Object.entries(layerLabels).filter(([key])=>key!=='acceleration' || expertTools || layer===key).map(([key, label]) => <button key={key} aria-pressed={layer === key}
         onClick={() => setLayer(key)}>{label}</button>)}
     </div>
     <svg className={panning ? 'rl-map-canvas is-panning' : 'rl-map-canvas'} ref={svg} viewBox={`0 0 ${size.width} ${size.height}`}
@@ -294,6 +307,9 @@ function CircuitMap({data, traces, cursor, range, layer, setLayer, anchor, selec
 
 export default function RacingLine({race = null, session = 'R', initialLap = '', initialLapB = '',
   initialLapC = '', initialCorner = '', initialDriver = '', onContext}) {
+  const {mode} = useIntelligence();
+  const [advanced,setAdvanced] = useState(false);
+  const expertTools = mode!=='explorer' || advanced;
   const [extract, setExtract] = useState(null);
   const [extractError, setExtractError] = useState('');
   const [retry, setRetry] = useState(0);
@@ -418,11 +434,15 @@ export default function RacingLine({race = null, session = 'R', initialLap = '',
       </div>
       <div className="rl-title-tools">
         <span className="rl-source"><i/>{path ? 'Historical archive' : 'Bundled historical extract'}</span>
-        <button className="desk-action" disabled={!archive} onClick={exportSegment}><Download size={14}/> Export segment</button>
+        {mode==='explorer' && <button className="desk-action" aria-expanded={expertTools} onClick={()=>setAdvanced(value=>!value)}>
+          {advanced?'Fewer controls':'More controls'}
+        </button>}
+        {expertTools && <button className="desk-action" disabled={!archive} onClick={exportSegment}><Download size={14}/> Export segment</button>}
       </div>
     </div>
     <div className="rl-controls" aria-label="Lap comparison">
       {selected.map((id,index) => {
+        if (index===2 && !id && !expertTools) return null;
         const trace = available.find(item => item.id === id);
         const label = ['Reference lap','Comparison lap','Optional lap'][index];
         const usedByOtherSlot = item => selected.some((slot,i) => i !== index && slot === item.id);
@@ -462,10 +482,10 @@ export default function RacingLine({race = null, session = 'R', initialLap = '',
       {error || 'Loading selected lap samples…'} {error && <button onClick={() => setRetry(x => x + 1)}>Retry</button>}
     </div>}
     {archive && <><div className="rl-analysis">
-      <CircuitMap data={archive} {...{traces,cursor,range,layer,setLayer,anchor,selectCorner}} onCursor={setCursor}/>
+      <CircuitMap data={archive} {...{traces,cursor,range,layer,setLayer,anchor,selectCorner,expertTools}} onCursor={setCursor}/>
       <section className="rl-telemetry">
         <div className="rl-panel-head"><div><h2>Telemetry</h2>
-          <span>Hover to inspect · Drag to select a segment</span></div>
+          <span>{mode==='explorer'?'Choose two laps, then select a turn or move the distance cursor.':'Hover to inspect · Drag to select a segment'}</span></div>
           <output aria-label="Cursor distance"><Crosshair size={14} aria-hidden="true"/>{distanceLabel(cursor)}</output></div>
         <label className="rl-scrub"><span>Distance cursor</span><input type="range" aria-label="Distance cursor" min={0}
           max={maximum} step={1} value={cursor} onChange={event => setCursor(Number(event.target.value))}/></label>
@@ -499,11 +519,11 @@ export default function RacingLine({race = null, session = 'R', initialLap = '',
             <option value="">Full lap / custom segment</option>
             {archive.corners.map(c => {const n = `${c.number}${c.letter || ''}`; return <option key={n} value={n}>Turn {n}</option>;})}
           </select></label>
-          <div className="rl-bounds">{range.map((bound,index) => <label key={index}>{index ? 'End (m)' : 'Start (m)'}
+          {expertTools && <div className="rl-bounds">{range.map((bound,index) => <label key={index}>{index ? 'End (m)' : 'Start (m)'}
             <input key={Math.round(bound)} type="number" defaultValue={Math.round(bound)} min={0} max={maximum} step={1}
               onBlur={event => updateBoundary(index,event.target.valueAsNumber)}
               onKeyDown={event => {if (event.key === 'Enter') event.currentTarget.blur();}}/>
-          </label>)}</div>
+          </label>)}</div>}
           </div>
         </div>
         <table><thead><tr><th scope="col">Metric</th>{traces.map(trace => <th key={trace.slot} style={{color:trace.color}}>{trace.driver}<small>Lap {trace.lap}</small></th>)}</tr></thead>
@@ -524,7 +544,9 @@ export default function RacingLine({race = null, session = 'R', initialLap = '',
           </tbody></table>
       </section>
     </div>
-    <details className="rl-method"><summary>Sources and measurement limits</summary>
+    <details className="rl-method" open={mode==='researcher'}><summary>Sources and measurement limits</summary>
+      <GuideButton topic="trajectories">Metric definitions</GuideButton>
+      {layer==='acceleration' && <p>The map derives acceleration from adjacent recorded speed samples at least 0.10 s apart. Colour saturates at ±10 m/s² and gaps stay unconnected.</p>}
       <p>{archive.source}. {archive.geometrySource ? `Registered geometry: ${archive.geometrySource}, layout ${archive.layout}.` : 'Registered geometry is unavailable for this season.'} Line widths are visual only. Archive position traces cannot resolve precise lateral positioning, track boundaries, or physical apexes.</p>
       <p>Distance and elapsed time start at each lap’s first retained sample. Elapsed delta uses bounded interpolation to compare sample-relative elapsed times at the same travelled distance. It is an approximate comparison and can include start-sample offsets.</p>
       <p>Archived channels may already be aligned by the ingestion pipeline. Dashed map segments flag explicitly interpolated archive rows. The corner window uses the reference lap sample nearest the registered anchor, and comparisons use its approximate travelled distance. Chart and map links stop across large gaps. Brake is binary. The first off-to-on interval gives a bracket, with no estimate of pedal pressure or exact onset.</p>

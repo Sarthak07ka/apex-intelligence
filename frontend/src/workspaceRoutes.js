@@ -1,8 +1,11 @@
+import {MODES} from './intelligenceGuideRegistry.js';
+
 export const domains = [
   {id:'command', label:'Command centre', sections:[
     {id:'briefing', label:'Race briefing', view:'briefing'},
     {id:'atlas', label:'Historical atlas', view:'atlas'},
     {id:'points', label:'Championship record', view:'season-points'},
+    {id:'conditions', label:'Race conditions', view:'conditions'},
   ]},
   {id:'track', label:'Track & telemetry', sections:[
     {id:'circuit', label:'Circuit atlas', view:'circuit'},
@@ -13,6 +16,7 @@ export const domains = [
     {id:'drivers',label:'Driver comparison',view:'field'},
     {id:'constructors',label:'Constructor pace',view:'field'},
     {id:'race-status',label:'Reliability record',view:'field'},
+    {id:'qualifying',label:'Qualifying',view:'qualifying'},
   ]},
   {id:'racecraft', label:'Racecraft', sections:[
     {id:'overview',label:'Race control',view:'racecraft',kind:'control'},
@@ -29,12 +33,14 @@ export const domains = [
   {id:'strategy', label:'Strategy', sections:[
     {id:'scenarios',label:'Decision lab',view:'strategy'},
     {id:'observed',label:'Recorded strategy',view:'strategy'},
+    {id:'comparison',label:'Strategy comparison',view:'strategy-comparison'},
   ]},
   {id:'predictive', label:'Predictive intelligence', sections:[
     {id:'overview',label:'Overview',view:'predictive'},
     {id:'horizons',label:'Overtaking horizons',view:'predictive'},
     {id:'validation',label:'Validation archive',view:'predictive'},
     {id:'tyre-cliff',label:'Tyre forecast study',view:'tyre-study'},
+    {id:'prospective',label:'Prospective readiness',view:'prospective-readiness'},
   ]},
   {id:'research', label:'Scientific research', sections:[
     {id:'encounters',label:'Encounter study',view:'research'},
@@ -56,7 +62,6 @@ export function findRoute(domain, section) {
   return sections.find(item=>item.domain===domain&&item.id===section)
     ?? sections.find(item=>item.domain===domain) ?? home;
 }
-
 export function viewRoute(view) {
   return sections.find(item=>item.view===view) ?? home;
 }
@@ -79,7 +84,8 @@ export function routeFromSearch(search) {
   if (time !== null && /^\d+(\.\d+)?$/.test(time) && Number(time) <= 43200) context.time = Number(time);
   const eventPage = params.get('eventPage');
   if (eventPage !== null && /^\d{1,5}$/.test(eventPage) && Number(eventPage)<=10000) context.eventPage = Number(eventPage);
-  return {...route,race,session,context};
+  const requestedMode = params.get('mode');
+  return {...route,race,session,context,mode:Object.hasOwn(MODES,requestedMode) ? requestedMode : 'explorer'};
 }
 
 export function routeSearch(state) {
@@ -98,5 +104,6 @@ export function routeSearch(state) {
   const time = state.context.time;
   if (Number.isFinite(time) && time >= 0 && time <= 43200) params.set('time',String(time));
   if (Number.isInteger(state.context.eventPage) && state.context.eventPage>=0 && state.context.eventPage<=10000) params.set('eventPage',String(state.context.eventPage));
+  if (Object.hasOwn(MODES,state.mode)) params.set('mode',state.mode);
   return `?${params}`;
 }

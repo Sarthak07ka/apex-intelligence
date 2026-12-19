@@ -1,6 +1,7 @@
 """Bounded historical queries for the development workstation."""
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -9,11 +10,29 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Path as PathParam, Query
 
 from apex.api.deps import sanitize_nonfinite_json
-from apex.config import settings
+from apex.config import ROOT_DIR, settings
 from apex.db.workstation_archive import WorkstationArchive, permitted_race
 
 router = APIRouter(prefix="/api/v1/workstation", tags=["workstation"])
 Session = Annotated[str, Query(pattern=r"^(R|Q|S|SQ|FP[123])$")]
+# The isolated snapshot preserves source bytes. Older acquisition assigned some
+# pre-grid and post-finish packets to the nearest eligible lap.
+LAP_METADATA = """
+    SELECT driver_code, lap_number,
+           CASE WHEN count(DISTINCT compound)=1 THEN min(compound) END AS compound,
+           CASE WHEN count(DISTINCT tyre_life)=1 THEN min(tyre_life) END AS age,
+           CASE WHEN count(DISTINCT lap_time_ms)=1 THEN min(lap_time_ms) END AS lapTime,
+           CASE WHEN count(DISTINCT lap_start_time_s)=1 THEN min(lap_start_time_s) END AS lap_start
+    FROM laps WHERE season = ? AND round_number = ? AND session_code = ?
+    GROUP BY driver_code, lap_number
+"""
+ALIGNED_LAP_SAMPLE = """
+    isfinite(session_time_s) AND isfinite(distance_m) AND session_time_s >= 0
+    AND (meta.lap_start IS NULL OR NOT isfinite(meta.lap_start)
+         OR (session_time_s >= meta.lap_start
+             AND (meta.lapTime IS NULL OR NOT isfinite(meta.lapTime) OR meta.lapTime <= 0
+                  OR session_time_s < meta.lap_start + meta.lapTime / 1000.0)))
+"""
 EVENT_TABLES = {
     "control": ("race_control", "category, flag, lap_number, event_time_s, message, source", "session_code = 'R'"),
     "passes": ("overtakes", "overtake_id, attacker, defender, lap_number, event_time_s, event_class, is_genuine_on_track, confidence, origin_corner, completion_corner, autopsy_json", "TRUE"),
@@ -88,6 +107,32 @@ def race_events(season: int, round_number: int, kind: str, offset: Annotated[int
     return sanitize_nonfinite_json({"rows": rows[:50], "next_offset": offset + 50 if len(rows) > 50 else None})
 
 
+@router.get("/races/{season}/{round_number}/qualifying")
+def qualifying_archive(season: int, round_number: int):
+    """Return source classifications. Qualifying telemetry is a separate product."""
+    store, race = race_archive(season, round_number)
+    rows = store.query("""
+        SELECT driver_code, driver_name, constructor_name, position, q1_ms, q2_ms, q3_ms, source
+        FROM session_results
+        WHERE season = ? AND round_number = ? AND session_code = 'Q'
+        ORDER BY position NULLS LAST, driver_code LIMIT 100
+        """, [season, round_number])
+    return sanitize_nonfinite_json({"rows": rows, "telemetry_available": "Q" in race["telemetry_sessions"]})
+
+
+@router.get("/races/{season}/{round_number}/conditions")
+def race_conditions(season: int, round_number: int):
+    """Return bounded, provider-labelled race weather observations."""
+    store, _ = race_archive(season, round_number)
+    rows = store.query("""
+        SELECT event_time_s, air_temp_c, track_temp_c, humidity_pct, rainfall, source
+        FROM weather WHERE season = ? AND round_number = ? AND session_code = 'R'
+            AND isfinite(event_time_s)
+        ORDER BY event_time_s, source, air_temp_c, track_temp_c, humidity_pct, rainfall LIMIT 1501
+        """, [season, round_number])
+    return sanitize_nonfinite_json({"rows": rows[:1500], "complete": len(rows) <= 1500})
+
+
 @router.get("/races/{season}/{round_number}/laps")
 def lap_catalogue(season: int, round_number: int, session: Session = "R"):
     store, race = race_archive(season, round_number)
@@ -96,30 +141,24 @@ def lap_catalogue(season: int, round_number: int, session: Session = "R"):
     if not path:
         return {"race": race["name"], "session": session, "laps": [], "bounds": bounds}
     identity = [str(path), season, round_number, session]
-    rows = store.query("""
-        WITH available AS (
+    rows = store.query(f"""
+        WITH meta AS ({LAP_METADATA}), available AS (
             SELECT driver_code, lap_number, count(*) AS samples,
-                   min(session_time_s) FILTER (WHERE session_time_s >= 0 AND isfinite(x) AND isfinite(y))
-                       AS first_position_time_s
-            FROM read_parquet(?, hive_partitioning=false)
-            WHERE season = ? AND round_number = ? AND session_code = ?
+                   min(session_time_s) FILTER (WHERE isfinite(x) AND isfinite(y)
+                       AND provenance_source IN ('pos','car_pos','interpolation')) AS first_position_time_s
+            FROM read_parquet(?, hive_partitioning=false) t
+            LEFT JOIN meta USING (driver_code, lap_number)
+            WHERE t.season = ? AND t.round_number = ? AND t.session_code = ?
               AND driver_code IS NOT NULL AND lap_number > 0
-              AND isfinite(distance_m) AND isfinite(session_time_s)
+              AND {ALIGNED_LAP_SAMPLE}
             GROUP BY driver_code, lap_number
             HAVING count(DISTINCT distance_m) >= 2 AND count(*) <= 3000
-        ), meta AS (
-            SELECT driver_code, lap_number,
-                   CASE WHEN count(DISTINCT compound)=1 THEN min(compound) END AS compound,
-                   CASE WHEN count(DISTINCT tyre_life)=1 THEN min(tyre_life) END AS age,
-                   CASE WHEN count(DISTINCT lap_time_ms)=1 THEN min(lap_time_ms) END AS lapTime
-            FROM laps WHERE season = ? AND round_number = ? AND session_code = ?
-            GROUP BY driver_code, lap_number
         )
         SELECT driver_code || '-' || lap_number AS id, driver_code AS driver, lap_number AS lap,
                compound, age, lapTime, samples, first_position_time_s
         FROM available LEFT JOIN meta USING (driver_code, lap_number)
         ORDER BY driver_code, lap_number LIMIT 3000
-        """, [*identity, season, round_number, session])
+        """, [season, round_number, session, *identity])
     bounds = store.query("""
         SELECT greatest(0, min(session_time_s)) AS start_s, max(session_time_s) AS end_s,
                min(x) AS x_min, max(x) AS x_max, min(y) AS y_min, max(y) AS y_max
@@ -148,15 +187,17 @@ def lap_telemetry(season: int, round_number: int,
         assert match is not None
         driver, lap_text = match.groups()
         lap = int(lap_text)
-        values = store.query("""
+        values = store.query(f"""
+            WITH meta AS ({LAP_METADATA})
             SELECT session_time_s, distance_m, x, y, speed_kmh, throttle_pct, brake, provenance_source
-            FROM read_parquet(?, hive_partitioning=false)
-            WHERE season = ? AND round_number = ? AND session_code = ?
+            FROM read_parquet(?, hive_partitioning=false) t
+            LEFT JOIN meta USING (driver_code, lap_number)
+            WHERE t.season = ? AND t.round_number = ? AND t.session_code = ?
               AND driver_code = ? AND lap_number = ?
-              AND isfinite(session_time_s) AND isfinite(distance_m)
+              AND {ALIGNED_LAP_SAMPLE}
             ORDER BY session_time_s, distance_m LIMIT 3001
-            """, [str(path), season, round_number, session, driver, lap])
-        if len(values) < 2:
+            """, [season, round_number, session, str(path), season, round_number, session, driver, lap])
+        if len({row["distance_m"] for row in values}) < 2:
             raise HTTPException(404, f"Insufficient samples for {driver}, lap {lap}.")
         if len(values) > 3000:
             raise HTTPException(422, f"Lap {lap} exceeds the safe sample limit.")
@@ -187,7 +228,8 @@ def replay_samples(season: int, round_number: int,
     # One stored location nearest the end of each one-second bin, retaining actual timestamps.
     rows = store.query("""
         WITH positions AS (
-            SELECT session_time_s AS t, driver_code AS driver, min(lap_number) AS lap,
+            SELECT session_time_s AS t, driver_code AS driver,
+                   CASE WHEN count(DISTINCT lap_number)=1 THEN min(lap_number) END AS lap,
                    min(x) AS x, min(y) AS y,
                    CASE WHEN count(DISTINCT speed_kmh)=1 THEN min(speed_kmh) END AS speed,
                    CASE WHEN count(DISTINCT provenance_source)=1 THEN min(provenance_source)
@@ -222,23 +264,58 @@ def model_readiness():
         raise HTTPException(503, "Model readiness evidence is unavailable.")
 
 
+@router.get("/coverage/evidence")
+def coverage_evidence():
+    """Read the audit report only when the linked manifest matches this snapshot."""
+    store = archive()
+    try:
+        report = json.loads((ROOT_DIR / "docs/workstation/phase2-coverage.json").read_text(encoding="utf-8"))
+        observed_manifest = hashlib.sha256((store.root / "manifest.json").read_bytes()).hexdigest()
+        if report["schema_version"] != 1 or report["snapshot_manifest_sha256"] != observed_manifest:
+            raise ValueError("Snapshot manifest changed")
+        return report
+    except (OSError, KeyError, TypeError, ValueError) as exc:
+        raise HTTPException(503, "No audited coverage report matches this snapshot manifest.") from exc
+
+
+@router.get("/prospective-readiness")
+def prospective_readiness():
+    """Report prospective validation dependencies. This endpoint does not open any ledger."""
+    try:
+        report = json.loads(
+            (ROOT_DIR / "docs/workstation/phase2-prospective-readiness.json").read_text(encoding="utf-8")
+        )
+        if report["schema_version"] != 1 or report["historical_replay_scope"] != "RETROSPECTIVE_ONLY":
+            raise ValueError("Unexpected prospective evidence schema")
+        return report
+    except (OSError, KeyError, TypeError, ValueError) as exc:
+        raise HTTPException(503, "Prospective readiness evidence is unavailable.") from exc
+
+
 @router.get("/races/{season}/{round_number}/corner-evidence")
 def corner_evidence(season: int, round_number: int):
     store, _ = race_archive(season, round_number)
     totals = store.query("""
-        SELECT 'pass_origin' AS layer, origin_corner AS corner, count(*) AS records
+        SELECT 'pass_origin' AS layer, origin_corner AS corner, count(*) AS records,
+               NULL::BIGINT AS resolved, NULL::BIGINT AS converted
         FROM overtakes WHERE season = ? AND round_number = ? AND is_genuine_on_track
         GROUP BY origin_corner
         UNION ALL
-        SELECT 'pass_completion', completion_corner, count(*)
+        SELECT 'pass_completion', completion_corner, count(*), NULL, NULL
         FROM overtakes WHERE season = ? AND round_number = ? AND is_genuine_on_track
         GROUP BY completion_corner
         UNION ALL
-        SELECT 'incident', corner_number, count(*)
+        SELECT 'incident', corner_number, count(*), NULL, NULL
         FROM incidents WHERE season = ? AND round_number = ? AND session_code = 'R'
         GROUP BY corner_number
+        UNION ALL
+        SELECT 'encounter_origin', origin_corner, count(*),
+               count(*) FILTER (WHERE event_class IN ('CONVERTED_PASS','SUCCESSFUL_DEFENCE')),
+               count(*) FILTER (WHERE event_class = 'CONVERTED_PASS')
+        FROM competitive_encounters WHERE season = ? AND round_number = ?
+        GROUP BY origin_corner
         ORDER BY layer, corner NULLS LAST
-        """, [season, round_number] * 3)
+        """, [season, round_number] * 4)
     return {"rows": totals, "provenance": "Archived classifications with inferred corner assignments."}
 
 

@@ -1,5 +1,6 @@
 import React, {useId, useState} from 'react';
 import {CircleDot, GitBranch} from 'lucide-react';
+import {eventLabel} from './raceNarrative.js';
 import './archive-evidence.css';
 
 const STAGE_NAMES = {
@@ -66,9 +67,9 @@ function recordGraph(record) {
     ['Archive reference', record.overtake_id ?? record.encounter_id ?? record.incident_id],
   ], {note:record.message});
 
-  const classification = branch('classification', 'Classification',
+  const classification = branch('classification', 'Event class',
     incident ? 'Archived assessment' : 'Detector output', [
-      ['Stored category', words(record.event_class ?? record.incident_type)],
+      ['Stored category', eventLabel(record.event_class ?? record.incident_type)],
       ['Evidence tier', words(pass.evidence_tier)],
       ['Marked on track by detector', yesNo(record.is_genuine_on_track)],
       ['Telemetry-crossing flag', yesNo(pass.telemetry_verified)],
@@ -124,6 +125,7 @@ function EvidenceDetails({node, titleId, detailsId}) {
     </dl>}
     {node.gaps?.length > 0 && <div className="archive-proof-series">
       <h5>Stored gap samples</h5>
+      <GapPlot values={node.gaps}/>
       <ol aria-label="Gap samples in stored order">{node.gaps.map((gap, index) =>
         <li key={index} title={`Sample ${index + 1}`}>
           {Number.isFinite(gap) ? measure(gap, 's', 3) : 'Unavailable'}
@@ -147,6 +149,21 @@ function EvidenceDetails({node, titleId, detailsId}) {
     {!node.fields.length && !node.note && !node.phases && !node.gaps?.length && !node.alternatives &&
       <p>No additional source fields are available.</p>}
   </div>;
+}
+
+function GapPlot({values}) {
+  const observed = values.filter(Number.isFinite);
+  if (!observed.length || values.length>400) return null;
+  const maximum = Math.max(.1,...observed);
+  const x = index=>29+166*index/Math.max(1,values.length-1);
+  const y = value=>60-47*value/maximum;
+  return <svg viewBox="0 0 207 77" className="archive-gap-plot" role="img" aria-label="Stored encounter gaps in seconds by observed sample order. Point spacing does not represent elapsed time.">
+    <line x1="29" x2="197" y1="60" y2="60"/>
+    <text x="25" y={y(maximum)+3} textAnchor="end">{maximum.toFixed(2)}</text>
+    {values.map((value,index)=>Number.isFinite(value) && <circle key={index} cx={x(index)} cy={y(value)} r="2.4">
+      <title>{`Sample ${index+1}: ${measure(value,'s',3)}`}</title></circle>)}
+    <text x="110" y="73" textAnchor="middle">Sample order</text>
+  </svg>;
 }
 
 export default function ArchiveEvidenceGraph({record}) {

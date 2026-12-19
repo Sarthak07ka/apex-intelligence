@@ -1,0 +1,66 @@
+.guide-trigger,.guide-context button {
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:.45rem .65rem;
+  min-height:35px;border:1px solid var(--desk-line);border-radius:5px;background:var(--desk-panel);
+  color:var(--desk-accent-strong);font-size:12px;font-weight:690;white-space:nowrap;
+}
+.guide-trigger--quiet {background:transparent}
+.guide-trigger:hover,.guide-context button:hover {background:var(--desk-accent-wash);border-color:var(--desk-accent)}
+.guide-context {display:flex;align-items:center;gap:10px;padding:7px 10px 7px 13px;border-left:3px solid var(--desk-accent);background:var(--desk-panel);border-radius:0 5px 5px 0}
+.guide-context > svg {color:var(--desk-accent);flex:none}
+.guide-context p {margin:0;flex:1;min-width:0;color:var(--desk-dim);font-size:12px;line-height:1.4}
+.guide-context p strong {color:var(--desk-ink);margin-right:.32rem}
+.guide-context button {min-height:31px;border-color:transparent}
+.desk-app[data-mode=analyst] .guide-context {background:transparent}
+.desk-app[data-mode=researcher] .guide-context p span {font:500 11px var(--desk-mono)}
+.guide-dialog {
+  margin:0 0 0 auto;padding:0;border:0;border-inline-start:1px solid var(--desk-line);max-width:none;max-height:none;
+  height:100dvh;width:min(100%,530px);color:var(--desk-ink);background:var(--desk-panel);
+  overscroll-behavior:contain;box-shadow:-18px 0 60px #21191634;
+}
+.guide-dialog::backdrop {background:#1d182689}
+.guide-sheet {min-height:100%;padding:0 0 28px}
+.guide-header {
+  display:flex;align-items:center;justify-content:space-between;gap:12px;padding:17px 20px;
+  background:var(--desk-map);color:var(--desk-map-ink);
+}
+.guide-header > div {display:flex;align-items:center;gap:9px}
+.guide-header svg {color:#ffab96}
+.guide-header h2 {margin:0;font-size:18px;letter-spacing:-.03em}
+.guide-header button {display:grid;place-items:center;background:none;border:1px solid var(--desk-map-line);border-radius:5px;width:34px;height:34px}
+.guide-search {padding:16px 20px 14px;border-bottom:1px solid var(--desk-line)}
+.guide-search label {display:block;margin-bottom:6px;font-size:12px;font-weight:690}
+.guide-search > div {display:flex;align-items:center;gap:8px;padding:4px;border:1px solid var(--desk-line);border-radius:6px}
+.guide-search svg {margin-left:7px;flex:none;color:var(--desk-dim)}
+.guide-search input {flex:1;min-width:0;border:0;padding:6px 1px;background:transparent;color:var(--desk-ink);font-size:16px}
+.guide-search button {padding:6px 10px;background:var(--desk-accent);color:#fff;border:0;border-radius:4px}
+.guide-sheet-content {padding:17px 20px;display:grid;gap:14px}
+.guide-article h3 {margin:0 0 8px;font-size:clamp(24px,4vw,34px);line-height:1.03;letter-spacing:-.047em}
+.guide-article .guide-lede {font-size:16px;font-weight:600;color:var(--desk-ink)}
+.guide-article h4 {margin:15px 0 4px;font-size:13px}
+.guide-article p {margin:0 0 8px;color:var(--desk-dim);font-size:14px}
+.guide-article details {padding:8px 10px;margin-top:10px;background:var(--desk-fill);border-radius:5px}
+.guide-article details summary {cursor:pointer;font-size:13px;font-weight:670}
+.guide-article details[open] p {padding-top:8px}
+.guide-article footer {border-top:1px solid var(--desk-line);padding-top:8px;font:500 11px/1.6 var(--desk-mono);overflow-wrap:anywhere;color:var(--desk-dim)}
+.guide-subhead {margin:0;font-size:15px}
+.guide-topics {display:flex;gap:6px;flex-wrap:wrap}
+.guide-topics button,.guide-journey button {border:1px solid var(--desk-line);background:var(--desk-panel);border-radius:5px;padding:7px 9px;text-align:start}
+.guide-topics button[aria-pressed=true] {background:var(--desk-accent-wash);color:var(--desk-accent-strong)}
+.guide-answer {padding:10px;background:var(--desk-fill);border-radius:5px}
+.guide-answer p {margin:0}
+.guide-answer .guide-topics {margin-top:7px}
+.guide-journey {display:grid;gap:7px;margin-top:3px}
+.guide-journey button {display:flex;align-items:center;justify-content:space-between;gap:10px}
+@media(max-width:600px) {
+  .guide-context {gap:6px}
+  .guide-context p strong {display:block}
+  .guide-context p span {font-size:11px}
+  .guide-context:not(:focus-within) p span {display:none}
+  .guide-header,.guide-search,.guide-sheet-content {padding-inline:15px}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .guide-dialog[open] {animation:guide-sheet-enter .23s cubic-bezier(.22,.75,.26,1) both}
+  .guide-dialog[open]::backdrop {animation:guide-fade .19s both}
+  @keyframes guide-sheet-enter {from {transform:translateX(30px);opacity:.55} to {transform:none;opacity:1}}
+  @keyframes guide-fade {from {opacity:0} to {opacity:1}}
+}

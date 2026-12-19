@@ -9,15 +9,31 @@ export function prepareTrace(trace) {
     if (!finite(time) || !finite(distance)) continue;
     const d = distance - first[1];
     const t = time - first[0];
-    if (samples.length && (d <= samples.at(-1).d || t <= samples.at(-1).t)) continue;
-    samples.push({d, t, x, y, speed, throttle, brake: typeof brake === 'boolean' ? Number(brake) : null, source});
+    const previous = samples.at(-1);
+    if (previous && (d <= previous.d || t <= previous.t)) continue;
+    const sample = {d, t, x, y, speed, throttle, brake: typeof brake === 'boolean' ? Number(brake) : null, source};
+    const interval = previous ? t-previous.t : null;
+    sample.acceleration = connected(previous,sample) && interval>=.10 && finite(speed) && finite(previous.speed)
+      ? (speed-previous.speed)/3.6/interval : null;
+    samples.push(sample);
   }
   return {...trace, samples};
 }
 
+function lowerBound(samples, distance) {
+  let low = 0;
+  let high = samples.length;
+  while (low < high) {
+    const middle = (low+high) >>> 1;
+    if (samples[middle].d < distance) low=middle+1;
+    else high=middle;
+  }
+  return low;
+}
+
 export function elapsedAt(samples, distance) {
-  const index = samples.findIndex(point => point.d >= distance);
-  if (index < 0) return null;
+  const index = lowerBound(samples,distance);
+  if (index === samples.length) return null;
   const right = samples[index];
   if (right.d === distance) return right.t;
   const left = samples[index - 1];
@@ -27,8 +43,10 @@ export function elapsedAt(samples, distance) {
 }
 
 export function nearest(samples, distance, tolerance = Infinity) {
-  const result = samples.reduce((best, point) =>
-    !best || Math.abs(point.d - distance) < Math.abs(best.d - distance) ? point : best, null);
+  const index = lowerBound(samples,distance);
+  const left = samples[index-1];
+  const right = samples[index];
+  const result = !left ? right : !right || distance-left.d<=right.d-distance ? left : right;
   return result && Math.abs(result.d - distance) <= tolerance ? result : null;
 }
 

@@ -19,3 +19,8 @@ test('archive decoding retains unknown brake and interpolation provenance', () =
   const {samples} = prepareTrace({rows:[[100,500,0,2,240,90,null,'interpolation'],[101,550,1,3,200,0,true,'car_pos']]});
   assert.deepEqual(samples.map(({d,t,brake,source}) => [d,t,brake,source]),[[0,0,null,'interpolation'],[50,1,1,'car_pos']]);
 });
+test('derived acceleration leaves a gap across missing speed and irregular sample intervals', () => {
+  const rows=[[10,100,0,0,180],[10.5,126,1,1,198],[10.55,129,1,1,199],
+    [12.2,220,2,2,180],[12.5,237,2,2,null],[12.8,251,2,2,200]];
+  assert.deepEqual(prepareTrace({rows}).samples.map(row=>row.acceleration),[null,10,null,null,null,null]);
+});

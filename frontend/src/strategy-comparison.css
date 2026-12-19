@@ -1,0 +1,86 @@
+.ensemble-workspace { display:grid; gap:16px; min-width:0 }
+.ensemble-layout { display:grid; gap:14px; align-items:start; min-width:0 }
+.ensemble-form { display:grid; gap:13px }
+.ensemble-form label { display:grid; gap:5px; color:var(--desk-dim); font-size:12px; font-weight:650; min-width:0 }
+.ensemble-form :is(input,select) {
+  width:100%; min-width:0; min-height:36px; padding:5px 8px; border:1px solid var(--desk-line);
+  border-radius:5px; background:var(--desk-panel); color:var(--desk-ink); font-weight:600;
+}
+.ensemble-basic,.ensemble-advanced { display:grid; grid-template-columns:repeat(auto-fit,minmax(165px,1fr)); gap:12px; padding:12px 15px 15px }
+.ensemble-controls .desk-footnote { padding-block:0 }
+.ensemble-plan-intro h2 { margin:0; font-size:17px }
+.ensemble-plan-intro p { margin:3px 0 10px; font-size:13px; color:var(--desk-dim) }
+.ensemble-plan-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px }
+.ensemble-plan {
+  display:flex; flex-direction:column; align-items:flex-start; gap:10px; min-width:0;
+  border:1px solid var(--desk-line); border-radius:6px; background:var(--desk-panel); padding:10px 12px 6px;
+}
+.ensemble-plan-heading { display:flex; gap:8px; align-items:center; width:100% }
+.ensemble-letter {
+  display:grid; place-items:center; width:28px; height:28px; flex:none; border-radius:4px; background:var(--ensemble-series);
+  color:#201d25; font:700 13px var(--desk-mono);
+}
+.ensemble-plan ul { list-style:none; padding:0; margin:0; width:100%; display:grid; gap:5px }
+.ensemble-plan li { display:grid; grid-template-columns:minmax(40px,.65fr) minmax(60px,1fr) auto; gap:6px }
+.ensemble-plan .ensemble-remove { min-height:0; padding:0 5px }
+.ensemble-stay { font-size:13px; color:var(--desk-dim); margin:2px 0 }
+.ensemble-assumptions summary,.ensemble-method summary { cursor:pointer; font-weight:700; padding:12px 15px }
+.ensemble-tyres { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; padding:0 14px 14px }
+.ensemble-tyres fieldset { display:grid; gap:7px; min-width:0; margin:0; border:1px solid var(--desk-line); border-radius:5px }
+.ensemble-tyres legend { font-weight:700; font-size:12px }
+.ensemble-action { display:flex; flex-wrap:wrap; align-items:end; gap:8px }
+.ensemble-action label { min-width:175px }
+.ensemble-workspace .ensemble-action .desk-action { padding-inline:13px; min-height:36px }
+.ensemble-error { margin:0; padding:8px 12px; background:var(--desk-accent-wash); color:var(--desk-accent-strong) }
+.ensemble-results { min-width:0; display:grid; gap:0; overflow:hidden; border-radius:8px; background:var(--desk-map); color:var(--desk-map-ink); scroll-margin-top:150px }
+.ensemble-results-heading { display:flex; justify-content:space-between; flex-wrap:wrap; align-items:start; gap:7px; padding:17px 17px 1px }
+.ensemble-results-heading h2 { margin:0 0 3px; font-size:clamp(19px,3vw,25px); letter-spacing:-.03em }
+.ensemble-results-heading p,.ensemble-results-heading span { color:var(--desk-map-dim); font-size:12px; margin:0 }
+.ensemble-stale { margin:8px 16px 0; padding:5px 8px; border-left:2px solid #ffa48b; color:var(--desk-map-ink); font-size:12px }
+.ensemble-cdf { display:block; width:100%; height:auto; max-height:330px; overflow:visible }
+.ensemble-grid line { stroke:var(--desk-map-line); stroke-width:1 }
+.ensemble-grid text { fill:var(--desk-map-dim); font:11px var(--desk-mono) }
+.ensemble-zero { stroke:var(--desk-map-dim); opacity:.55; stroke-width:1 }
+.ensemble-faster-area { fill:#f2d6b60b }
+.ensemble-series-line { fill:none; stroke-width:2; vector-effect:non-scaling-stroke }
+.ensemble-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); margin-top:3px; border-top:1px solid var(--desk-map-line) }
+.ensemble-metric { display:grid; justify-items:start; gap:3px; padding:14px 15px; border-inline-end:1px solid var(--desk-map-line); min-width:0 }
+.ensemble-metric h3 { display:flex; align-items:center; flex-wrap:wrap; gap:5px; font-size:13px; margin:0; overflow-wrap:anywhere }
+.ensemble-metric h3 i { width:8px; height:8px; border-radius:50%; flex:none; background:var(--ensemble-series) }
+.ensemble-metric strong { font-size:clamp(24px,4vw,35px); letter-spacing:-.04em; font-variant-numeric:tabular-nums }
+.ensemble-metric :is(span,small) { color:var(--desk-map-dim); font-size:11px }
+.ensemble-metric h3 small { font-size:10px }
+.ensemble-comparison-detail { background:var(--desk-panel); color:var(--desk-ink) }
+.ensemble-comparison-detail caption { padding:12px; font-size:13px; font-weight:700; text-align:left }
+.ensemble-frontier { border-top:1px solid var(--desk-line) }
+.ensemble-frontier strong { display:block; color:var(--desk-ink) }
+.ensemble-method { padding:0 15px 5px }
+.ensemble-method summary { padding-inline:0 }
+.ensemble-method p { color:var(--desk-dim); font-size:13px; max-width:83ch }
+.ensemble-provenance { display:flex; flex-wrap:wrap; gap:13px 26px; font-size:12px }
+.ensemble-provenance dt { color:var(--desk-dim) }
+.ensemble-provenance dd { margin:2px 0 0; font-family:var(--desk-mono) }
+@media (prefers-reduced-motion:no-preference) {
+  .ensemble-series-line { animation:ensemble-reveal 200ms ease-out both }
+  @keyframes ensemble-reveal { from { opacity:0 } to { opacity:1 } }
+}
+@media(min-width:1100px) {
+  .ensemble-layout { grid-template-columns:minmax(300px,.67fr) minmax(0,1.33fr); grid-template-rows:auto 1fr }
+  .ensemble-results { grid-column:2; grid-row:1 }
+  .ensemble-form { grid-column:1; grid-row:1 / 3 }
+  .ensemble-method { grid-column:2; grid-row:2 }
+  .ensemble-basic,.ensemble-advanced { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .ensemble-plan-grid,.ensemble-tyres { grid-template-columns:1fr }
+}
+@media(max-width:730px) {
+  .ensemble-plan-grid,.ensemble-tyres { grid-template-columns:1fr }
+  .ensemble-plan { padding:9px 10px 4px }
+}
+@media(max-width:525px) {
+  .ensemble-basic,.ensemble-advanced { grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px }
+  .ensemble-metrics { grid-template-columns:1fr }
+  .ensemble-metric { border-block-end:1px solid var(--desk-map-line); border-inline-end:0; grid-template-columns:1.2fr 1fr; gap:2px 7px }
+  .ensemble-metric strong { grid-row:1 / 3; grid-column:2; justify-self:end }
+  .ensemble-metric small:not(h3 small) { grid-column:1 / -1 }
+  .ensemble-grid text { font-size:15px }
+}

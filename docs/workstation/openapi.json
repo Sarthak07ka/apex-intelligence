@@ -143,6 +143,106 @@
                 }
             }
         },
+        "/api/v1/workstation/races/{season}/{round_number}/qualifying": {
+            "get": {
+                "tags": [
+                    "workstation"
+                ],
+                "summary": "Qualifying Archive",
+                "description": "Return source classifications. Qualifying telemetry is a separate product.",
+                "operationId": "qualifying_archive_api_v1_workstation_races__season___round_number__qualifying_get",
+                "parameters": [
+                    {
+                        "name": "season",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "title": "Season"
+                        }
+                    },
+                    {
+                        "name": "round_number",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "title": "Round Number"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful Response",
+                        "content": {
+                            "application/json": {
+                                "schema": {}
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HTTPValidationError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/workstation/races/{season}/{round_number}/conditions": {
+            "get": {
+                "tags": [
+                    "workstation"
+                ],
+                "summary": "Race Conditions",
+                "description": "Return bounded, provider-labelled race weather observations.",
+                "operationId": "race_conditions_api_v1_workstation_races__season___round_number__conditions_get",
+                "parameters": [
+                    {
+                        "name": "season",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "title": "Season"
+                        }
+                    },
+                    {
+                        "name": "round_number",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "title": "Round Number"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful Response",
+                        "content": {
+                            "application/json": {
+                                "schema": {}
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HTTPValidationError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/workstation/races/{season}/{round_number}/laps": {
             "get": {
                 "tags": [
@@ -367,6 +467,46 @@
                 ],
                 "summary": "Model Readiness",
                 "operationId": "model_readiness_api_v1_workstation_readiness_get",
+                "responses": {
+                    "200": {
+                        "description": "Successful Response",
+                        "content": {
+                            "application/json": {
+                                "schema": {}
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/workstation/coverage/evidence": {
+            "get": {
+                "tags": [
+                    "workstation"
+                ],
+                "summary": "Coverage Evidence",
+                "description": "Read the audit report only when the linked manifest matches this snapshot.",
+                "operationId": "coverage_evidence_api_v1_workstation_coverage_evidence_get",
+                "responses": {
+                    "200": {
+                        "description": "Successful Response",
+                        "content": {
+                            "application/json": {
+                                "schema": {}
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/workstation/prospective-readiness": {
+            "get": {
+                "tags": [
+                    "workstation"
+                ],
+                "summary": "Prospective Readiness",
+                "description": "Report prospective validation dependencies. This endpoint does not open any ledger.",
+                "operationId": "prospective_readiness_api_v1_workstation_prospective_readiness_get",
                 "responses": {
                     "200": {
                         "description": "Successful Response",

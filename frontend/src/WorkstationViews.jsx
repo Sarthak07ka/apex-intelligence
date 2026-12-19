@@ -3,6 +3,8 @@ import {ArrowUpRight, ChevronLeft, ChevronRight, Pause, Play, RotateCcw} from 'l
 import {racePath, tyreRuns, useWorkstation} from './WorkstationData.js';
 import {simulateAssumptions} from './scenario.js';
 import ArchiveEvidenceGraph from './ArchiveEvidenceGraph.jsx';
+import {GuideButton,useIntelligence} from './IntelligenceGuide.jsx';
+import {archiveTyreContext,eventLabel,raceNarrative} from './raceNarrative.js';
 
 const scenarioFields = [
   ['laps_remaining','Remaining laps',15,1,'1'], ['old_age','Current tyre age',12,0,'1'],
@@ -37,8 +39,12 @@ export function DriverTable({results = [], onDriver}) {
   </table></div>;
 }
 
-export function Overview({race,data,onDriver,onView}) {
-  const event = useWorkstation(racePath(race)+ '/events/control');
+export function Overview({race,data,onDriver,onView,onPass}) {
+  const {mode} = useIntelligence();
+  const path = racePath(race);
+  const event = useWorkstation(path+'/events/control');
+  const passes = useWorkstation(path+'/events/passes');
+  const highlights = raceNarrative(data.results,passes.data?.rows ?? []);
   const winner = data.results.find(row => row.position === 1);
   const finishers = data.results.filter(row => row.status === 'Finished' || /^\+\d+ laps?$/i.test(row.status || ''));
   return <>
@@ -62,6 +68,23 @@ export function Overview({race,data,onDriver,onView}) {
         <span>Registered route · {data.registration.layout}</span>
       </div>}
     </section>}
+    <section className="desk-race-story" aria-labelledby="race-story-heading">
+      <div><h2 id="race-story-heading">{mode==='explorer'?'What to explore':'Race evidence'}</h2>
+        {mode==='researcher' && <p>Classification and the first event page in the permitted race archive.</p>}</div>
+      {highlights.progress && <article>
+        <small>From grid to finish</small><strong>{highlights.progress.name} · P{highlights.progress.start} → P{highlights.progress.finish}</strong>
+        <p>{highlights.progress.gain} places gained in classification{mode==='researcher'? ` · ${highlights.classified} comparable drivers` : ''}.</p>
+        <button className="desk-link" onClick={()=>onDriver(highlights.progress.driver)}>Inspect driver laps <ArrowUpRight size={14}/></button>
+      </article>}
+      {highlights.pass && <article>
+        <small>Pass marked by the detector</small><strong>{highlights.pass.attacker} past {highlights.pass.defender}</strong>
+        <p>Lap {highlights.pass.lap_number} · {clock(highlights.pass.event_time_s)} session time</p>
+        <button className="desk-link" onClick={()=>onPass(highlights.pass)}>Inspect the pass evidence <ArrowUpRight size={14}/></button>
+      </article>}
+      {!highlights.progress && !highlights.pass && <Empty error={passes.error}>
+        {passes.loading?'Loading race highlights…':'No comparable grid gain or detected on-track pass on this evidence page.'}
+      </Empty>}
+    </section>
     <div className="desk-overview">
       <section className="desk-panel"><div className="desk-panel-title"><h2>Classification</h2><span>Final result</span></div>
         {data.results.length ? <DriverTable results={data.results} onDriver={onDriver}/> : <Empty>Classification unavailable.</Empty>}
@@ -77,7 +100,7 @@ export function Overview({race,data,onDriver,onView}) {
   </>;
 }
 
-function Projection({registration, bounds, points = [], selectedCorner = '', counts = null, onCorner, onDriver}) {
+function Projection({registration, bounds, points = [], selectedCorner = '', counts = null, onCorner, onDriver, focus = false}) {
   const grid = useId();
   const geometry = registration?.geometry ?? [];
   let xBounds, yBounds;
@@ -92,10 +115,13 @@ function Projection({registration, bounds, points = [], selectedCorner = '', cou
     360 + (point.y-(yBounds[0]+yBounds[1])/2)*scale,
     195 + (point.x-(xBounds[0]+xBounds[1])/2)*scale,
   ];
+  const selected = focus && registration?.corners.find(corner=>`${corner.number}${corner.letter || ''}`===selectedCorner);
+  const p = selected ? xy(selected) : null;
   return <svg viewBox="0 0 720 390" className="desk-circuit" aria-label={geometry.length ? 'Registered circuit map' : 'Observed session locations'}>
     <defs><pattern id={grid} width="25" height="25" patternUnits="userSpaceOnUse">
       <path d="M25 0H0V25" fill="none" stroke="#6e89a6" opacity=".18"/></pattern></defs>
     <rect width="720" height="390" fill={`url(#${grid})`}/>
+    <g className="desk-projection-plane" style={{transform:p?`translate(${360-1.6*p[0]}px,${195-1.6*p[1]}px) scale(1.6)`:'none'}}>
     {geometry.length > 0 && <polyline className="rl-route" points={geometry.map(point => xy(point).join(',')).join(' ')}/>}
     {registration?.corners.map(corner => {
       const name = `${corner.number}${corner.letter || ''}`;
@@ -120,10 +146,11 @@ function Projection({registration, bounds, points = [], selectedCorner = '', cou
         {point.selected && <text x="10" y="-6">{point.driver}</text>}
       </g>;
     })}
+    </g>
   </svg>;
 }
 
-const cornerLayers = {route:'Layout',pass_origin:'Pass origins',pass_completion:'Pass completions',incident:'Incidents'};
+const cornerLayers = {route:'Layout',pass_origin:'Pass origins',pass_completion:'Pass completions',encounter_origin:'Encounter origins',incident:'Incidents'};
 
 export function Circuit({race,data,session,onAnalysis,initialCorner,onCorner}) {
   const [corner,setCorner] = useState(initialCorner || '');
@@ -138,6 +165,8 @@ export function Circuit({race,data,session,onAnalysis,initialCorner,onCorner}) {
     : new Map(records.filter(row=>uniqueAnchor(row.corner)).map(row=>[row.corner,row.records]));
   const total = records.reduce((sum,row) => sum+row.records,0);
   const unmapped = counts ? records.filter(row=>!uniqueAnchor(row.corner)).reduce((sum,row)=>sum+row.records,0) : 0;
+  const selectedEncounter = layer==='encounter_origin' && uniqueAnchor(parseInt(corner,10))
+    ? records.find(row=>row.corner===parseInt(corner,10)) : null;
   function selectCorner(corner) {
     setCorner(corner);
     onCorner?.(corner);
@@ -151,7 +180,7 @@ export function Circuit({race,data,session,onAnalysis,initialCorner,onCorner}) {
           {Object.entries(cornerLayers).map(([key,label])=><button key={key} onClick={()=>setLayer(key)}
             aria-pressed={layer===key}>{label}</button>)}
         </div>}
-        <Projection registration={registration} selectedCorner={corner} counts={counts} onCorner={selectCorner}/>
+        <Projection registration={registration} selectedCorner={corner} counts={counts} onCorner={selectCorner} focus/>
         {layer !== 'route' && <p className="desk-footnote" role="status">
           {evidence.error || (evidence.loading ? 'Loading archived evidence…' : total
             ? `${total} archived records · ${unmapped} without an unambiguous registered anchor. Marker size reflects assigned record count.`
@@ -167,6 +196,10 @@ export function Circuit({race,data,session,onAnalysis,initialCorner,onCorner}) {
             : counts.has(parseInt(corner,10)) ? `${counts.get(parseInt(corner,10))} archived records`
               : 'No records assigned in archive'
         }</dd></div></dl>}
+        {selectedEncounter && <p className="desk-footnote">{selectedEncounter.resolved
+          ? `${selectedEncounter.converted} passes / ${selectedEncounter.resolved} resolved detector encounters. `
+          : 'No resolved encounters in this assigned set. '}
+          This describes recorded encounters, without measuring all overtaking exposure.</p>}
         {registration?.corners?.length > 0 && <div className="desk-pills" role="group" aria-label="Corners">
           {registration.corners.map(item => {
             const id = `${item.number}${item.letter || ''}`;
@@ -174,12 +207,14 @@ export function Circuit({race,data,session,onAnalysis,initialCorner,onCorner}) {
           })}
         </div>}
         <button className="desk-action" onClick={() => onAnalysis({corner,session})}>Compare laps <ArrowUpRight size={14}/></button>
+        {corner && <button className="desk-link desk-fit-circuit" onClick={()=>selectCorner('')}>Fit full circuit</button>}
       </section>
     </div>
   </>;
 }
 
-export function Replay({race,data,session,initialTime,initialDriver,onContext,onAnalysis}) {
+export function Replay({race,data,session,initialTime,initialDriver,onContext,onAnalysis,onTyres}) {
+  const {mode} = useIntelligence();
   const path = racePath(race);
   const laps = useWorkstation(`${path}/laps?session=${session}`);
   const controls = useWorkstation(session==='R' ? path+'/events/control' : null);
@@ -203,6 +238,8 @@ export function Replay({race,data,session,initialTime,initialDriver,onContext,on
   const frame = replay.data?.frames[Math.floor(time-start)];
   const points = frame?.map(point => ({...point,selected:point.driver === driver})) ?? [];
   const selected = points.find(point => point.driver === driver);
+  const tyreLots = useMemo(()=>session==='R' ? archiveTyreContext(data.laps,driver) : new Map(),[data.laps,driver,session]);
+  const tyre = selected ? tyreLots.get(selected.lap) : null;
   const markers = (controls.data?.rows ?? []).filter(event =>
     Number.isFinite(event.event_time_s) && event.event_time_s >= origin && event.event_time_s <= end &&
     (event.flag || /safety car|red flag/i.test(event.message ?? ''))).slice(0,12);
@@ -269,6 +306,13 @@ export function Replay({race,data,session,initialTime,initialDriver,onContext,on
       </section>
       <section className="desk-panel">
         <div className="desk-panel-title"><h2>Samples in frame</h2><span>{points.length} drivers reporting</span></div>
+        {driver && <div className="desk-replay-driver">
+          <strong>{driver} · {selected ? `lap ${selected.lap || 'unavailable'}` : 'no position sample in frame'}</strong>
+          {tyre?.compound && <span>{tyre.compound} · recorded age {tyre.tyre_life ?? 'unavailable'}</span>}
+          {mode!=='explorer' && selected && <small>Recorded at {selected.t.toFixed(3)} s · {selected.source}</small>}
+          {session==='R' && selected?.lap>0 && <button className="desk-link" onClick={()=>onTyres(driver)}>
+            Review tyre stints <ArrowUpRight size={14}/></button>}
+        </div>}
         {replay.error || laps.error ? <Empty error={replay.error || laps.error}/>
           : replay.loading || laps.loading ? <Empty>Loading position window…</Empty>
           : !points.length ? <Empty>No location samples around this time.</Empty>
@@ -287,6 +331,7 @@ export function Replay({race,data,session,initialTime,initialDriver,onContext,on
 
 const eventKinds = {control:'Race control',passes:'Overtake records',encounters:'Encounters',incidents:'Incidents'};
 export function Racecraft({race,kind='control',eventId,eventPage,onEvent,onReplay,onAnalysis}) {
+  const {mode} = useIntelligence();
   const [offset,setOffset] = useState(eventPage ?? 0);
   const [selection,setSelection] = useState(null);
   const inspector = useRef(null);
@@ -297,7 +342,7 @@ export function Racecraft({race,kind='control',eventId,eventPage,onEvent,onRepla
     ?? (kind==='passes' ? eventRows.find(row=>row.is_genuine_on_track===true || row.is_genuine_on_track===1) : null)
     ?? eventRows[0];
   const pickedId = picked ? rowId(picked,eventRows.indexOf(picked)) : '';
-  const describe = row => row.message || [row.attacker,row.defender].filter(Boolean).join(' / ')
+  const describe = row => row.message || [row.attacker,row.defender==='FIELD_L1'?'opening-lap field':row.defender].filter(Boolean).join(' / ')
     || row.driver_code || row.incident_type || 'Archived event';
   function paginate(next) {
     setOffset(next);
@@ -329,7 +374,7 @@ export function Racecraft({race,kind='control',eventId,eventPage,onEvent,onRepla
       <div className="desk-panel-title"><h2>Event evidence</h2></div>
       {picked ? <>
         <h3>{describe(picked)}</h3>
-        <p>{picked.event_class || picked.category || picked.incident_type || 'Race-control record'}</p>
+        <p>{eventLabel(picked.event_class || picked.category || picked.incident_type) || 'Race-control record'}</p>
         <dl className="desk-facts">
           <div><dt>Lap</dt><dd>{picked.lap_number ?? picked.lap_start ?? 'Unavailable'}</dd></div>
           <div><dt>Session time</dt><dd>{clock(picked.event_time_s)}</dd></div>
@@ -339,6 +384,9 @@ export function Racecraft({race,kind='control',eventId,eventPage,onEvent,onRepla
           {picked.min_gap_s != null && <div><dt>Min. gap</dt><dd>{number(picked.min_gap_s,2)} s</dd></div>}
         </dl>
         {picked.evidence_text && <p>{picked.evidence_text}</p>}
+        {mode==='explorer' && <GuideButton topic={kind==='passes'?'pass':kind==='encounters'?'encounter':kind==='control'?'raceControl':'incident'}>
+          How to read this event
+        </GuideButton>}
         <ArchiveEvidenceGraph record={picked}/>
         <div className="desk-pills">
           {Number.isFinite(picked.event_time_s) && <button onClick={() => onReplay({time:picked.event_time_s,driver:picked.attacker || picked.driver_code,event:pickedId,eventPage:offset})}>Open replay <ArrowUpRight size={14}/></button>}
@@ -544,6 +592,8 @@ export function HistoricalAtlas({catalogue,error,onRace}) {
 }
 
 export function Coverage({catalogue}) {
+  const {mode} = useIntelligence();
+  const evidence = useWorkstation(catalogue ? '/coverage/evidence' : null);
   const races = catalogue?.races ?? [];
   const seasons = [...new Set(races.map(race=>race.season))];
   return <><ViewTitle title="Data coverage" tag="Development archive">Availability by season in this local snapshot</ViewTitle>
@@ -555,5 +605,22 @@ export function Coverage({catalogue}) {
         })}</tbody></table></div>
       <p className="desk-footnote">A partition indicates a local file. Channel coverage and sample continuity vary by session.</p>
     </section> : <Empty>No development archive connected. The Bahrain extract is available in Performance Laboratory.</Empty>}
+    {evidence.data && <section className="desk-panel">
+      <div className="desk-panel-title"><h2>Audited archive channels</h2><span>Stored observations</span></div>
+      <div className="desk-table-scroll"><table className="desk-table">
+        <thead><tr><th>Season</th><th>Scanned race telemetry rows</th><th>Scanned driver laps</th>
+          <th>Races with qualifying results</th><th>Races with weather rows</th>
+          {mode!=='explorer' && <><th>Nonnegative timed position rows</th><th>Negative source timestamps</th></>}</tr></thead>
+        <tbody>{Object.entries(evidence.data.seasons).filter(([,row])=>row.observation_status==='WORKSTATION_SCOPE').map(([season,row])=>
+          <tr key={season}><th scope="row">{season}</th><td>{row.telemetry_rows.toLocaleString()}</td>
+            <td>{row.metadata_driver_laps.toLocaleString()}</td><td>{row.results_session_types.Q ?? '—'}</td>
+            <td>{row.races_with_weather_rows}</td>{mode!=='explorer' && <>
+              <td>{row.channels_present.timed_position_from_position_stream?.toLocaleString() ?? '—'}</td>
+              <td>{row.sampling.negative_session_time_rows.toLocaleString()}</td></>}</tr>)}</tbody>
+      </table></div>
+      <p className="desk-footnote">Audit totals describe stored rows before read-side timing filters. Finite stored channels can include aligned or interpolated values. Layout registration is separate from corner validation.</p>
+      {mode==='researcher' && <p className="desk-footnote">Snapshot manifest SHA-256 <code>{evidence.data.snapshot_manifest_sha256}</code></p>}
+    </section>}
+    {evidence.error && <Empty error={evidence.error}/>}
   </>;
 }
