@@ -1,10 +1,10 @@
 .pe-workspace {
-  --pe-good: #176d61;
-  --pe-good-wash: #dcece4;
-  --pe-research: #6c4d20;
-  --pe-research-wash: #fbefda;
-  --pe-failed: #93352d;
-  --pe-failed-wash: #f9e7e3;
+  --pe-good: #71ecc8;
+  --pe-good-wash: #173f4a;
+  --pe-research: #ffd786;
+  --pe-research-wash: #4b352c;
+  --pe-failed: #ffb1ba;
+  --pe-failed-wash: #512944;
   display: grid;
   gap: 18px;
   min-width: 0;

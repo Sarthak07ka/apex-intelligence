@@ -5,7 +5,7 @@ import {archiveSelection, racePath, useWorkstation} from './WorkstationData.js';
 import {GuideButton,useIntelligence} from './IntelligenceGuide.jsx';
 
 const slotLetters = ['A', 'B', 'C'];
-const colors = ['#c84129', '#3654bd', '#7748a8'];
+const colors = ['#ff917c', '#7dcaff', '#cbabff'];
 const mapColors = ['#ff8065', '#96b8ff', '#d9aeff'];
 const layerLabels = {drivers:'Trajectories', speed:'Speed', throttle:'Throttle', brake:'Brake', acceleration:'Acceleration'};
 const heatColors = ['#92a5f1', '#80c7ed', '#9ad8b7', '#e7da8d', '#ff9b73'];

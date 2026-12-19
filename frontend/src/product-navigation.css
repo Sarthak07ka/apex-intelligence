@@ -61,7 +61,7 @@
 .desk-race-feature-copy dt { color:var(--desk-map-dim);font-size:11px; }
 .desk-race-feature-copy dd { margin:3px 0 0;font:650 13px var(--desk-mono); }
 .desk-feature-actions { display:flex;gap:7px;flex-wrap:wrap;margin-top:19px; }
-.desk-feature-actions .desk-action { background:#2156aa;border-color:#2156aa; }
+.desk-feature-actions .desk-action { background:#6ce4ff;border-color:#6ce4ff; }
 .desk-race-feature-map { display:flex;flex-direction:column;justify-content:center;min-width:0;padding:14px 14px 11px;border-inline-start:1px solid var(--desk-map-line); }
 .desk-race-feature-map .desk-circuit { border:0;max-height:300px; }
 .desk-race-feature-map .rl-route { stroke:#82dcff; }
@@ -122,7 +122,7 @@
 
 /* Keep the data surfaces light while making navigation distinct from the workbench. */
 .desk-sidebar {
-  background:#101d35;color:#eef5ff;border-right-color:#101d35;
+  background:#111638;color:#eef5ff;border-right-color:#111638;
 }
 .desk-sidebar .desk-logo {color:#f5faff}
 .desk-sidebar .desk-logo-mark i {background:#7cdfff}
@@ -132,7 +132,7 @@
 .desk-sidebar .desk-command-trigger kbd {border-color:#535b63;color:#d7d2cc}
 .desk-sidebar .desk-nav-group button {color:#e0eafa}
 .desk-sidebar .desk-nav-group button:hover {background:#1c3152}
-.desk-sidebar .desk-nav-group button[aria-current=true] {background:#253e65;color:#eef8ff;border-color:#52606a}
+.desk-sidebar .desk-nav-group button[aria-current=true] {background:#34316e;color:#eef8ff;border-color:#52606a}
 .desk-sidebar .desk-nav-group button[aria-current=true] svg {color:#a3e9ff}
 .desk-sidebar .desk-sidebar-bottom {border-top-color:#394e6b}
 .desk-sidebar .desk-sidebar-bottom small {color:#c2c8cb}

@@ -1,19 +1,19 @@
 :root {
-  color-scheme: light;
-  --desk-paper: #eef3fa;
-  --desk-panel: #fcfdff;
-  --desk-sidebar: #e2eaf5;
-  --desk-fill: #eaf0f9;
-  --desk-hover: #e4edf9;
-  --desk-line: #c6d3e5;
-  --desk-soft-line: #dce5f1;
-  --desk-ink: #13243a;
-  --desk-dim: #475b75;
-  --desk-accent: #1a55b8;
-  --desk-accent-strong: #164694;
-  --desk-accent-wash: #dfebff;
-  --desk-map: #101f38;
-  --desk-map-line: #344c6a;
+  color-scheme: dark;
+  --desk-paper: #0a1026;
+  --desk-panel: #14234a;
+  --desk-sidebar: #0f1935;
+  --desk-fill: #1a2e5d;
+  --desk-hover: #253b73;
+  --desk-line: #39558f;
+  --desk-soft-line: #2b4273;
+  --desk-ink: #dbe7ff;
+  --desk-dim: #a9bfeb;
+  --desk-accent: #6ce4ff;
+  --desk-accent-strong: #8deaff;
+  --desk-accent-wash: #213f79;
+  --desk-map: #0d1733;
+  --desk-map-line: #334b86;
   --desk-map-ink: #f2f7ff;
   --desk-map-dim: #b9cce5;
   --desk-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
@@ -34,7 +34,7 @@ a { color: inherit; }
 h1, h2, h3, p { margin-block-start: 0; }
 .desk-app { display: grid; grid-template-columns: 205px minmax(0, 1fr); min-height: 100vh; }
 .desk-main { min-width: 0; }
-.desk-skip { position: fixed; z-index: 20; top: 8px; left: 8px; padding: 6px 10px; background: white; transform: translateY(-160%); }
+.desk-skip { position: fixed; z-index: 20; top: 8px; left: 8px; padding: 6px 10px; background: var(--desk-panel); transform: translateY(-160%); }
 .desk-skip:focus { transform: none; }
 .desk-sidebar {
   display: flex;
@@ -126,7 +126,7 @@ h1, h2, h3, p { margin-block-start: 0; }
 .desk-link:hover { text-decoration: underline; }
 .desk-link span { color: var(--desk-dim); }
 .desk-link svg { flex: none; }
-.desk-action { color: #fff; border-color: var(--desk-accent); background: var(--desk-accent); }
+.desk-action { color: #0a1834; border-color: var(--desk-accent); background: var(--desk-accent); }
 .desk-action:hover { background: var(--desk-accent-strong); }
 .desk-panel-action { margin: 10px 14px; }
 .desk-icon { justify-content: center; }
@@ -171,13 +171,13 @@ h1, h2, h3, p { margin-block-start: 0; }
 .desk-stint-legend i { width:9px; height:9px; border-radius:2px; border:1px solid #29201924; }
 .desk-stints { display:grid; gap:1px; padding:0 8px; }
 .desk-stints button { display:grid; grid-template-columns:36px minmax(0,1fr); gap:4px; align-items:center; width:100%; min-height:27px; padding:2px 4px; border:0; border-radius:4px; background:none; text-align:left; font-size:11px; }
-.desk-stint-track { position:relative; display:block; height:20px; overflow:hidden; border-radius:3px; background:repeating-linear-gradient(90deg,#d1c7b9 0px,#d1c7b9 1px,transparent 1px,transparent 16.6666%),var(--desk-fill); }
-.desk-stint-track span { position:absolute; top:1px; bottom:1px; display:grid; place-items:center; color:#13243a; font-weight:750; border-inline-end:1px solid var(--desk-panel); }
+.desk-stint-track { position:relative; display:block; height:20px; overflow:hidden; border-radius:3px; background:repeating-linear-gradient(90deg,#344d88 0px,#344d88 1px,transparent 1px,transparent 16.6666%),var(--desk-fill); }
+.desk-stint-track span { position:absolute; top:1px; bottom:1px; display:grid; place-items:center; color:#10203b; font-weight:750; border-inline-end:1px solid var(--desk-panel); }
 .desk-models > div { display:grid; grid-template-columns:18px minmax(0,1fr) auto; gap:10px; align-items:center; padding:13px 14px; border-top:1px solid var(--desk-soft-line); }
 .desk-models h3 { margin:0; font-size:14px; text-transform:capitalize; }
 .desk-models p { margin:3px 0 0; color:var(--desk-dim); font-size:13px; }
-.desk-status { color:#704307; background:#f6ebd0; padding:4px 7px; border-radius:4px; font-size:10px; font-weight:750; }
-.desk-failed { color:#972b20; background:#f8e2da; }
+.desk-status { color:#ffda85; background:#4b352c; padding:4px 7px; border-radius:4px; font-size:10px; font-weight:750; }
+.desk-failed { color:#ffb1ba; background:#512944; }
 .desk-research { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
 .desk-scenario { padding:12px 14px; }
 .desk-scenario summary { cursor:pointer; font-size:15px; font-weight:750; }
