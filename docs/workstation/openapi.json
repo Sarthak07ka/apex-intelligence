@@ -634,6 +634,50 @@
                 }
             }
         },
+        "/api/v1/workstation/research/origin-coverage": {
+            "get": {
+                "tags": [
+                    "workstation"
+                ],
+                "summary": "Origin Coverage",
+                "description": "Describe detector assignment missingness in pre-2025 development races.",
+                "operationId": "origin_coverage_api_v1_workstation_research_origin_coverage_get",
+                "parameters": [
+                    {
+                        "name": "season",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 2024,
+                            "minimum": 2022,
+                            "default": 2024,
+                            "title": "Season"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful Response",
+                        "content": {
+                            "application/json": {
+                                "schema": {}
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HTTPValidationError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/workstation/prediction-evidence": {
             "get": {
                 "tags": [

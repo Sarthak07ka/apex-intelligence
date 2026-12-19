@@ -148,3 +148,26 @@ def test_points_and_tyre_encounters_stay_within_race_manifest(tmp_path, monkeypa
         assert len(conditions["rows"]) == 1 and conditions["rows"][0]["rainfall"] is None
         for endpoint in ["qualifying", "conditions"]:
             assert client.get(f"{base}/races/2025/23/{endpoint}").status_code == 404
+
+
+def test_origin_coverage_distinguishes_missing_origin_from_missing_encounters(tmp_path, monkeypatch):
+    (tmp_path / "manifest.json").write_text(json.dumps({"version": 1, "races": [
+        {"season": 2022, "round_number": 1, "name": "Observed", "registration": {"layout": "test"}},
+        {"season": 2022, "round_number": 2, "name": "No detector coverage"},
+    ]}))
+    with duckdb.connect(str(tmp_path / "workstation.duckdb")) as connection:
+        connection.execute("""
+            CREATE TABLE competitive_encounters (season INT, round_number INT, origin_corner INT, event_class VARCHAR);
+            INSERT INTO competitive_encounters VALUES (2022, 1, NULL, 'CONVERTED_PASS'),
+                (2022, 1, NULL, 'SUCCESSFUL_DEFENCE'), (2022, 3, 1, 'CONVERTED_PASS'),
+                (2025, 23, 3, 'CONVERTED_PASS');
+        """)
+    monkeypatch.setattr(settings, "apex_workstation_dir", tmp_path)
+    with TestClient(app) as client:
+        path = "/api/v1/workstation/research/origin-coverage"
+        rows = client.get(path + "?season=2022").json()["races"]
+        assert rows[0]["has_layout"]
+        assert rows[0]["counts"]["with_origin"] == 0 and rows[0]["counts"]["encountered"] == 2
+        assert rows[1]["counts"] is None
+        assert len(rows) == 2
+        assert client.get(path + "?season=2025").status_code == 422

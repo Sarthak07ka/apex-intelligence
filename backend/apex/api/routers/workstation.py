@@ -346,6 +346,28 @@ def encounter_research(
             "provenance": "Stored encounter classifications, grouped by race. Driver filter applies to the attacker."}
 
 
+@router.get("/research/origin-coverage")
+def origin_coverage(season: Annotated[int, Query(ge=2022, le=2024)] = 2024):
+    """Describe detector assignment missingness in pre-2025 development races."""
+    store = archive()
+    races = {round_number: race for (year, round_number), race in store.races.items() if year == season}
+    rows = store.query("""
+        SELECT round_number,
+               count(*) AS encountered,
+               count(*) FILTER (WHERE origin_corner IS NOT NULL) AS with_origin,
+               count(*) FILTER (WHERE event_class IN ('CONVERTED_PASS','SUCCESSFUL_DEFENCE')) AS resolved,
+               count(*) FILTER (WHERE event_class = 'CONVERTED_PASS') AS converted
+        FROM competitive_encounters WHERE season = ? AND round_number IN (SELECT unnest(?::INTEGER[]))
+        GROUP BY round_number ORDER BY round_number
+        """, [season, list(races)])
+    lookup = {row["round_number"]: row for row in rows}
+    return {"season": season, "races": [
+        {"round_number": round_number, "name": race["name"],
+         "has_layout": bool(race.get("registration")), "counts": lookup.get(round_number)}
+        for round_number, race in sorted(races.items())
+    ]}
+
+
 @router.get("/prediction-evidence")
 def prediction_evidence():
     """Expose recorded development aggregate scores without opening any evaluation data."""

@@ -20,6 +20,7 @@ const HistoricalComparisons = lazy(()=>import('./HistoricalComparisons.jsx'));
 const StrategyComparison = lazy(()=>import('./StrategyComparison.jsx'));
 const SessionEvidence = lazy(()=>import('./SessionEvidence.jsx'));
 const ProspectiveReadiness = lazy(()=>import('./ProspectiveReadiness.jsx'));
+const OriginCoverage = lazy(()=>import('./OriginCoverage.jsx'));
 
 const domainIcons = {command:Flag,track:Activity,field:UsersRound,racecraft:Layers3,tyres:Timer,strategy:Workflow,predictive:CircleGauge,research:FlaskConical};
 const raceKey = race => `${race.season}-${race.round_number}`;
@@ -148,6 +149,8 @@ function Workstation() {
     onExample={(season,round,lap)=>change({...state,...viewRoute('performance'),race:`${season}-${round}`,session:'R',context:{lap}})}/>;
   else if (view==='research') page = <Research onView={openView}
     onRace={row=>change({...state,...findRoute('racecraft','encounters'),race:raceKey(row),session:'R',context:{}})}/>;
+  else if (view==='origin-coverage') page = <OriginCoverage race={race}
+    onRace={(season,round)=>change({...state,...findRoute('track','circuit'),race:`${season}-${round}`,session:'R',context:{}})}/>;
   else if (unavailableChoice) page = <Empty>This race is unavailable in the development archive. Choose an available Grand Prix.</Empty>;
   else if (view==='performance') {
     page = catalogue.loading && choice!==EXTRACT ? <Empty>Connecting to the development archive…</Empty>

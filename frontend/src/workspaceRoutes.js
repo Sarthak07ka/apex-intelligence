@@ -44,6 +44,7 @@ export const domains = [
   ]},
   {id:'research', label:'Scientific research', sections:[
     {id:'encounters',label:'Encounter study',view:'research'},
+    {id:'origins',label:'Origin coverage',view:'origin-coverage'},
     {id:'physics',label:'Vehicle physics',view:'physics-study'},
     {id:'attribution',label:'Driver–car separation',view:'attribution-study'},
     {id:'coverage',label:'Data coverage',view:'coverage'},

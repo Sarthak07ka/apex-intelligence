@@ -195,6 +195,7 @@ export const ROUTE_TOPICS = {
   'predictive/validation':['calibration','readiness'], 'predictive/tyre-cliff':['cliff','calibration'],
   'predictive/prospective':['prospective','readiness'],
   'research/encounters':['encounter','corner'], 'research/physics':['physics','trajectories'],
+  'research/origins':['corner','encounter','coverage'],
   'research/attribution':['attribution','matched'], 'research/coverage':['coverage','readiness'],
 };
 

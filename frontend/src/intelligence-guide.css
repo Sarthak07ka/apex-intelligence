@@ -20,7 +20,7 @@
 .guide-dialog::backdrop {background:#1d182689}
 .guide-sheet {min-height:100%;padding:0 0 28px}
 .guide-header {
-  display:flex;align-items:center;justify-content:space-between;gap:12px;padding:17px 20px;
+  position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:17px 20px;
   background:var(--desk-map);color:var(--desk-map-ink);
 }
 .guide-header > div {display:flex;align-items:center;gap:9px}

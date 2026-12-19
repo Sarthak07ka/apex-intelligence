@@ -12,12 +12,14 @@ const routes = [
   ['command','briefing','Race briefing','Race result at a glance'],
   ['command','atlas','Historical atlas','Registered layout available'],
   ['command','points','Championship record','Standings view'],
+  ['command','conditions','Race conditions','Weather by session time'],
   ['track','circuit','Circuit Intelligence','Circuit evidence layer'],
   ['track','replay','Race Replay','Replay session time'],
   ['track','racing-line','Racing line analysis','Distance cursor'],
   ['field','drivers','Driver comparison','Matched race laps'],
   ['field','constructors','Constructor race pace','Eligible laps'],
   ['field','race-status','Classification & reliability','Filter by finishing status'],
+  ['field','qualifying','Qualifying','Qualifying times by segment'],
   ['racecraft','overview','Race control','Event evidence'],
   ['racecraft','overtakes','Overtake autopsy','Stored evidence nodes'],
   ['racecraft','encounters','Competitive encounters','Stored evidence nodes'],
@@ -28,11 +30,14 @@ const routes = [
   ['tyres','encounters','Tyres & racecraft','Encounter outcomes'],
   ['strategy','scenarios','Strategy decision lab','Pit time loss sensitivity'],
   ['strategy','observed','Recorded strategy','Driver stint timelines'],
+  ['strategy','comparison','Compare pit strategies','Simulated time difference'],
   ['predictive','overview','Prediction command','Prediction command'],
   ['predictive','horizons','Overtake horizons','Research horizons'],
   ['predictive','validation','Model validation','Archived development evidence'],
   ['predictive','tyre-cliff','Tyre forecast study','Lap-time error'],
+  ['predictive','prospective','Prospective readiness','Awaiting witnessed forecasts'],
   ['research','encounters','Research Intelligence','Encounter conversion'],
+  ['research','origins','Encounter origin coverage','Recorded origin assignments'],
   ['research','physics','Vehicle physics evidence','Estimated quantity'],
   ['research','attribution','Driver–constructor separation','Race-pace error'],
   ['research','coverage','Data coverage','Race availability'],
@@ -64,7 +69,8 @@ async function run() {
       await ready(domain,section,title,readyValue);
       timings[`${domain}/${section}`] = Math.round(performance.now()-started);
       checks.push(`${domain}/${section} real evidence renders`);
-      if (['briefing','circuit','replay','racing-line','overtakes','degradation','scenarios','validation','physics','drivers','points'].includes(section) || domain==='tyres'&&section==='encounters') {
+      if (['briefing','circuit','replay','racing-line','overtakes','degradation','scenarios','validation','physics','drivers',
+        'points','conditions','qualifying','comparison','prospective','origins'].includes(section) || domain==='tyres'&&section==='encounters') {
         await screenshot(page,`1440-${domain==='tyres'&&section==='encounters'?'tyre-encounters':section}`);
       }
     }
@@ -146,6 +152,76 @@ async function run() {
     await page.getByText('24 calendar rounds',{exact:false}).waitFor();
     checks.push('Historical points scope, constructor grouping and season change');
 
+    await open('command','briefing');
+    await page.getByRole('button',{name:'Inspect the pass evidence'}).click();
+    await page.getByText('On-track pass (detector classification)',{exact:true}).first().waitFor();
+    await page.getByRole('button',{name:'Compare event lap'}).click();
+    await page.getByRole('slider',{name:'Distance cursor'}).waitFor();
+    assert.match(page.url(),/lap=OCO-2.*lapB=ALO-2/);
+    const mode = page.getByRole('combobox',{name:'Presentation mode'});
+    assert.equal(await mode.inputValue(),'explorer');
+    await page.getByRole('button',{name:'More controls'}).click();
+    await page.getByRole('button',{name:'Export segment'}).waitFor();
+    await page.getByLabel('Registered corner',{exact:true}).selectOption('8');
+    await page.waitForFunction(()=>document.querySelector('.rl-map-plane')?.style.transform!=='translate(0px, 0px) scale(1)');
+    const compareContext = new URL(page.url()).searchParams.get('lapB');
+    await mode.selectOption('researcher');
+    assert.equal(new URL(page.url()).searchParams.get('lapB'),compareContext);
+    assert.equal(new URL(page.url()).searchParams.get('corner'),'8');
+    await page.getByRole('button',{name:'Acceleration',exact:true}).click();
+    await page.getByText('Lap A · derived',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'Intelligence Guide',exact:true}).click();
+    const guide = page.getByRole('dialog',{name:'APEX Intelligence Guide'});
+    const question = guide.getByLabel('Find a metric or ask what it means');
+    await question.fill('What is a Brier score?');
+    await guide.getByRole('button',{name:'Search',exact:true}).click();
+    await guide.getByRole('heading',{name:'Brier score, calibration and uncertainty'}).waitFor();
+    await screenshot(page,'1440-intelligence-guide');
+    await question.fill('Who will win the next grand prix?');
+    await question.press('Enter');
+    await guide.getByText('The available evidence cannot answer that question.',{exact:false}).waitFor();
+    await page.keyboard.press('Escape');
+    assert.equal(await page.evaluate(()=>document.activeElement.textContent.trim()),'Intelligence Guide');
+    checks.push('Explorer briefing to pass, paired telemetry, corner focus, researcher context and grounded Guide');
+
+    await open('track','circuit');
+    await page.getByRole('button',{name:'Encounter origins',exact:true}).click();
+    await page.getByRole('button',{name:'Select turn 8',exact:true}).click();
+    await page.getByText('0 passes / 1 resolved detector encounters.',{exact:false}).waitFor();
+    await page.getByRole('button',{name:'Fit full circuit',exact:true}).click();
+    checks.push('Observed zero conversions with a real denominator and reversible circuit focus');
+
+    await open('research','origins');
+    await page.getByLabel('Study season').selectOption('2022');
+    await page.getByText('0 of 2,474 stored encounters have an origin marker',{exact:false}).waitFor();
+    await page.getByRole('button',{name:'Bahrain Grand Prix',exact:true}).click();
+    await page.getByRole('heading',{name:'Circuit Intelligence'}).waitFor();
+    assert.match(page.url(),/season=2022&round=1/);
+    checks.push('Origin study separates missing origins from absent events and opens a supporting race');
+
+    await open('field','qualifying');
+    await page.getByLabel('Qualifying segment').selectOption('q1_ms');
+    await page.getByText('20 timed of 20 result records').waitFor();
+    await page.getByText('Qualifying telemetry is unavailable',{exact:false}).waitFor();
+    await open('command','conditions');
+    await page.getByLabel('Weather measurement').selectOption('air_temp_c');
+    const weather = page.getByLabel('Inspect weather sample');
+    await weather.waitFor();
+    const indices = await weather.locator('option').evaluateAll(options=>options.map(option=>option.value));
+    await weather.selectOption(indices.at(-1));
+    await page.getByRole('button',{name:'Open replay at this time'}).click();
+    await page.getByRole('slider',{name:'Replay session time'}).waitFor();
+    checks.push('Qualifying segment gaps and genuine weather-to-replay handoff');
+
+    await open('research','coverage');
+    await page.getByRole('heading',{name:'Audited archive channels'}).waitFor();
+    await page.getByRole('combobox',{name:'Presentation mode'}).selectOption('researcher');
+    await page.getByText('Snapshot manifest SHA-256',{exact:false}).waitFor();
+    await open('predictive','prospective');
+    await page.getByRole('heading',{name:'Awaiting witnessed forecasts'}).waitFor();
+    checks.push('Manifest-linked coverage and isolated prospective-readiness evidence');
+    await page.getByRole('combobox',{name:'Presentation mode'}).selectOption('explorer');
+
     await open('predictive','validation');
     const target = page.getByLabel('Prediction target');
     await target.selectOption({label:'Green-flag lap pace'});
@@ -165,6 +241,18 @@ async function run() {
     await page.getByRole('button',{name:'View recorded strategy'}).click();
     await page.getByRole('heading',{name:'Recorded strategy'}).waitFor();
     checks.push('Illustrative pit timing, sensitivity and observed strategy separation');
+
+    await open('strategy','comparison');
+    await page.getByRole('combobox',{name:'Presentation mode'}).selectOption('researcher');
+    await page.getByRole('columnheader',{name:'Mean simulation SE'}).waitFor();
+    await page.getByLabel('Strategy B name').fill('Bahrain trial');
+    await page.getByRole('button',{name:'Run comparison',exact:true}).click();
+    await page.getByRole('heading',{name:/Bahrain trial/}).waitFor();
+    const exported = page.waitForEvent('download');
+    await page.getByRole('button',{name:'Export displayed run'}).click();
+    assert.equal((await exported).suggestedFilename(),'apex-paired-strategy-comparison.json');
+    checks.push('Paired strategy distributions, researcher risk columns, edit and reproducible export');
+    await page.getByRole('combobox',{name:'Presentation mode'}).selectOption('explorer');
 
     await open('command','briefing');
     await page.getByRole('heading',{name:'Race briefing'}).waitFor();
@@ -196,6 +284,17 @@ async function run() {
     await page.keyboard.press('Escape');
     assert.equal(await page.getByRole('button',{name:'Toggle navigation'}).getAttribute('aria-expanded'),'false');
     checks.push('Mobile tab visibility, event inspection and nested Escape');
+    await page.setViewportSize({width:1440,height:900});
+    await open('track','racing-line');
+    await page.setViewportSize({width:390,height:844});
+    const activeLine = page.getByRole('button',{name:'Racing line',exact:true});
+    await activeLine.waitFor();
+    assert.ok(await activeLine.evaluate(node=>node.getBoundingClientRect().right<=node.closest('nav').getBoundingClientRect().right+1),
+      'Active mobile workspace clipped after resize');
+    await page.getByRole('button',{name:'Intelligence Guide',exact:true}).click();
+    await page.getByRole('dialog',{name:'APEX Intelligence Guide'}).waitFor();
+    await screenshot(page,'390-intelligence-guide');
+    checks.push('Mobile resize keeps the active tab and Guide reachable');
     assert.deepEqual(errors,[]);
     await page.close();
   } finally {

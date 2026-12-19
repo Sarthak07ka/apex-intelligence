@@ -93,11 +93,11 @@ export function IntelligenceGuide({domain,section,mode,onNavigate,children}) {
           <button type="submit">Search</button></div>
         </form>
         <div className="guide-sheet-content">
-          {matches!==null && <div className="guide-answer" role="status">{matches.length
+          {matches!==null && matches.length!==1 && <div className="guide-answer" role="status">{matches.length
             ? <><strong>Related evidence in the Guide</strong><div className="guide-topics">
               {matches.map(id=><button type="button" key={id} onClick={()=>selectTopic(id)}>{TOPICS[id].title}</button>)}</div></>
             : <p>The available evidence cannot answer that question. Search for a measurement, such as lap time, Brier score or tyre age.</p>}</div>}
-          {matches?.length!==0 && <article className="guide-article" aria-label="Metric explanation">
+          {matches?.length!==0 && <article className="guide-article" aria-label="Metric explanation" aria-live="polite">
             <h3>{topic.title}</h3><p className="guide-lede">{topic.summary}</p>
             <h4>How to read it</h4><p>{topic.read}</p>
             {mode==='explorer' ? <details><summary>Calculation and source</summary><p>{topic.method}</p><small>{topic.source}</small></details>

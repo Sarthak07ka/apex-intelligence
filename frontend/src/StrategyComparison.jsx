@@ -111,7 +111,7 @@ function Results({result, mode, stale}) {
   const ref = result.rows.find(row=>row.id===result.reference);
   const frontier = paretoFrontier(result.rows);
   return <section id="ensemble-results" className="ensemble-results" aria-label="Strategy comparison results">
-    <div className="ensemble-results-heading"><div><h2>Remaining race time</h2>
+    <div className="ensemble-results-heading"><div><h2>Simulated time difference</h2>
       <p>Each line shows the share of trials at or below a time difference. Left of zero is faster than {ref.id}.</p></div>
       <span>{result.config.draws.toLocaleString()} paired trials</span></div>
     {stale && <p className="ensemble-stale" role="status">Inputs changed. Run the comparison to update these results.</p>}
