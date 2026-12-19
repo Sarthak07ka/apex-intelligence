@@ -666,5 +666,63 @@
       }
     },
     "policy": "A partial or research-only display is not a promotion of the underlying science. All other inventory entries retain their baseline state."
+  },
+  "phase2_checkpoint": {
+    "branch": "frontend/scientific-maturity",
+    "meaning": "Phase II statuses layer over the preserved previous checkpoint. Verified product behavior and scientific readiness remain separate.",
+    "scope": [
+      {
+        "capability": "Guide and presentation modes",
+        "product": "VERIFIED",
+        "evidence": "Guide topics across all routes, deterministic lookup and abstention, context-preserving mode changes",
+        "pending": "Additional chart-element onboarding where route-level coverage is the available entry"
+      },
+      {
+        "capability": "Historical archive and provenance",
+        "product": "VERIFIED_PARTIAL",
+        "evidence": "season/race/channel scanner, per-lap diagnostic output, qualifying and weather results",
+        "pending": "Three missing qualifying classifications, non-race telemetry, approved source extension and versioned processing"
+      },
+      {
+        "capability": "Racing line and replay",
+        "product": "VERIFIED_PARTIAL",
+        "evidence": "bounded lap windows, source provenance, turn focusing, sample-derived acceleration and recorded tyre context",
+        "pending": "Validated lateral geometry and synchronized measured full-field order"
+      },
+      {
+        "capability": "Racecraft and scientific discovery",
+        "product": "VERIFIED_PARTIAL",
+        "scientific": "DESCRIPTIVE",
+        "evidence": "source-backed gap samples, encounter origin completeness and detector-only denominators",
+        "pending": "Independent reference labels, normalized opportunity rates and real discovery execution"
+      },
+      {
+        "capability": "Strategy",
+        "product": "VERIFIED_PARTIAL",
+        "scientific": "ILLUSTRATIVE_ONLY",
+        "evidence": "retained comparison plans, paired distributions, sensitivity and Pareto chart data",
+        "pending": "calibration, coupled opponents, causal identification and policy evaluation"
+      },
+      {
+        "capability": "Predictive validation",
+        "product": "VERIFIED_PARTIAL",
+        "scientific": "FUTURE_EVIDENCE_REQUIRED",
+        "evidence": "archived readiness, fail-closed operational pathways, prospective receipt fixture validation",
+        "pending": "eligible cohorts, right-censoring export correction, pre-read custody, authentic witnessed evaluation and independent approval"
+      },
+      {
+        "capability": "Vehicle physics and driver attribution",
+        "product": "ARCHIVED_STUDIES",
+        "scientific": "RESEARCH_ONLY_OR_FAILED_VALIDATION",
+        "evidence": "prior eligible aggregate validation and individual proxy example",
+        "pending": "comparative fleet data and identifiability checks"
+      },
+      {
+        "capability": "Live timing and forecasts",
+        "product": "BLOCKED",
+        "scientific": "NOT_APPROVED",
+        "pending": "verified authorized live stream, independent readiness and witnessed provenance"
+      }
+    ]
   }
 }

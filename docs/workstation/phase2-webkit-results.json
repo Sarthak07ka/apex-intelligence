@@ -1,0 +1,19 @@
+{
+  "viewport": [
+    390,
+    844
+  ],
+  "reducedMotion": true,
+  "checks": [
+    "Race briefing",
+    "Racing line analysis",
+    "Race Replay",
+    "Tyre degradation",
+    "Compare pit strategies",
+    "Model validation",
+    "Encounter origin coverage",
+    "Vehicle physics evidence",
+    "Reduced-motion Guide opens, renders its relevant topic and closes"
+  ],
+  "errors": []
+}

@@ -79,3 +79,24 @@ NODE_PATH=/tmp/apex-browser-qa/node_modules \
 ```
 
 See the [execution checkpoint](FRONTEND_EXECUTION.md) and [capability inventory](capabilities.json) for current verification and remaining dependencies.
+
+## Phase II workbench
+
+The same startup commands above apply to the scientific-maturity branch. Explorer is the default presentation. Choose Analyst or Researcher in the workspace bar. Mode, race and active investigation context travel in the URL. The Intelligence Guide is available on every route. Its local retrieval answers questions about documented measurements and can decline questions outside the archive.
+
+The narrow service now exposes manifest-matched audit aggregates, observed weather and qualifying results, archive origin-coverage research on 2022–2024, additional detector denominator fields, and read-only prospective readiness evidence. Consult the current [OpenAPI specification](openapi.json). These routes do not execute predictions, mutate ledgers, or acquire protected data.
+
+Record the current preview and run the reduced-motion WebKit smoke checks using the same separate Playwright installation as the main suite.
+
+```bash
+/tmp/apex-browser-qa/node_modules/.bin/playwright install webkit ffmpeg
+NODE_PATH=/tmp/apex-browser-qa/node_modules \
+  APEX_BROWSER_OUTPUT=/tmp/apex-phase2-review \
+  node frontend/review/phase2-webkit.cjs
+NODE_PATH=/tmp/apex-browser-qa/node_modules \
+  APEX_CHROME_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
+  APEX_BROWSER_OUTPUT=/tmp/apex-phase2-review \
+  node frontend/review/phase2-walkthrough.cjs
+```
+
+See the [Phase II checkpoint](PHASE2_CHECKPOINT.md) for the current evidence, limits and next release dependencies. Earlier observations and measurements above are retained as historical review evidence.
