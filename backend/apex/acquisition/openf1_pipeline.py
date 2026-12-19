@@ -36,6 +36,42 @@ def _parse_iso_s(ts: Optional[str], t0: pd.Timestamp) -> Optional[float]:
         return None
 
 
+def _assign_recorded_laps(times: np.ndarray, laps: pd.DataFrame | None) -> pd.arrays.IntegerArray:
+    """Retain raw samples but label only those inside a defensible lap window."""
+    assigned = np.full(len(times), np.nan)
+    if laps is None or laps.empty or not {"lap_number", "lap_start_time_s"} <= set(laps.columns):
+        return pd.array(assigned, dtype="Int32")
+
+    windows = laps.reindex(columns=["lap_number", "lap_start_time_s", "lap_time_ms"]).apply(
+        pd.to_numeric, errors="coerce"
+    )
+    windows = windows[np.isfinite(windows["lap_start_time_s"]) & np.isfinite(windows["lap_number"])]
+    windows = windows[windows["lap_number"].gt(0) & windows["lap_number"].mod(1).eq(0)]
+    windows = windows.drop_duplicates().sort_values("lap_start_time_s")
+    if windows.empty:
+        return pd.array(assigned, dtype="Int32")
+
+    ambiguous = (windows["lap_start_time_s"].duplicated(keep=False) |
+                 windows["lap_number"].duplicated(keep=False)).to_numpy()
+    starts = windows["lap_start_time_s"].to_numpy(dtype=float, na_value=np.nan)
+    numbers = windows["lap_number"].to_numpy(dtype=float, na_value=np.nan)
+    duration = windows["lap_time_ms"].to_numpy(dtype=float, na_value=np.nan) / 1000.0
+    next_start = np.r_[starts[1:], np.nan]
+    consecutive = np.r_[np.diff(numbers) == 1, False]
+    next_unambiguous = ~np.r_[ambiguous[1:], True]
+    has_duration = np.isfinite(duration) & (duration > 0)
+    # A consecutive recorded start can bound a missing duration. A missing lap
+    # or an ambiguous next lap is not evidence that the car kept circulating.
+    ends = np.where(has_duration, starts + duration,
+                    np.where(consecutive & next_unambiguous, next_start, np.nan))
+    ends = np.fmin(ends, np.where(has_duration, next_start, np.nan))
+    candidates = np.searchsorted(starts, times, side="right") - 1
+    indexes = np.maximum(candidates, 0)
+    usable = (np.isfinite(times) & (candidates >= 0) & ~ambiguous[indexes] & (times < ends[indexes]))
+    assigned[usable] = numbers[indexes[usable]]
+    return pd.array(assigned, dtype="Int32")
+
+
 class OpenF1HistoricalPipeline:
     """Acquires 2023-2026+ historical laps, stints, intervals, race control, weather, telemetry, and MultiViewer circuit geometry."""
 
@@ -208,7 +244,9 @@ class OpenF1HistoricalPipeline:
 
         task_key = f"openf1:{season}:{rnd:02d}:R:{'full' if include_telemetry else 'laps'}"
         if not force and self.tracker.is_completed(task_key):
-            return {"status": "skipped_cached", "task_key": task_key}
+            partition = self.duck.telemetry_path(season, rnd, "R") if include_telemetry else None
+            if partition is None or (partition.is_file() and partition.stat().st_size > 0):
+                return {"status": "skipped_cached", "task_key": task_key}
 
         self.tracker.heartbeat("RUNNING", task_key, {"season": season, "round": rnd, "telemetry": include_telemetry})
         attempts = self.tracker.mark_running(task_key, "openf1", season, rnd, "R", "full" if include_telemetry else "laps")
@@ -439,22 +477,32 @@ class OpenF1HistoricalPipeline:
                 )
 
             tel_rows = 0
+            telemetry_bytes = 0
             if include_telemetry:
                 tel_df = self._acquire_session_telemetry(sk, season, rnd, t0, drv_map, laps_df)
-                if not tel_df.empty:
-                    p = self.duck.write_telemetry_parquet(season, rnd, "R", tel_df)
-                    tel_rows = len(tel_df)
-                    self.sqlite.upsert_coverage(
-                        season, rnd, race_name, circuit_id, "R", "telemetry",
-                        "AVAILABLE", tel_rows, 20, int(tel_df["driver_code"].nunique()), 3.7,
-                        "FULLY_SUPPORTED", "openf1", f"Parquet zstd: {p.name}"
-                    )
+                if tel_df.empty:
+                    raise RuntimeError("OpenF1 telemetry returned no usable rows for the requested partition")
+                path = self.duck.write_telemetry_parquet(season, rnd, "R", tel_df)
+                tel_rows = len(tel_df)
+                telemetry_bytes = path.stat().st_size
+                driver_count = int(tel_df["driver_code"].nunique())
+                attributed_rows = int(tel_df["lap_number"].notna().sum())
+                self.sqlite.upsert_coverage(
+                    season, rnd, race_name, circuit_id, "R", "telemetry",
+                    "AVAILABLE", tel_rows, len(drv_map), driver_count, None,
+                    "PARTIALLY_SUPPORTED", "openf1",
+                    f"{path.name}: {attributed_rows}/{tel_rows} rows attributed to a measured lap window.",
+                )
 
-            self.tracker.mark_completed(task_key, "openf1", season, rnd, "R", "full" if include_telemetry else "laps", attempts, n_laps + tel_rows)
+            self.tracker.mark_completed(
+                task_key, "openf1", season, rnd, "R", "full" if include_telemetry else "laps",
+                attempts, n_laps + tel_rows, bytes_size=telemetry_bytes,
+            )
             self.tracker.heartbeat("IDLE", None, {"last_completed": task_key, "laps": n_laps, "telemetry": tel_rows})
             return {"status": "completed", "task_key": task_key, "laps": n_laps, "telemetry_rows": tel_rows}
         except Exception as exc:
             fclass = self.tracker.mark_failed(task_key, "openf1", season, rnd, "R", "full" if include_telemetry else "laps", attempts, exc)
+            self.tracker.heartbeat("IDLE", None, {"last_failed": task_key, "failure_class": fclass})
             return {"status": "failed", "task_key": task_key, "failure_class": fclass, "error": str(exc)}
 
     def _acquire_session_telemetry(
@@ -468,11 +516,7 @@ class OpenF1HistoricalPipeline:
     ) -> pd.DataFrame:
         """Downloads OpenF1 car_data + location per driver, synchronizes timestamps, and computes track distance."""
         frames: List[pd.DataFrame] = []
-        laps_by_dn = {
-            int(dn): grp.dropna(subset=["lap_start_time_s"]).sort_values("lap_start_time_s")
-            for dn, grp in laps_df.groupby("driver_number")
-            if pd.notna(dn)
-        }
+        laps_by_dn = {int(dn): grp for dn, grp in laps_df.groupby("driver_number")} if "driver_number" in laps_df else {}
         for dn, d_info in drv_map.items():
             try:
                 cd = self.openf1.fetch_car_data(session_key, driver_number=dn)
@@ -542,15 +586,7 @@ class OpenF1HistoricalPipeline:
                 dist_m = np.where(spd_valid, dist_m_cum, np.nan)
                 prov = np.where(~spd_valid, "missing_speed_gap", prov)
 
-                # Assign lap numbers from laps_by_dn
-                dlaps = laps_by_dn.get(dn)
-                if dlaps is not None and not dlaps.empty:
-                    lstarts = dlaps["lap_start_time_s"].to_numpy()
-                    lnums = dlaps["lap_number"].to_numpy(dtype=np.int32)
-                    idx = np.clip(np.searchsorted(lstarts, cdf["session_time_s"].to_numpy(), side="right") - 1, 0, len(lnums) - 1)
-                    assigned_laps = lnums[idx]
-                else:
-                    assigned_laps = np.ones(len(cdf), dtype=np.int32)
+                assigned_laps = _assign_recorded_laps(cdf["session_time_s"].to_numpy(), laps_by_dn.get(dn))
 
                 brk_series = pd.Series(pd.NA, index=range(len(cdf)), dtype="boolean")
                 brk_mask = brk_raw.notna().to_numpy()

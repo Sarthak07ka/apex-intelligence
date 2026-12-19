@@ -1,0 +1,285 @@
+{
+  "schema_version": 1,
+  "snapshot_manifest_sha256": "acde23c13611994d88a4a6d050652c2d4528b75b52ed7f591cc47525d7464881",
+  "scope": {
+    "observations": "Manifest-allowlisted 2022–2024 and 2025 R01–R22 only",
+    "outside_scope": "Source canonical partition path counts only. Outside-scope files or stores were not opened.",
+    "stored_channel_counts": "Finite stored numeric values (non-null for brake). Aligned or interpolated values may be present. This is not a count of direct measurements.",
+    "trace_catalogue": "At least two distinct finite distances with finite time and no more than 3000 such rows.",
+    "timed_position": "At least one non-negative timestamp with finite X/Y and pos or car_pos provenance. Interpolation and conflict selection can reduce usable positions.",
+    "race_analyses": "Counts of stored detector results and incident records, not independent adjudication. Absent results for a race do not establish zero events.",
+    "layout_registration": "Registration exists for the race season. It may repeat across races and is not independent corner verification.",
+    "sampling_gap_cutoff_s": 1.5
+  },
+  "seasons": {
+    "2022": {
+      "workstation_catalogued_races": 22,
+      "registered_layouts_per_race": 22,
+      "catalogued_session_types": {
+        "Q": 22,
+        "R": 22
+      },
+      "results_session_types": {
+        "Q": 22,
+        "R": 22
+      },
+      "telemetry_session_types": {
+        "R": 22
+      },
+      "races_with_race_control_rows": 22,
+      "races_with_weather_rows": 22,
+      "race_lap_metadata_rows": 23577,
+      "race_lap_metadata_known_compound_rows": 23243,
+      "telemetry_rows": 18497818,
+      "channels_present": {
+        "brake": 18497818,
+        "distance_m": 18497818,
+        "drs": 18497818,
+        "gear": 18497818,
+        "position_xy": 18497818,
+        "rpm": 18497818,
+        "session_time_s": 18497818,
+        "speed_kmh": 18497818,
+        "throttle_pct": 18497818,
+        "timed_position_from_position_stream": 9384022,
+        "x": 18497818,
+        "y": 18497818,
+        "z": 18497818
+      },
+      "provenance_rows": {
+        "car": 9112922,
+        "interpolation": 874,
+        "pos": 9384022
+      },
+      "trace_catalogue_driver_laps": 23495,
+      "metadata_driver_laps": 23577,
+      "metadata_driver_laps_with_trace": 23495,
+      "metadata_driver_laps_with_timed_position": 23577,
+      "repeated_driver_lap_timestamp_rows": 0,
+      "source_partition_path_counts": {
+        "R": 22
+      },
+      "source_outside_scope_path_counts": {},
+      "sampling": {
+        "median_of_partition_median_interval_s": 0.13,
+        "positive_intervals": 18474241,
+        "gaps_above_trace_cutoff": 122,
+        "negative_session_time_rows": 0
+      },
+      "observation_status": "WORKSTATION_SCOPE"
+    },
+    "2023": {
+      "workstation_catalogued_races": 22,
+      "registered_layouts_per_race": 3,
+      "catalogued_session_types": {
+        "Q": 22,
+        "R": 22
+      },
+      "results_session_types": {
+        "Q": 21,
+        "R": 22
+      },
+      "telemetry_session_types": {
+        "R": 22
+      },
+      "races_with_race_control_rows": 22,
+      "races_with_weather_rows": 22,
+      "race_lap_metadata_rows": 24479,
+      "race_lap_metadata_known_compound_rows": 24387,
+      "telemetry_rows": 8081247,
+      "channels_present": {
+        "brake": 8081247,
+        "distance_m": 8081247,
+        "drs": 8081247,
+        "gear": 8081247,
+        "position_xy": 8081167,
+        "rpm": 8081247,
+        "session_time_s": 8081247,
+        "speed_kmh": 8081247,
+        "throttle_pct": 8081247,
+        "timed_position_from_position_stream": 5080606,
+        "x": 8081167,
+        "y": 8081167,
+        "z": 8081167
+      },
+      "provenance_rows": {
+        "car_pos": 7957367,
+        "interpolation": 123860,
+        "missing_loc_gap": 20
+      },
+      "trace_catalogue_driver_laps": 23956,
+      "metadata_driver_laps": 24479,
+      "metadata_driver_laps_with_trace": 23956,
+      "metadata_driver_laps_with_timed_position": 24443,
+      "repeated_driver_lap_timestamp_rows": 0,
+      "source_partition_path_counts": {
+        "R": 22
+      },
+      "source_outside_scope_path_counts": {},
+      "sampling": {
+        "median_of_partition_median_interval_s": 0.52,
+        "positive_intervals": 8056803,
+        "gaps_above_trace_cutoff": 5749,
+        "negative_session_time_rows": 2921561
+      },
+      "observation_status": "WORKSTATION_SCOPE"
+    },
+    "2024": {
+      "workstation_catalogued_races": 24,
+      "registered_layouts_per_race": 3,
+      "catalogued_session_types": {
+        "Q": 24,
+        "R": 24
+      },
+      "results_session_types": {
+        "Q": 24,
+        "R": 24
+      },
+      "telemetry_session_types": {
+        "R": 24
+      },
+      "races_with_race_control_rows": 24,
+      "races_with_weather_rows": 24,
+      "race_lap_metadata_rows": 26629,
+      "race_lap_metadata_known_compound_rows": 26586,
+      "telemetry_rows": 8267184,
+      "channels_present": {
+        "brake": 8267184,
+        "distance_m": 8267184,
+        "drs": 8267184,
+        "gear": 8267184,
+        "position_xy": 8266403,
+        "rpm": 8267184,
+        "session_time_s": 8267184,
+        "speed_kmh": 8267184,
+        "throttle_pct": 8267184,
+        "timed_position_from_position_stream": 5278108,
+        "x": 8266403,
+        "y": 8266403,
+        "z": 8266403
+      },
+      "provenance_rows": {
+        "car_pos": 8238529,
+        "interpolation": 28047,
+        "missing_loc_gap": 608
+      },
+      "trace_catalogue_driver_laps": 26125,
+      "metadata_driver_laps": 26629,
+      "metadata_driver_laps_with_trace": 26125,
+      "metadata_driver_laps_with_timed_position": 26615,
+      "repeated_driver_lap_timestamp_rows": 0,
+      "source_partition_path_counts": {
+        "R": 24
+      },
+      "source_outside_scope_path_counts": {},
+      "sampling": {
+        "median_of_partition_median_interval_s": 0.52,
+        "positive_intervals": 8240568,
+        "gaps_above_trace_cutoff": 4138,
+        "negative_session_time_rows": 2973387
+      },
+      "observation_status": "WORKSTATION_SCOPE"
+    },
+    "2025": {
+      "workstation_catalogued_races": 22,
+      "registered_layouts_per_race": 9,
+      "catalogued_session_types": {
+        "Q": 22,
+        "R": 22
+      },
+      "results_session_types": {
+        "Q": 20,
+        "R": 22
+      },
+      "telemetry_session_types": {
+        "R": 22
+      },
+      "races_with_race_control_rows": 22,
+      "races_with_weather_rows": 22,
+      "race_lap_metadata_rows": 24039,
+      "race_lap_metadata_known_compound_rows": 24003,
+      "telemetry_rows": 7531338,
+      "channels_present": {
+        "brake": 7531338,
+        "distance_m": 7531338,
+        "drs": 7531338,
+        "gear": 7531338,
+        "position_xy": 7530222,
+        "rpm": 7531338,
+        "session_time_s": 7531338,
+        "speed_kmh": 7531338,
+        "throttle_pct": 7531338,
+        "timed_position_from_position_stream": 5072306,
+        "x": 7530222,
+        "y": 7530222,
+        "z": 7530222
+      },
+      "provenance_rows": {
+        "car_pos": 7516228,
+        "interpolation": 14113,
+        "missing_loc_gap": 997
+      },
+      "trace_catalogue_driver_laps": 23545,
+      "metadata_driver_laps": 24039,
+      "metadata_driver_laps_with_trace": 23545,
+      "metadata_driver_laps_with_timed_position": 24020,
+      "repeated_driver_lap_timestamp_rows": 0,
+      "source_partition_path_counts": {
+        "R": 24
+      },
+      "source_outside_scope_path_counts": {
+        "R": 2
+      },
+      "sampling": {
+        "median_of_partition_median_interval_s": 0.52,
+        "positive_intervals": 7507317,
+        "gaps_above_trace_cutoff": 7067,
+        "negative_session_time_rows": 2448653
+      },
+      "observation_status": "WORKSTATION_SCOPE"
+    },
+    "2026": {
+      "workstation_catalogued_races": 0,
+      "registered_layouts_per_race": 0,
+      "catalogued_session_types": {},
+      "results_session_types": {},
+      "telemetry_session_types": {},
+      "races_with_race_control_rows": 0,
+      "races_with_weather_rows": 0,
+      "race_lap_metadata_rows": 0,
+      "race_lap_metadata_known_compound_rows": 0,
+      "telemetry_rows": 0,
+      "channels_present": {},
+      "provenance_rows": {},
+      "trace_catalogue_driver_laps": 0,
+      "metadata_driver_laps": 0,
+      "metadata_driver_laps_with_trace": 0,
+      "metadata_driver_laps_with_timed_position": 0,
+      "repeated_driver_lap_timestamp_rows": 0,
+      "source_partition_path_counts": {
+        "R": 23
+      },
+      "source_outside_scope_path_counts": {
+        "R": 23
+      },
+      "observation_status": "NO_WORKSTATION_SCOPE"
+    }
+  },
+  "declared_qualifying_missing_results": [
+    {
+      "season": 2023,
+      "round_number": 2,
+      "race": "Saudi Arabian Grand Prix"
+    },
+    {
+      "season": 2025,
+      "round_number": 6,
+      "race": "Miami Grand Prix"
+    },
+    {
+      "season": 2025,
+      "round_number": 17,
+      "race": "Azerbaijan Grand Prix"
+    }
+  ]
+}
