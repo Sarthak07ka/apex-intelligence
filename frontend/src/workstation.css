@@ -1,21 +1,21 @@
 :root {
   color-scheme: dark;
-  --desk-paper: #090909;
-  --desk-panel: #171416;
-  --desk-sidebar: #100c0e;
-  --desk-fill: #25171b;
-  --desk-hover: #362027;
-  --desk-line: #64404a;
-  --desk-soft-line: #402a31;
-  --desk-ink: #fff0f2;
-  --desk-dim: #d2adb5;
-  --desk-accent: #ff5767;
-  --desk-accent-strong: #ff909c;
-  --desk-accent-wash: #491923;
-  --desk-map: #100c0e;
-  --desk-map-line: #50313a;
-  --desk-map-ink: #fff2f4;
-  --desk-map-dim: #d9b4bd;
+  --desk-paper: #0b0b0d;
+  --desk-panel: #19191d;
+  --desk-sidebar: #111114;
+  --desk-fill: #222226;
+  --desk-hover: #303036;
+  --desk-line: #48484f;
+  --desk-soft-line: #303036;
+  --desk-ink: #f5f5f7;
+  --desk-dim: #bcbcc5;
+  --desk-accent: #ff1801;
+  --desk-accent-strong: #ff7666;
+  --desk-accent-wash: #371714;
+  --desk-map: #111114;
+  --desk-map-line: #3b3b42;
+  --desk-map-ink: #f5f5f7;
+  --desk-map-dim: #bcbcc5;
   --desk-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
   font: 14px/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   font-synthesis: none;
@@ -126,7 +126,7 @@ h1, h2, h3, p { margin-block-start: 0; }
 .desk-link:hover { text-decoration: underline; }
 .desk-link span { color: var(--desk-dim); }
 .desk-link svg { flex: none; }
-.desk-action { color: #1d080d; border-color: var(--desk-accent); background: var(--desk-accent); }
+.desk-action { color: #090909; border-color: var(--desk-accent); background: var(--desk-accent); }
 .desk-action:hover { background: var(--desk-accent-strong); }
 .desk-panel-action { margin: 10px 14px; }
 .desk-icon { justify-content: center; }

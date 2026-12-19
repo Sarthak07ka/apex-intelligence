@@ -24,7 +24,7 @@
   background:var(--desk-map);color:var(--desk-map-ink);
 }
 .guide-header > div {display:flex;align-items:center;gap:9px}
-.guide-header svg {color:#ff7184}
+.guide-header svg {color:#ff7666}
 .guide-header h2 {margin:0;font-size:18px;letter-spacing:-.03em}
 .guide-header button {display:grid;place-items:center;background:none;border:1px solid var(--desk-map-line);border-radius:5px;width:34px;height:34px}
 .guide-search {padding:16px 20px 14px;border-bottom:1px solid var(--desk-line)}
@@ -32,7 +32,7 @@
 .guide-search > div {display:flex;align-items:center;gap:8px;padding:4px;border:1px solid var(--desk-line);border-radius:6px}
 .guide-search svg {margin-left:7px;flex:none;color:var(--desk-dim)}
 .guide-search input {flex:1;min-width:0;border:0;padding:6px 1px;background:transparent;color:var(--desk-ink);font-size:16px}
-.guide-search button {padding:6px 10px;background:var(--desk-accent);color:#1d080d;border:0;border-radius:4px}
+.guide-search button {padding:6px 10px;background:var(--desk-accent);color:#090909;border:0;border-radius:4px}
 .guide-sheet-content {padding:17px 20px;display:grid;gap:14px}
 .guide-article h3 {margin:0 0 8px;font-size:clamp(24px,4vw,34px);line-height:1.03;letter-spacing:-.047em}
 .guide-article .guide-lede {font-size:16px;font-weight:600;color:var(--desk-ink)}
