@@ -1,21 +1,21 @@
 :root {
   color-scheme: light;
-  --desk-paper: #f5f3ee;
-  --desk-panel: #fffefa;
-  --desk-sidebar: #ebe7de;
-  --desk-fill: #f4f0e8;
-  --desk-hover: #f2ede4;
-  --desk-line: #d8d0c2;
-  --desk-soft-line: #e8e1d6;
-  --desk-ink: #24211e;
-  --desk-dim: #655d55;
-  --desk-accent: #a42e20;
-  --desk-accent-strong: #902619;
-  --desk-accent-wash: #f6e1d9;
-  --desk-map: #24232c;
-  --desk-map-line: #464350;
-  --desk-map-ink: #f5edf9;
-  --desk-map-dim: #d3c6db;
+  --desk-paper: #eef3fa;
+  --desk-panel: #fcfdff;
+  --desk-sidebar: #e2eaf5;
+  --desk-fill: #eaf0f9;
+  --desk-hover: #e4edf9;
+  --desk-line: #c6d3e5;
+  --desk-soft-line: #dce5f1;
+  --desk-ink: #13243a;
+  --desk-dim: #475b75;
+  --desk-accent: #1a55b8;
+  --desk-accent-strong: #164694;
+  --desk-accent-wash: #dfebff;
+  --desk-map: #101f38;
+  --desk-map-line: #344c6a;
+  --desk-map-ink: #f2f7ff;
+  --desk-map-dim: #b9cce5;
   --desk-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
   font: 14px/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   font-synthesis: none;
@@ -172,7 +172,7 @@ h1, h2, h3, p { margin-block-start: 0; }
 .desk-stints { display:grid; gap:1px; padding:0 8px; }
 .desk-stints button { display:grid; grid-template-columns:36px minmax(0,1fr); gap:4px; align-items:center; width:100%; min-height:27px; padding:2px 4px; border:0; border-radius:4px; background:none; text-align:left; font-size:11px; }
 .desk-stint-track { position:relative; display:block; height:20px; overflow:hidden; border-radius:3px; background:repeating-linear-gradient(90deg,#d1c7b9 0px,#d1c7b9 1px,transparent 1px,transparent 16.6666%),var(--desk-fill); }
-.desk-stint-track span { position:absolute; top:1px; bottom:1px; display:grid; place-items:center; color:#24211e; font-weight:750; border-inline-end:1px solid var(--desk-panel); }
+.desk-stint-track span { position:absolute; top:1px; bottom:1px; display:grid; place-items:center; color:#13243a; font-weight:750; border-inline-end:1px solid var(--desk-panel); }
 .desk-models > div { display:grid; grid-template-columns:18px minmax(0,1fr) auto; gap:10px; align-items:center; padding:13px 14px; border-top:1px solid var(--desk-soft-line); }
 .desk-models h3 { margin:0; font-size:14px; text-transform:capitalize; }
 .desk-models p { margin:3px 0 0; color:var(--desk-dim); font-size:13px; }
