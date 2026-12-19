@@ -10,12 +10,14 @@ Every evaluator:
 from __future__ import annotations
 from dataclasses import asdict
 from datetime import datetime, timezone
+import sqlite3
 import uuid
 from typing import Any
 import networkx as nx
 import numpy as np
 import pandas as pd
 
+from apex.db.workstation_archive import permitted_race
 from apex.validation.adversarial_suite import AdversarialScientificAuditor
 from apex.validation.historical_splits import HoldoutIsolationLedger, compute_holdout_signature
 from apex.validation.metrics_and_stats import (
@@ -525,6 +527,46 @@ EVALUATOR_DISPATCH = {
 }
 
 
+def _reserve_development_evaluation(
+    family: str, model_id: str, version: str, df: pd.DataFrame,
+    ledger: HoldoutIsolationLedger | None,
+) -> DefectFinding | None:
+    """Check race identity before reserving an observed scoring attempt."""
+    if not isinstance(ledger, HoldoutIsolationLedger):
+        return DefectFinding("ADV-02E", "holdout_tracking", DefectSeverity.CRITICAL,
+                             "Observed evaluation requires a persistent holdout ledger before scoring.")
+    if df is None or df.empty or not {"race_id", "season"}.issubset(df.columns):
+        return DefectFinding("ADV-02F", "holdout_scope", DefectSeverity.CRITICAL,
+                             "Observed evaluation has no verified season and race identity.")
+    race_parts = df["race_id"].astype(str).str.extract(r"^(20\d{2})-(?:R)?(\d{1,2})$")
+    years = pd.to_numeric(race_parts[0])
+    rounds = pd.to_numeric(race_parts[1])
+    if (years.isna().any() or rounds.isna().any()
+            or not years.eq(pd.to_numeric(df["season"], errors="coerce")).all()
+            or ("round_number" in df and not rounds.eq(pd.to_numeric(df["round_number"], errors="coerce")).all())):
+        return DefectFinding("ADV-02F", "holdout_scope", DefectSeverity.CRITICAL,
+                             "Observed evaluation contains missing or inconsistent race identities.")
+    keys = set(zip(years.astype(int), rounds.astype(int)))
+    if any(not permitted_race(year, round_number) for year, round_number in keys):
+        return DefectFinding("ADV-02F", "holdout_scope", DefectSeverity.CRITICAL,
+                             "Observed evaluation includes races outside the development allowlist.")
+    race_ids = years.astype(int).astype(str) + "-" + rounds.astype(int).astype(str).str.zfill(2)
+    canonical = pd.DataFrame({"race_id": race_ids})
+    signature = compute_holdout_signature(canonical, np.arange(len(canonical)))
+    try:
+        reservation = ledger.record_touch(
+            family, signature, model_id, version, race_ids=set(race_ids),
+            max_allowed_touches=3, reserve_only=True,
+        )
+    except (sqlite3.Error, OSError):
+        return DefectFinding("ADV-02E", "holdout_tracking", DefectSeverity.CRITICAL,
+                             "Observed exposure could not be reserved in the persistent holdout ledger.")
+    if reservation["limit_exceeded"]:
+        return DefectFinding("ADV-02D", "repeated_holdout_usage", DefectSeverity.CRITICAL,
+                             "Development holdout exposure cap reached. No scores were computed.", reservation)
+    return None
+
+
 def validate_model_predictions(
     model_family: str, df: pd.DataFrame, model_id: str, model_version: str,
     provenance: str = DataProvenance.SYNTHETIC_TEST_FIXTURE.value,
@@ -533,5 +575,15 @@ def validate_model_predictions(
     if model_family not in EVALUATOR_DISPATCH:
         raise ValueError(f"Unsupported model_family={model_family!r}.")
     checked_metadata = dict(metadata or {})
-    checked_metadata["_require_persistent_holdout"] = provenance == DataProvenance.OBSERVED.value
+    if provenance == DataProvenance.OBSERVED.value:
+        blocker = _reserve_development_evaluation(model_family, model_id, model_version, df, holdout_ledger)
+        if blocker is not None:
+            return _finalize_report(
+                model_id, model_version, model_family, pd.DataFrame(), DataProvenance.UNAVAILABLE.value,
+                {}, {}, {}, {}, [], [blocker], ["Observed evaluation stopped before scoring."],
+            )
+        # The persistent reservation was made above. Per-family diagnostics
+        # still check split overlap, without consuming a duplicate touch.
+        holdout_ledger = None
+    checked_metadata["_require_persistent_holdout"] = False
     return EVALUATOR_DISPATCH[model_family](df, model_id, model_version, provenance, metadata=checked_metadata, holdout_ledger=holdout_ledger)

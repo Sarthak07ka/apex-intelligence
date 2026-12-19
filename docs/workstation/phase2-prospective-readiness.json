@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "effective_status": "FUTURE_EVIDENCE_REQUIRED",
+  "operational_approval": "NOT_GRANTED",
+  "prospective_sample_count": null,
+  "historical_replay_scope": "RETROSPECTIVE_ONLY",
+  "evaluation_access": {
+    "next_lap_development_set": {
+      "state": "EXHAUSTED",
+      "races": 11,
+      "recorded_touches": 4,
+      "frozen_cap": 3
+    },
+    "tracked_tournament": {
+      "recorded_touches": 4,
+      "interpretation": "Separate historical ledger. Do not add its count to the next-lap development count or infer a count of distinct exposures."
+    },
+    "v5_development_ledger": "MISSING",
+    "legacy_v5_runner_on_missing_ledger": "FAIL_CLOSED_BEFORE_DATA_STORES",
+    "historical_independent_blindness": "NOT_CERTIFIED",
+    "observed_scoring_preflight": "FAIL_CLOSED_BEFORE_METRICS",
+    "custody_controlled_pre_read_reservation": "REQUIRED",
+    "new_evaluations_run": false
+  },
+  "components": [
+    {
+      "id": "feature-cutoff",
+      "state": "SYNTHETICALLY_VERIFIED",
+      "evidence": "The offline receipt preflight checks both feature event time and feature availability against the forecast cutoff."
+    },
+    {
+      "id": "forecast-witness",
+      "state": "EXTERNAL_WITNESS_REQUIRED",
+      "evidence": "The preflight checks that the witness receipt binds the frozen forecast and predates the observed outcome. Authenticating an external witness and storing its records are still required."
+    },
+    {
+      "id": "outcome-linkage",
+      "state": "SYNTHETICALLY_VERIFIED",
+      "evidence": "The preflight matches the stream, subject, target and horizon, and preserves pending and right-censored follow-up."
+    },
+    {
+      "id": "live-issuer",
+      "state": "NOT_APPROVED",
+      "evidence": "Live and historical execution remain disabled. A preregistered forecast protocol, independently accepted model and provenance-bound live issuer are required."
+    },
+    {
+      "id": "acceptance",
+      "state": "UNOBSERVED",
+      "evidence": "A new independently witnessed evaluation period, chronological race grouping and independently accepted model-specific criteria are required."
+    }
+  ]
+}

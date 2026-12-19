@@ -59,6 +59,8 @@ def list_models(target: Optional[str] = None) -> dict:
     try:
         readiness = json.loads(readiness_path.read_text(encoding="utf-8"))
         readiness_by_target = readiness["targets"]
+        if not isinstance(readiness_by_target, dict):
+            readiness_by_target = {}
     except (OSError, ValueError, KeyError, TypeError):
         readiness_by_target = {}
     verified_models = []
@@ -92,8 +94,11 @@ def list_models(target: Optional[str] = None) -> dict:
             entry["effective_stage"] = "UNVERIFIED_PROVENANCE"
         else:
             entry["effective_stage"] = entry.get("stage")
-        release_state = readiness_by_target.get(str(entry.get("target")), {}).get("status")
-        if release_state not in {"OPERATIONAL", "RESEARCH_ONLY", "FAILED_VALIDATION", "INSUFFICIENT_EVIDENCE"}:
+        target_readiness = readiness_by_target.get(str(entry.get("target")))
+        release_state = target_readiness.get("status") if isinstance(target_readiness, dict) else None
+        # Preserve the recorded stage above for audit. Even an OPERATIONAL
+        # label is insufficient while both execution paths fail closed.
+        if release_state not in ("RESEARCH_ONLY", "FAILED_VALIDATION", "INSUFFICIENT_EVIDENCE"):
             release_state = "INSUFFICIENT_EVIDENCE"
         entry["release_readiness"] = release_state
         if entry.get("stage") != "BASELINE":

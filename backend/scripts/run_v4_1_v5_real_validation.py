@@ -33,6 +33,7 @@ from apex.research_v4.tyre_cliff_forecaster import StateSpaceTyreCliffForecaster
 from apex.science_v5.autonomous_discovery import AutonomousScientificDiscoveryEngine
 from apex.science_v5.driver_constructor_separation import DriverConstructorSeparationModel
 from apex.science_v5.vehicle_physics import TelemetryLapInput, VehiclePhysicsEngine
+from apex.validation.historical_splits import HoldoutIsolationLedger
 from apex.validation.model_evaluators import validate_model_predictions
 from apex.validation.schemas import DataProvenance
 
@@ -53,13 +54,24 @@ def _load_quarantined_races() -> set[str]:
 
 
 # Filter in SQL, before materialising rows in Python. Never pass audit outcomes to development code.
-DEV_RACE_SQL = "(season < 2025 OR (season = 2025 AND round_number <= 22))"
+_DEV_RACE_PREDICATE = """(
+    {p}season BETWEEN 2022 AND 2025 AND {p}round_number BETWEEN 1 AND 24
+    AND ({p}season < 2025 OR {p}round_number <= 22)
+)"""
+DEV_RACE_SQL = _DEV_RACE_PREDICATE.format(p="")
+DEV_LAPS_RACE_SQL = _DEV_RACE_PREDICATE.format(p="l.")
 
 
 def main() -> None:
+    # Missing custody evidence is a blocker. Never recreate the old ledger
+    # before opening development inputs. Custodian approval and a reservation
+    # covering the exact data split remain separate from this file check.
+    dev_ledger = HoldoutIsolationLedger(
+        settings.apex_registry_dir / "dev_validation_holdout_ledger.sqlite", create=False,
+    )
+    quarantined = _load_quarantined_races()
     sqlite = SQLiteStore()
     duck = DuckStore()
-    quarantined = _load_quarantined_races()
 
     report: Dict[str, Any] = {
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
@@ -76,14 +88,14 @@ def main() -> None:
     # 1. V4.1 M5: StateSpaceTyreCliffForecaster (Split-Conformal PI90)
     # ------------------------------------------------------------------
     laps_df = pd.DataFrame(duck.query(
-        """
+        f"""
         SELECT l.season, l.round_number, r.circuit_id, r.total_laps, l.driver_code,
                l.lap_number, l.lap_time_ms, l.compound, l.tyre_life,
                l.track_status, l.is_pit_in_lap, l.is_pit_out_lap
         FROM laps l
         JOIN races r ON l.season = r.season AND l.round_number = r.round_number
         WHERE l.session_code = 'R'
-          AND (l.season < 2025 OR (l.season = 2025 AND l.round_number <= 22))
+          AND {DEV_LAPS_RACE_SQL}
           AND l.lap_time_ms IS NOT NULL
           AND l.lap_time_ms BETWEEN 55000 AND 160000
           AND NOT COALESCE(l.is_pit_in_lap, FALSE)
@@ -137,11 +149,11 @@ def main() -> None:
     # 2. V4.1 M7: AutomatedAnomalyDiscoveryEngine (BY FDR + Race Demean)
     # ------------------------------------------------------------------
     cm_df = pd.DataFrame(duck.query(
-        """
+        f"""
         SELECT season, round_number, circuit_id, corner_number,
                entry_speed_p50, min_speed_p50, exit_speed_p50, braking_peak_g
         FROM corner_metrics
-        WHERE (season < 2025 OR (season = 2025 AND round_number <= 22))
+        WHERE {DEV_RACE_SQL}
           AND entry_speed_p50 IS NOT NULL AND min_speed_p50 IS NOT NULL
           AND exit_speed_p50 IS NOT NULL AND braking_peak_g IS NOT NULL
         ORDER BY season, round_number, corner_number
@@ -279,7 +291,7 @@ def main() -> None:
 
     # Programme C: Bipartite AKM Driver-Constructor Separation on Dev Laps
     panel_df = pd.DataFrame(duck.query(
-        """
+        f"""
         SELECT l.season, l.round_number, r.circuit_id, l.driver_code AS driver_id,
                sr.constructor_id, l.lap_time_ms, l.tyre_life AS tyre_age
         FROM laps l
@@ -287,7 +299,7 @@ def main() -> None:
         JOIN session_results sr ON l.season = sr.season AND l.round_number = sr.round_number
                                 AND sr.session_code = 'R' AND l.driver_code = sr.driver_code
         WHERE l.session_code = 'R'
-          AND (l.season < 2025 OR (l.season = 2025 AND l.round_number <= 22))
+          AND {DEV_LAPS_RACE_SQL}
           AND l.lap_time_ms BETWEEN 55000 AND 150000
           AND NOT COALESCE(l.is_pit_in_lap, FALSE)
           AND NOT COALESCE(l.is_pit_out_lap, FALSE)
@@ -363,11 +375,9 @@ def main() -> None:
                 ],
             }
         )
-        from apex.validation.historical_splits import HoldoutIsolationLedger
         from apex.validation.schemas import compute_canonical_dataset_sha256
 
         ds_sha = compute_canonical_dataset_sha256(val_sep_df)
-        dev_ledger = HoldoutIsolationLedger(settings.apex_registry_dir / "dev_validation_holdout_ledger.sqlite")
         sep_val_rep = validate_model_predictions(
             model_family="driver_constructor_separation",
             df=val_sep_df,

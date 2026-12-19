@@ -2,11 +2,9 @@ from __future__ import annotations
 
 import hashlib
 import json
-import pickle
 import time
 from collections import deque
 from datetime import datetime, timezone
-from pathlib import Path
 from typing import Any, Deque, Dict, List, Optional, Tuple
 
 import numpy as np
@@ -58,12 +56,10 @@ class LiveStreamProcessor:
         self._overtake_model_meta, self._overtake_artifact = self._load_operational_overtake_model()
 
     def _load_operational_overtake_model(self) -> Tuple[Optional[Dict[str, Any]], Any]:
-        models = self.sqlite.list_models(target="overtake_3laps")
-        op = [m for m in models if m["stage"] == "OPERATIONAL"]
-        meta = op[0] if op else None
-        if meta and meta.get("artifact_path") and Path(meta["artifact_path"]).exists():
-            with open(meta["artifact_path"], "rb") as f:
-                return meta, pickle.load(f)
+        # As with HistoricalBacktester, the live execution path fails closed.
+        # A SQLite stage can outlive a rejected or revoked release. Resuming
+        # issuance requires an independently approved, provenance-bound live
+        # issuer and outcome protocol. No such issuer is integrated.
         return None, None
 
     def tick(self) -> Dict[str, Any]:

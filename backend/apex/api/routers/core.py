@@ -73,7 +73,6 @@ def command_centre_overview(season: Optional[int] = None) -> dict:
     laps_count = duck.query(f"SELECT COUNT(*) AS n FROM laps {where_s}", params)[0]["n"]
 
     models = sqlite.list_models()
-    op_models = [m for m in models if m["stage"] == "OPERATIONAL"]
     findings = sqlite.list_research_findings()
     workers = sqlite.list_workers()
 
@@ -90,7 +89,9 @@ def command_centre_overview(season: Optional[int] = None) -> dict:
             "circuits_registered": len(sqlite.list_circuits()),
         },
         "recent_processed_races": processed_races[:12],
-        "operational_models": op_models,
+        # Both forecast execution paths fail closed while independent
+        # approval and a verified issuer are unavailable.
+        "operational_models": [],
         "total_models": len(models),
         "featured_research": findings[:4],
         "workers": workers,

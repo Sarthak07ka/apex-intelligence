@@ -292,7 +292,8 @@ def build_laptime_dataset(
     """
     Strictly causal next-lap dataset supporting two explicit prediction modes:
       - `unconditional`: NO filtering on future `next_pit_in`, `next_pit_out`, or `next_ts`!
-        Every non-pit lap at t whose car finishes lap t+1 is scored honestly.
+        Score only when the exactly adjacent lap t+1 is recorded. Missing
+        follow-up is not a scored next-lap observation.
       - `conditional_green`: Explicitly labeled conditional pace forecast under the assumption
         the car remains on-track under green flags on lap t+1.
     """
@@ -322,11 +323,14 @@ def build_laptime_dataset(
     df["position"] = df["position"].astype(float)
     df["is_caution_state"] = df["track_status"].astype(str).apply(lambda s: 1.0 if any(c in s for c in ("4", "5", "6", "7")) else 0.0)
 
-    # Future target only (never used inside feature engineering)
-    df["target_next_lap_ms"] = df.groupby(["season", "round_number", "driver_code"])["lap_time_ms"].shift(-1)
-    df["next_pit_in"] = df.groupby(["season", "round_number", "driver_code"])["is_pit_in_lap"].shift(-1).fillna(True).astype(bool)
-    df["next_pit_out"] = df.groupby(["season", "round_number", "driver_code"])["is_pit_out_lap"].shift(-1).fillna(True).astype(bool)
-    df["next_ts"] = df.groupby(["season", "round_number", "driver_code"])["track_status"].shift(-1).fillna("4")
+    # Future labels only. A shift by row is not a shift by lap when the
+    # archive has a gap. Neither mode can score a nonadjacent outcome.
+    by_driver = df.groupby(["season", "round_number", "driver_code"])
+    adjacent = by_driver["lap_number"].shift(-1).eq(df["lap_number"] + 1)
+    df["target_next_lap_ms"] = by_driver["lap_time_ms"].shift(-1).where(adjacent)
+    df["next_pit_in"] = by_driver["is_pit_in_lap"].shift(-1).fillna(True).astype(bool)
+    df["next_pit_out"] = by_driver["is_pit_out_lap"].shift(-1).fillna(True).astype(bool)
+    df["next_ts"] = by_driver["track_status"].shift(-1).fillna("4")
 
     pit_in_b = df["is_pit_in_lap"].fillna(False).astype(bool)
     pit_out_b = df["is_pit_out_lap"].fillna(False).astype(bool)

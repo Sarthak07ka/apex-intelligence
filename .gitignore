@@ -12,6 +12,9 @@ frontend/dist/
 # Data caches & large local databases (acquire reproducibly via CLI)
 data/
 *.log
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
 
 # Secrets
 .env

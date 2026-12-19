@@ -14,6 +14,7 @@ Addresses Independent Review Findings #1 and #4:
         any race in the subset exceeds max_allowed_touches)!
 """
 from __future__ import annotations
+from contextlib import closing
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import hashlib
@@ -205,11 +206,25 @@ class HoldoutIsolationLedger:
     CREATE INDEX IF NOT EXISTS idx_touch_races_race ON holdout_touch_races(race_id);
     """
 
-    def __init__(self, db_path: str | Path):
+    def __init__(self, db_path: str | Path, *, create: bool = True):
         self.db_path = Path(db_path)
-        self.db_path.parent.mkdir(parents=True, exist_ok=True)
-        with sqlite3.connect(str(self.db_path)) as c:
-            c.executescript(self.DDL)
+        self._create = create
+        if create:
+            self.db_path.parent.mkdir(parents=True, exist_ok=True)
+            with closing(self._connect()) as c, c:
+                c.executescript(self.DDL)
+        else:
+            if not self.db_path.is_file():
+                raise FileNotFoundError(f"Existing holdout exposure ledger is required: {self.db_path}")
+            with closing(sqlite3.connect(self.db_path.resolve().as_uri() + "?mode=ro", uri=True)) as c:
+                c.execute("SELECT touch_id, holdout_signature FROM holdout_touch_ledger LIMIT 0")
+                c.execute("SELECT touch_id, race_id FROM holdout_touch_races LIMIT 0")
+
+    def _connect(self) -> sqlite3.Connection:
+        if self._create:
+            return sqlite3.connect(str(self.db_path), timeout=30.0)
+        # Keep non-creating mode on reopen to prevent a removed file being replaced.
+        return sqlite3.connect(self.db_path.resolve().as_uri() + "?mode=rw", uri=True, timeout=30.0)
 
     def record_touch(
         self,
@@ -220,10 +235,12 @@ class HoldoutIsolationLedger:
         race_ids: set[str] | list[str] | None = None,
         max_allowed_touches: int = 3,
         overlap_ratio_threshold: float = 0.50,
+        *,
+        reserve_only: bool = False,
     ) -> dict[str, Any]:
         r_set = sorted(set(str(r) for r in (race_ids or [])))
         now = datetime.now(timezone.utc).isoformat()
-        with sqlite3.connect(str(self.db_path), timeout=30.0) as c:
+        with closing(self._connect()) as c, c:
             c.execute("BEGIN IMMEDIATE")
             prev_exact = int(c.execute(
                 "SELECT COUNT(*) FROM holdout_touch_ledger WHERE holdout_signature = ?",
@@ -255,19 +272,20 @@ class HoldoutIsolationLedger:
                     if cnt >= max_allowed_touches:
                         overused_races.append(rid)
 
-            cur = c.execute(
-                "INSERT INTO holdout_touch_ledger(model_family, holdout_signature, model_id, model_version, race_count, touched_at_utc) VALUES (?,?,?,?,?,?)",
-                (model_family, holdout_signature, model_id, model_version, len(r_set), now),
-            )
-            new_tid = int(cur.lastrowid)
-            if r_set:
-                c.executemany(
-                    "INSERT INTO holdout_touch_races(touch_id, model_family, race_id) VALUES (?,?,?)",
-                    [(new_tid, model_family, rid) for rid in r_set],
+            effective_prior_touches = max(prev_exact, overlapping_prior_touches)
+            limit_exceeded = effective_prior_touches >= max_allowed_touches or bool(overused_races)
+            touch_recorded = not reserve_only or not limit_exceeded
+            if touch_recorded:
+                cur = c.execute(
+                    "INSERT INTO holdout_touch_ledger(model_family, holdout_signature, model_id, model_version, race_count, touched_at_utc) VALUES (?,?,?,?,?,?)",
+                    (model_family, holdout_signature, model_id, model_version, len(r_set), now),
                 )
+                if r_set:
+                    c.executemany(
+                        "INSERT INTO holdout_touch_races(touch_id, model_family, race_id) VALUES (?,?,?)",
+                        [(int(cur.lastrowid), model_family, rid) for rid in r_set],
+                    )
 
-        effective_prior_touches = max(prev_exact, overlapping_prior_touches)
-        limit_exceeded = bool(effective_prior_touches >= max_allowed_touches or len(overused_races) > 0)
         return {
             "holdout_signature": holdout_signature,
             "previous_exact_touches": prev_exact,
@@ -276,4 +294,5 @@ class HoldoutIsolationLedger:
             "max_allowed_touches": max_allowed_touches,
             "overused_races": overused_races,
             "limit_exceeded": limit_exceeded,
+            "touch_recorded": touch_recorded,
         }
