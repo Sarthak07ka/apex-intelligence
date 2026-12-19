@@ -162,7 +162,7 @@
 }
 .rl-map-layers button:hover { background: var(--desk-hover); color: var(--desk-ink); }
 .rl-map-layers button[aria-pressed=true] {
-  border-color: #4876b1;
+  border-color: #8c4656;
   color: var(--desk-accent-strong);
   background: var(--desk-accent-wash);
 }
@@ -251,7 +251,7 @@
 .rl-chart header small { color: var(--desk-dim); margin-left: 3px; font-size: 10px; font-weight: 525; }
 .rl-chart-values { display: flex; gap: 9px; font: 650 11px var(--desk-mono); }
 .rl-chart svg { display: block; width: 100%; height: 86px; touch-action: none; cursor: crosshair; }
-.rl-chart svg text { fill: #afc5ef; font: 12px var(--desk-mono); }
+.rl-chart svg text { fill: #d2adb8; font: 12px var(--desk-mono); }
 .rl-delta-empty p { color:var(--desk-dim); padding:18px 12px 9px; margin:0; font-size:12px; }
 .rl-gridline { stroke: #e4dcd0; stroke-width: 1; vector-effect: non-scaling-stroke; }
 .rl-cursor { stroke: #865d54; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
@@ -272,7 +272,7 @@
 .rl-inspector th small,.rl-inspector td small { display: block; color: var(--desk-dim); font: 400 10px/1.4 system-ui,sans-serif; }
 .rl-inspector tbody tr:hover { background: var(--desk-hover); }
 .rl-inspector tbody tr:last-child > * { border-bottom: 0; }
-.rl-compound { color: #b9cdf6; font-size: 10px; font-weight: 800; }
+.rl-compound { color: #f2c6d0; font-size: 10px; font-weight: 800; }
 .rl-compound.rl-soft { color: var(--desk-accent); }
 .rl-method { padding: 10px 13px; }
 .rl-method summary { cursor: pointer; color: var(--desk-ink); font-size: 13px; font-weight: 650; }

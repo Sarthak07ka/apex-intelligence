@@ -54,17 +54,17 @@
   color:var(--desk-map-ink);background:var(--desk-map);min-height:305px;
 }
 .desk-race-feature-copy { padding:clamp(22px,3.5vw,53px);align-self:center; }
-.desk-race-feature-copy p { margin:0 0 9px;color:#82dcff;font-size:11px;font-weight:720;letter-spacing:.1em;text-transform:uppercase; }
+.desk-race-feature-copy p { margin:0 0 9px;color:#ff6879;font-size:11px;font-weight:720;letter-spacing:.1em;text-transform:uppercase; }
 .desk-race-feature-copy strong { display:block;font-size:clamp(34px,5vw,70px);line-height:.92;letter-spacing:-.065em;font-weight:790; }
 .desk-race-feature-copy > span { display:block;margin-top:8px;color:var(--desk-map-dim); }
 .desk-race-feature-copy dl { display:flex;gap:14px 20px;flex-wrap:wrap;margin:17px 0 0; }
 .desk-race-feature-copy dt { color:var(--desk-map-dim);font-size:11px; }
 .desk-race-feature-copy dd { margin:3px 0 0;font:650 13px var(--desk-mono); }
 .desk-feature-actions { display:flex;gap:7px;flex-wrap:wrap;margin-top:19px; }
-.desk-feature-actions .desk-action { background:#6ce4ff;border-color:#6ce4ff; }
+.desk-feature-actions .desk-action { background:#ff5767;border-color:#ff5767; }
 .desk-race-feature-map { display:flex;flex-direction:column;justify-content:center;min-width:0;padding:14px 14px 11px;border-inline-start:1px solid var(--desk-map-line); }
 .desk-race-feature-map .desk-circuit { border:0;max-height:300px; }
-.desk-race-feature-map .rl-route { stroke:#82dcff; }
+.desk-race-feature-map .rl-route { stroke:#ff6879; }
 .desk-race-feature-map > span { padding:2px 0;text-align:right;color:var(--desk-map-dim);font:500 10px var(--desk-mono); }
 .desk-atlas-filters { display:flex;flex-wrap:wrap;align-items:end;gap:10px;padding:0 14px 13px; }
 .desk-atlas-filters label { display:grid;gap:4px;min-width:0;color:var(--desk-dim);font-size:12px; }
@@ -86,9 +86,9 @@
 .desk-strategy-plot { display:block; width:100%; max-height:360px; background:var(--desk-map) }
 .desk-strategy-plot :is(polyline,line) { fill:none; stroke:var(--desk-map-line) }
 .desk-strategy-plot .is-baseline { stroke:#c7bdcc; stroke-dasharray:4 4 }
-.desk-strategy-plot polyline { stroke:#82dcff; stroke-width:2.1 }
+.desk-strategy-plot polyline { stroke:#ff6879; stroke-width:2.1 }
 .desk-strategy-plot polygon { fill:#ad83dc33 }
-.desk-strategy-plot circle { fill:#82dcff; stroke:#fff; stroke-width:1.4 }
+.desk-strategy-plot circle { fill:#ff6879; stroke:#fff; stroke-width:1.4 }
 .desk-strategy-plot text { fill:var(--desk-map-dim); font:12px var(--desk-mono) }
 .desk-strategy-controls { max-width:480px; margin:12px 14px 0 }
 .desk-replay-jump { max-width:425px; margin:6px 14px 12px }
@@ -122,19 +122,19 @@
 
 /* Keep the data surfaces light while making navigation distinct from the workbench. */
 .desk-sidebar {
-  background:#111638;color:#eef5ff;border-right-color:#111638;
+  background:#0c090a;color:#fff1f3;border-right-color:#0c090a;
 }
 .desk-sidebar .desk-logo {color:#f5faff}
-.desk-sidebar .desk-logo-mark i {background:#7cdfff}
+.desk-sidebar .desk-logo-mark i {background:#ff4a5b}
 .desk-sidebar .desk-logo-subtitle {color:#c7c5c0}
-.desk-sidebar .desk-command-trigger {background:#192a47;color:#eef5ff;border-color:#49515a}
-.desk-sidebar .desk-command-trigger:hover {border-color:#7cdfff}
+.desk-sidebar .desk-command-trigger {background:#201317;color:#fff1f3;border-color:#49515a}
+.desk-sidebar .desk-command-trigger:hover {border-color:#ff4a5b}
 .desk-sidebar .desk-command-trigger kbd {border-color:#535b63;color:#d7d2cc}
-.desk-sidebar .desk-nav-group button {color:#e0eafa}
-.desk-sidebar .desk-nav-group button:hover {background:#1c3152}
-.desk-sidebar .desk-nav-group button[aria-current=true] {background:#34316e;color:#eef8ff;border-color:#52606a}
-.desk-sidebar .desk-nav-group button[aria-current=true] svg {color:#a3e9ff}
-.desk-sidebar .desk-sidebar-bottom {border-top-color:#394e6b}
+.desk-sidebar .desk-nav-group button {color:#f7dce1}
+.desk-sidebar .desk-nav-group button:hover {background:#33141b}
+.desk-sidebar .desk-nav-group button[aria-current=true] {background:#4f1722;color:#ffe6ea;border-color:#52606a}
+.desk-sidebar .desk-nav-group button[aria-current=true] svg {color:#ff8c98}
+.desk-sidebar .desk-sidebar-bottom {border-top-color:#50313a}
 .desk-sidebar .desk-sidebar-bottom small {color:#c2c8cb}
 .desk-sidebar .desk-connected {background:#9bd0b2}
-.desk-sidebar :focus-visible {outline-color:#a3e9ff}
+.desk-sidebar :focus-visible {outline-color:#ff8c98}
