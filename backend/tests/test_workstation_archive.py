@@ -173,3 +173,18 @@ def test_origin_coverage_distinguishes_missing_origin_from_missing_encounters(tm
         assert rows[1]["counts"] is None
         assert len(rows) == 2
         assert client.get(path + "?season=2025").status_code == 422
+
+
+def test_catalogue_rejects_duplicate_identity_and_reports_only_existing_files(tmp_path, monkeypatch):
+    duckdb.connect(str(tmp_path / "workstation.duckdb")).close()
+    manifest = tmp_path / "manifest.json"
+    race = {"season": 2025, "round_number": 4, "telemetry_sessions": ["R"]}
+    monkeypatch.setattr(settings, "apex_workstation_dir", tmp_path)
+    with TestClient(app) as client:
+        route = "/api/v1/workstation/races"
+        manifest.write_text(json.dumps({"version": 1, "races": [race]}))
+        assert client.get(route).json()["races"][0]["telemetry_sessions"] == []
+        manifest.write_text(json.dumps({"version": 1, "races": [race, race]}))
+        assert client.get(route).status_code == 503
+        manifest.write_text("[]")
+        assert client.get(route).status_code == 503

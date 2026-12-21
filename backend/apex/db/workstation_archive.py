@@ -30,15 +30,34 @@ class WorkstationArchive:
         self.root = root.resolve()
         manifest_path = self.root / "manifest.json"
         self.db_path = self.root / "workstation.duckdb"
-        if not manifest_path.is_file() or not self.db_path.is_file():
-            raise FileNotFoundError("Development archive is not configured")
+        for path in (manifest_path, self.db_path):
+            if not path.is_file() or not path.resolve().is_relative_to(self.root):
+                raise FileNotFoundError("Development archive is not configured")
         self.manifest = json.loads(manifest_path.read_text())
-        if self.manifest.get("version") != MANIFEST_VERSION:
+        if not isinstance(self.manifest, dict) or self.manifest.get("version") != MANIFEST_VERSION:
             raise ValueError("Unsupported development archive version")
-        self.races = {
-            (row["season"], row["round_number"]): row for row in self.manifest["races"]
-            if permitted_race(row["season"], row["round_number"])
-        }
+        entries = self.manifest.get("races")
+        if not isinstance(entries, list):
+            raise ValueError("Invalid development race catalogue")
+        self.races = {}
+        for row in entries:
+            if not isinstance(row, dict):
+                raise ValueError("Invalid development race entry")
+            season, round_number = row.get("season"), row.get("round_number")
+            if type(season) is not int or type(round_number) is not int:
+                raise ValueError("Invalid development race identity")
+            key = (season, round_number)
+            if not permitted_race(*key):
+                continue
+            sessions = row.get("telemetry_sessions", [])
+            if not isinstance(sessions, list) or any(
+                not isinstance(session, str) or session not in ("R", "Q", "S", "SQ", "FP1", "FP2", "FP3")
+                for session in sessions
+            ):
+                raise ValueError("Invalid development session catalogue")
+            if key in self.races:
+                raise ValueError("Duplicate development race identity")
+            self.races[key] = row
 
     def query(self, sql, params=()):
         with closing(duckdb.connect(str(self.db_path), read_only=True)) as connection:

@@ -65,8 +65,10 @@ def list_races():
     store = archive()
     return {"scope": "Development archive", "races": [
         {**{k: v for k, v in race.items() if k != "registration"},
-         "has_geometry": bool(race["registration"])}
-        for race in store.races.values()
+         "has_geometry": bool(race.get("registration")),
+         "telemetry_sessions": [session for session in dict.fromkeys(race.get("telemetry_sessions", []))
+                                if store.partition(season, round_number, session)]}
+        for (season, round_number), race in store.races.items()
     ]}
 
 
