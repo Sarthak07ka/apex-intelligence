@@ -173,3 +173,9 @@
   @keyframes desk-tab-enter { from { transform:scaleX(.22); opacity:.45; } to { transform:scaleX(1); opacity:1; } }
   @keyframes desk-driver-focus { from { transform:scale(.65); opacity:1; } to { transform:scale(1); opacity:.6; } }
 }
+
+.desk-corner-fact { margin-block:12px; padding:13px; border-inline-start:3px solid var(--desk-accent); background:var(--desk-fill); }
+.desk-corner-fact h3,.desk-corner-fact p { margin:0 0 6px; }
+@media(prefers-reduced-motion:no-preference) {
+  .desk-corner-fact { animation:desk-event-reveal 220ms ease-out both; }
+}

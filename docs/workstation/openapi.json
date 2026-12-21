@@ -568,6 +568,66 @@
                 }
             }
         },
+        "/api/v1/workstation/races/{season}/{round_number}/corner-history": {
+            "get": {
+                "tags": [
+                    "workstation"
+                ],
+                "summary": "Corner History",
+                "operationId": "corner_history_api_v1_workstation_races__season___round_number__corner_history_get",
+                "parameters": [
+                    {
+                        "name": "season",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "title": "Season"
+                        }
+                    },
+                    {
+                        "name": "round_number",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "title": "Round Number"
+                        }
+                    },
+                    {
+                        "name": "corner",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 99,
+                            "minimum": 1,
+                            "title": "Corner"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful Response",
+                        "content": {
+                            "application/json": {
+                                "schema": {}
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HTTPValidationError"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/workstation/research/encounters": {
             "get": {
                 "tags": [

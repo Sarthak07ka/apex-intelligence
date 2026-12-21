@@ -188,3 +188,23 @@ def test_catalogue_rejects_duplicate_identity_and_reports_only_existing_files(tm
         assert client.get(route).status_code == 503
         manifest.write_text("[]")
         assert client.get(route).status_code == 503
+
+
+def test_corner_history_excludes_other_layouts_and_keeps_unmapped_counts(tmp_path, monkeypatch):
+    def race(year, round_, layout):
+        return {"season": year, "round_number": round_, "circuit_id": "example",
+                "registration": {"layout": layout, "geometrySource": "fixture", "corners": [{"number": 8}]}}
+    (tmp_path / "manifest.json").write_text(json.dumps({"version": 1, "races": [
+        race(2024, 1, "A"), race(2025, 1, "A"), race(2023, 1, "B"), race(2025, 23, "A"),
+    ]}))
+    with duckdb.connect(str(tmp_path / "workstation.duckdb")) as db:
+        db.execute("""CREATE TABLE overtakes (season INT, round_number INT, completion_corner INT, is_genuine_on_track BOOL);
+        INSERT INTO overtakes VALUES (2024,1,8,true), (2024,1,NULL,true), (2025,1,9,true),
+            (2025,1,8,false), (2023,1,8,true), (2025,23,8,true);""")
+    monkeypatch.setattr(settings, "apex_workstation_dir", tmp_path)
+    with TestClient(app) as client:
+        base = "/api/v1/workstation/races/2025/1/corner-history"
+        rows = client.get(base + "?corner=8").json()["races"]
+        assert [(r["season"], r["detected"], r["mapped"], r["at_turn"]) for r in rows] == [
+            (2024, 2, 1, 1), (2025, 1, 1, 0)]
+        assert client.get(base + "?corner=7").json()["races"] == []

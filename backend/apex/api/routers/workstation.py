@@ -321,6 +321,33 @@ def corner_evidence(season: int, round_number: int):
     return {"rows": totals, "provenance": "Archived classifications with inferred corner assignments."}
 
 
+@router.get("/races/{season}/{round_number}/corner-history")
+def corner_history(season: int, round_number: int, corner: Annotated[int, Query(ge=1, le=99)]):
+    store, race = race_archive(season, round_number)
+    registration = race.get("registration") or {}
+    layout = registration.get("layout")
+    circuit = race.get("circuit_id")
+    eligible = []
+    for (year, round_), other in store.races.items():
+        geometry = other.get("registration") or {}
+        if (layout and circuit and other.get("circuit_id") == circuit
+                and geometry.get("layout") == layout
+                and geometry.get("geometrySource") == registration.get("geometrySource")
+                and sum(point.get("number") == corner for point in geometry.get("corners", [])) == 1):
+            eligible.append((year, round_))
+    rows = []
+    for year, round_ in sorted(eligible):
+        counts = store.query("""
+            SELECT count(*) AS detected,
+                   count(*) FILTER (WHERE completion_corner IS NOT NULL) AS mapped,
+                   count(*) FILTER (WHERE completion_corner = ?) AS at_turn
+            FROM overtakes WHERE season = ? AND round_number = ? AND is_genuine_on_track
+        """, [corner, year, round_])[0]
+        rows.append({"season": year, "round_number": round_, **counts})
+    return {"layout": layout, "corner": corner, "races": rows,
+            "source": "Archived on-track detector records with inferred pass completion locations."}
+
+
 @router.get("/research/encounters")
 def encounter_research(
     season: Annotated[int | None, Query(ge=2022, le=2025)] = None,

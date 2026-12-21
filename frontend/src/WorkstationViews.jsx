@@ -157,6 +157,12 @@ export function Circuit({race,data,session,onAnalysis,initialCorner,onCorner}) {
   const [layer,setLayer] = useState('route');
   const registration = data.registration;
   const evidence = useWorkstation(registration ? racePath(race)+'/corner-evidence' : null);
+  const history = useWorkstation(registration && corner
+    ? `${racePath(race)}/corner-history?corner=${parseInt(corner,10)}` : null);
+  const historical = history.data?.races ?? [];
+  const mappedRaces = historical.filter(row=>row.mapped>0);
+  const recordedPasses = mappedRaces.reduce((sum,row)=>sum+row.at_turn,0);
+  const unmappedPasses = historical.reduce((sum,row)=>sum+row.detected-row.mapped,0);
   const records = (evidence.data?.rows ?? []).filter(item => item.layer === layer);
   function uniqueAnchor(number) {
     return number != null && registration?.corners.filter(item=>item.number===number).length===1;
@@ -191,6 +197,16 @@ export function Circuit({race,data,session,onAnalysis,initialCorner,onCorner}) {
         <div className="desk-panel-title"><h2>{corner ? `Turn ${corner}` : 'Corner anchors'}</h2></div>
         <p>{registration ? 'Select a registered anchor to open the matching vicinity in lap comparison. Event overlays use inferred assignments and archive classifications.'
           : 'This race season has no eligible registration. Lap comparison can still show archived driver locations in provider coordinates.'}</p>
+        {corner && <section className="desk-corner-fact" aria-label="Historical corner fact" key={corner}>
+          <h3>Turn {corner} in the archive</h3>
+          {mappedRaces.length ? <><p><strong>{recordedPasses === 0 ? 'No mapped passes finish here' :
+            `${recordedPasses} detected ${recordedPasses===1?'pass finishes':'passes finish'} here`}</strong></p>
+            <p>{mappedRaces.length} of {historical.length} matching-layout races have mapped pass records
+              ({[...new Set(mappedRaces.map(row=>row.season))].join(', ')}).
+              {unmappedPasses>0 && ` ${unmappedPasses} detected passes lack a mapped finish.`}
+              {' '}Locations are inferred.</p></>
+            : <p>{history.error || (history.loading?'Checking matching layouts…':'Mapped pass coverage is unavailable for this turn.')}</p>}
+        </section>}
         {counts && corner && <dl className="desk-facts"><div><dt>{cornerLayers[layer]}</dt><dd>{
           !uniqueAnchor(parseInt(corner,10)) ? 'Assignment ambiguous'
             : counts.has(parseInt(corner,10)) ? `${counts.get(parseInt(corner,10))} archived records`
