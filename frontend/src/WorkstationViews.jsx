@@ -122,7 +122,7 @@ function Projection({registration, bounds, points = [], selectedCorner = '', cou
       <path d="M25 0H0V25" fill="none" stroke="#6e89a6" opacity=".18"/></pattern></defs>
     <rect width="720" height="390" fill={`url(#${grid})`}/>
     <g className="desk-projection-plane" style={{transform:p?`translate(${360-1.6*p[0]}px,${195-1.6*p[1]}px) scale(1.6)`:'none'}}>
-    {geometry.length > 0 && <polyline className="rl-route" points={geometry.map(point => xy(point).join(',')).join(' ')}/>}
+    {geometry.length > 0 && <polyline className="rl-route" pathLength="1" points={geometry.map(point => xy(point).join(',')).join(' ')}/>}
     {registration?.corners.map(corner => {
       const name = `${corner.number}${corner.letter || ''}`;
       const [x,y] = xy(corner);
@@ -143,7 +143,7 @@ function Projection({registration, bounds, points = [], selectedCorner = '', cou
         <title>{point.driver} · {clock(point.t)} · {point.source || 'Source unavailable'}</title>
         <circle r={point.selected ? 7 : 4.5} fill={point.selected ? '#f4bc79' : '#77e2cb'}
           stroke={point.source === 'interpolation' ? '#fff' : '#111924'} strokeWidth="1.4"/>
-        {point.selected && <text x="10" y="-6">{point.driver}</text>}
+        {point.selected && <><circle r="10" className="desk-location-ring" aria-hidden="true"/><text x="10" y="-6">{point.driver}</text></>}
       </g>;
     })}
     </g>

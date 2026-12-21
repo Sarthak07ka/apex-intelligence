@@ -146,3 +146,30 @@
     to { opacity:1; transform:none; }
   }
 }
+
+.desk-location-ring { fill:none; stroke:var(--desk-map-ink); stroke-width:1; opacity:.6; pointer-events:none; }
+
+@media (prefers-reduced-motion:no-preference) {
+  .desk-race-feature-copy > * { animation:desk-briefing-in 480ms cubic-bezier(.2,.75,.25,1) both; }
+  .desk-race-feature-copy > strong { animation-delay:80ms; }
+  .desk-race-feature-copy > span { animation-delay:130ms; }
+  .desk-race-feature-copy > dl { animation-delay:175ms; }
+  .desk-race-feature-copy > .desk-feature-actions { animation-delay:220ms; }
+  .desk-race-feature-map .rl-route { animation:desk-route-draw 900ms cubic-bezier(.35,.1,.24,1) 100ms both; }
+  .desk-race-story > article { animation:desk-briefing-in 440ms ease-out 110ms both; }
+  .desk-race-story > article + article { animation-delay:190ms; }
+  .desk-section-nav button[aria-current=page]::after { animation:desk-tab-enter 240ms cubic-bezier(.2,.75,.25,1) both; transform-origin:left; }
+  .desk-action, .desk-domains button, .desk-event-list button { transition:background-color 160ms ease, border-color 160ms ease, transform 160ms ease; }
+  @media (hover:hover) {
+    .desk-action:hover:not(:disabled), .desk-domains button:hover { transform:translateY(-2px); }
+    .desk-action:active:not(:disabled) { transform:translateY(0); }
+  }
+  .desk-location-ring { transform-box:fill-box; transform-origin:center; animation:desk-driver-focus 520ms ease-out both; }
+  @keyframes desk-briefing-in { from { opacity:0; transform:translateY(13px); } to { opacity:1; transform:none; } }
+  @keyframes desk-route-draw {
+    from { stroke-dasharray:1 1; stroke-dashoffset:1; opacity:.4; }
+    to { stroke-dasharray:1 1; stroke-dashoffset:0; opacity:1; }
+  }
+  @keyframes desk-tab-enter { from { transform:scaleX(.22); opacity:.45; } to { transform:scaleX(1); opacity:1; } }
+  @keyframes desk-driver-focus { from { transform:scale(.65); opacity:1; } to { transform:scale(1); opacity:.6; } }
+}
