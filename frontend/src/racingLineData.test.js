@@ -24,3 +24,13 @@ test('derived acceleration leaves a gap across missing speed and irregular sampl
     [12.2,220,2,2,180],[12.5,237,2,2,null],[12.8,251,2,2,200]];
   assert.deepEqual(prepareTrace({rows}).samples.map(row=>row.acceleration),[null,10,null,null,null,null]);
 });
+
+test('trace preparation orders observations, collapses exact duplicates and drops conflicting timestamps', () => {
+  const first = [10,100,1,2,180];
+  const rows = [[11.4,180,6,7,200],first,[11,140,4,5,170],first,[11,140,9,5,170]];
+  for (const input of [rows,[...rows].reverse()]) {
+    const {samples} = prepareTrace({rows:input});
+    assert.deepEqual(samples.map(({t,d,x})=>[t,d,x]),[[0,0,1],[11.4-10,80,6]]);
+    assert.equal(elapsedAt(samples,40),null);
+  }
+});

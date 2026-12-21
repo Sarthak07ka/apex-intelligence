@@ -1,21 +1,36 @@
 export const finite = Number.isFinite;
-export const connected = (a, b) => a && b && b.t > a.t && b.t - a.t <= 1.5
+export const connected = (a, b) => a && b && !b.breakBefore && b.t > a.t && b.t - a.t <= 1.5
   && b.d > a.d && b.d - a.d <= 130;
 
 export function prepareTrace(trace) {
-  const first = trace.rows.find(row => finite(row[0]) && finite(row[1]));
+  const byTime = new Map();
+  for (const row of trace.rows) {
+    if (!finite(row[0]) || !finite(row[1])) continue;
+    if (!byTime.has(row[0])) byTime.set(row[0],row);
+    else {
+      const previous = byTime.get(row[0]);
+      if (previous && (previous.length !== row.length || previous.some((value,index)=>!Object.is(value,row[index])))) {
+        byTime.set(row[0],null);
+      }
+    }
+  }
+  const rows = [...byTime.entries()].sort((a,b)=>a[0]-b[0]).map(([,row])=>row);
+  const first = rows.find(Boolean);
   const samples = [];
-  if (first) for (const [time, distance, x, y, speed, throttle, brake, source] of trace.rows) {
-    if (!finite(time) || !finite(distance)) continue;
+  let breakBefore = false;
+  if (first) for (const row of rows) {
+    if (!row) {breakBefore = true; continue;}
+    const [time,distance,x,y,speed,throttle,brake,source] = row;
     const d = distance - first[1];
     const t = time - first[0];
     const previous = samples.at(-1);
     if (previous && (d <= previous.d || t <= previous.t)) continue;
-    const sample = {d, t, x, y, speed, throttle, brake: typeof brake === 'boolean' ? Number(brake) : null, source};
+    const sample = {d, t, x, y, speed, throttle, brake: typeof brake === 'boolean' ? Number(brake) : null, source, breakBefore};
     const interval = previous ? t-previous.t : null;
     sample.acceleration = connected(previous,sample) && interval>=.10 && finite(speed) && finite(previous.speed)
       ? (speed-previous.speed)/3.6/interval : null;
     samples.push(sample);
+    breakBefore = false;
   }
   return {...trace, samples};
 }

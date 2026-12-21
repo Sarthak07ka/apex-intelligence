@@ -18,6 +18,7 @@ export default function OriginCoverage({race,onRace}) {
     assigned:totals.assigned+(row.counts?.with_origin ?? 0),
     encountered:totals.encountered+(row.counts?.encountered ?? 0),
   }),{catalogued:0,assigned:0,encountered:0,passes:0,defences:0,mappedPasses:0,mappedDefences:0});
+  const percent = (numerator,denominator) => denominator ? `${(100*numerator/denominator).toFixed(1)}%` : 'Unavailable';
   return <>
     <ViewTitle title="Encounter origin coverage" tag="Descriptive research">How often the detector stored a corner of origin</ViewTitle>
     <section className="desk-panel session-evidence">
@@ -30,6 +31,10 @@ export default function OriginCoverage({race,onRace}) {
           {' '}· {counts.catalogued} of {data.races.length} races have detector records</span>}
       </div>
       {mode!=='explorer' && counts && <p className="desk-footnote">Origin recorded for {counts.mappedPasses} of {counts.passes} detector passes and {counts.mappedDefences} of {counts.defences} retained positions. Different coverage can bias comparisons restricted to mapped records.</p>}
+      {mode!=='explorer' && counts && <dl className="desk-facts">
+        <div><dt>All resolved detector records</dt><dd>{percent(counts.passes,counts.passes+counts.defences)}</dd></div>
+        <div><dt>Resolved records with an origin</dt><dd>{percent(counts.mappedPasses,counts.mappedPasses+counts.mappedDefences)}</dd></div>
+      </dl>}
       {data?.races.length ? <div className="desk-table-scroll"><table className="desk-table">
         <thead><tr><th>Race</th><th>Encounters with an origin</th><th>Layout availability</th>
           {mode!=='explorer' && <th>Passes / resolved detector records</th>}</tr></thead>

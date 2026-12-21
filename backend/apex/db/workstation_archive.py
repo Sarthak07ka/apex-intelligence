@@ -31,7 +31,9 @@ class WorkstationArchive:
         manifest_path = self.root / "manifest.json"
         self.db_path = self.root / "workstation.duckdb"
         for path in (manifest_path, self.db_path):
-            if not path.is_file() or not path.resolve().is_relative_to(self.root):
+            if not path.resolve().is_relative_to(self.root):
+                raise ValueError("Workstation archive file resolves outside the isolated snapshot")
+            if not path.is_file():
                 raise FileNotFoundError("Development archive is not configured")
         self.manifest = json.loads(manifest_path.read_text())
         if not isinstance(self.manifest, dict) or self.manifest.get("version") != MANIFEST_VERSION:
