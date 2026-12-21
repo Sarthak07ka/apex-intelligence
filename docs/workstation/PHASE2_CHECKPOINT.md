@@ -49,3 +49,7 @@ The [coverage methodology](PHASE2_COVERAGE.md), [scientific and prospective cont
 ## Verification evidence
 
 The candidate passed 129 isolated backend tests, 29 frontend tests, 54 Chromium checks across 32 workspaces, and nine WebKit mobile checks. Chromium captured 1280 × 800, 1440 × 900, 1920 × 1080 and 390 × 844 views. The candidate was responsive under reduced motion in WebKit. The production JavaScript entry was 101.83 kB gzip. The browser timing log reports single-run local measurements, including local API fetching. Dependency deprecation warnings from existing scientific tests remain.
+
+### Follow-up on mapped encounter selection
+
+Scope is the existing 2022–2024 development study. The detector recorded an origin for 0 of 605 passes and 0 of 1,331 retained positions in 2022, 752 of 756 passes and 1,538 of 1,577 retained positions in 2023, and 602 of 604 passes and 1,447 of 1,475 retained positions in 2024. Origins were more frequently recorded for converted events in both years with origin coverage. Restricting the study to mapped records therefore changes the observed outcome mix. This is a missingness diagnostic using detector classes. Location validity, opportunity exposure and causal effects require separate evidence.

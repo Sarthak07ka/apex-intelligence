@@ -387,12 +387,12 @@ export function Racecraft({race,kind='control',eventId,eventPage,onEvent,onRepla
         {mode==='explorer' && <GuideButton topic={kind==='passes'?'pass':kind==='encounters'?'encounter':kind==='control'?'raceControl':'incident'}>
           How to read this event
         </GuideButton>}
-        <ArchiveEvidenceGraph record={picked}/>
+        <div key={pickedId} className="desk-event-reveal"><ArchiveEvidenceGraph record={picked}/></div>
         <div className="desk-pills">
-          {Number.isFinite(picked.event_time_s) && <button onClick={() => onReplay({time:picked.event_time_s,driver:picked.attacker || picked.driver_code,event:pickedId,eventPage:offset})}>Open replay <ArrowUpRight size={14}/></button>}
+          {Number.isFinite(picked.event_time_s) && picked.event_time_s >= 0 && <button onClick={() => onReplay({time:picked.event_time_s,driver:picked.attacker || picked.driver_code,event:pickedId,eventPage:offset})}>Open replay <ArrowUpRight size={14}/></button>}
           {picked.attacker && (picked.lap_number || picked.lap_start) && <button onClick={() => onAnalysis({
             lap:`${picked.attacker}-${picked.lap_number || picked.lap_start}`,
-            lapB:picked.defender ? `${picked.defender}-${picked.lap_number || picked.lap_start}` : '',
+            lapB:/^[A-Z0-9]{2,5}$/.test(picked.defender ?? '') && picked.defender !== picked.attacker ? `${picked.defender}-${picked.lap_number || picked.lap_start}` : '',
             driver:picked.attacker,event:pickedId,eventPage:offset,
           })}>
             Compare event lap <ArrowUpRight size={14}/></button>}

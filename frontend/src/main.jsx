@@ -23,6 +23,12 @@ const ProspectiveReadiness = lazy(()=>import('./ProspectiveReadiness.jsx'));
 const OriginCoverage = lazy(()=>import('./OriginCoverage.jsx'));
 
 const domainIcons = {command:Flag,track:Activity,field:UsersRound,racecraft:Layers3,tyres:Timer,strategy:Workflow,predictive:CircleGauge,research:FlaskConical};
+const eventMatchesCollection = (event,kind) => Boolean(event && (
+  event.startsWith(kind+':') ||
+  (kind==='passes' && event.startsWith('OVT-')) ||
+  (kind==='encounters' && event.startsWith('ENC-')) ||
+  (kind==='incidents' && event.startsWith('INC-'))
+));
 const raceKey = race => `${race.season}-${race.round_number}`;
 const EXTRACT = 'extract';
 const sessionNames = {R:'Race',Q:'Qualifying',S:'Sprint',SQ:'Sprint qualifying',FP1:'Practice 1',FP2:'Practice 2',FP3:'Practice 3'};
@@ -111,7 +117,8 @@ function Workstation() {
     const destination = findRoute(nextDomain,nextSection);
     const {session:nextSession,...selection} = options;
     const nextContext = {...context,...selection};
-    if (state.domain === 'racecraft' && destination.domain === 'racecraft' && state.id !== destination.id) {
+    if (destination.domain === 'racecraft' && !Object.hasOwn(selection,'event')
+      && !eventMatchesCollection(nextContext.event,destination.kind)) {
       delete nextContext.event; delete nextContext.eventPage;
     }
     change({...state,...destination,race:race ? raceKey(race) : choice,

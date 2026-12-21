@@ -168,6 +168,8 @@ def test_origin_coverage_distinguishes_missing_origin_from_missing_encounters(tm
         rows = client.get(path + "?season=2022").json()["races"]
         assert rows[0]["has_layout"]
         assert rows[0]["counts"]["with_origin"] == 0 and rows[0]["counts"]["encountered"] == 2
+        assert rows[0]["counts"]["converted_with_origin"] == 0
+        assert rows[0]["counts"]["defended_with_origin"] == 0
         assert rows[1]["counts"] is None
         assert len(rows) == 2
         assert client.get(path + "?season=2025").status_code == 422

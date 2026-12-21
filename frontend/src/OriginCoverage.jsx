@@ -11,9 +11,13 @@ export default function OriginCoverage({race,onRace}) {
   const {data,error} = useWorkstation(`/research/origin-coverage?season=${season}`);
   const counts = data?.races.reduce((totals,row)=>({
     catalogued:totals.catalogued+Boolean(row.counts),
+    passes:totals.passes+(row.counts?.converted ?? 0),
+    defences:totals.defences+((row.counts?.resolved ?? 0)-(row.counts?.converted ?? 0)),
+    mappedPasses:totals.mappedPasses+(row.counts?.converted_with_origin ?? 0),
+    mappedDefences:totals.mappedDefences+(row.counts?.defended_with_origin ?? 0),
     assigned:totals.assigned+(row.counts?.with_origin ?? 0),
     encountered:totals.encountered+(row.counts?.encountered ?? 0),
-  }),{catalogued:0,assigned:0,encountered:0});
+  }),{catalogued:0,assigned:0,encountered:0,passes:0,defences:0,mappedPasses:0,mappedDefences:0});
   return <>
     <ViewTitle title="Encounter origin coverage" tag="Descriptive research">How often the detector stored a corner of origin</ViewTitle>
     <section className="desk-panel session-evidence">
@@ -25,6 +29,7 @@ export default function OriginCoverage({race,onRace}) {
         {counts && <span>{counts.assigned.toLocaleString()} of {counts.encountered.toLocaleString()} stored encounters have an origin marker
           {' '}· {counts.catalogued} of {data.races.length} races have detector records</span>}
       </div>
+      {mode!=='explorer' && counts && <p className="desk-footnote">Origin recorded for {counts.mappedPasses} of {counts.passes} detector passes and {counts.mappedDefences} of {counts.defences} retained positions. Different coverage can bias comparisons restricted to mapped records.</p>}
       {data?.races.length ? <div className="desk-table-scroll"><table className="desk-table">
         <thead><tr><th>Race</th><th>Encounters with an origin</th><th>Layout availability</th>
           {mode!=='explorer' && <th>Passes / resolved detector records</th>}</tr></thead>

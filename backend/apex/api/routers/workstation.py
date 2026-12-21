@@ -356,7 +356,9 @@ def origin_coverage(season: Annotated[int, Query(ge=2022, le=2024)] = 2024):
                count(*) AS encountered,
                count(*) FILTER (WHERE origin_corner IS NOT NULL) AS with_origin,
                count(*) FILTER (WHERE event_class IN ('CONVERTED_PASS','SUCCESSFUL_DEFENCE')) AS resolved,
-               count(*) FILTER (WHERE event_class = 'CONVERTED_PASS') AS converted
+               count(*) FILTER (WHERE event_class = 'CONVERTED_PASS') AS converted,
+               count(*) FILTER (WHERE event_class = 'CONVERTED_PASS' AND origin_corner IS NOT NULL) AS converted_with_origin,
+               count(*) FILTER (WHERE event_class = 'SUCCESSFUL_DEFENCE' AND origin_corner IS NOT NULL) AS defended_with_origin
         FROM competitive_encounters WHERE season = ? AND round_number IN (SELECT unnest(?::INTEGER[]))
         GROUP BY round_number ORDER BY round_number
         """, [season, list(races)])
