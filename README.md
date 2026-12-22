@@ -37,13 +37,14 @@ python backend/scripts/run_research.py
 ```
 
 ### 3. Start Backend & Frontend
-```bash
-# Terminal 1: FastAPI + WebSocket/SSE server
-uvicorn apex.api.main:app --app-dir backend --host 127.0.0.1 --port 8000
 
-# Terminal 2: React + TypeScript + Vite workstation
-cd frontend && npm ci && npm run dev
+```bash
+npm --prefix frontend ci
+./scripts/start_dev.sh
 ```
+
+Open `http://127.0.0.1:5173`. If a development port is already in use, set
+`APEX_DEV_BACKEND_PORT` or `APEX_DEV_FRONTEND_PORT` before running the script.
 
 ### 4. Run Automated Tests & Benchmarks
 ```bash
