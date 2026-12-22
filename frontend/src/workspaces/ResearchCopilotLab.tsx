@@ -16,49 +16,79 @@ export const ResearchCopilotLab: React.FC = () => {
   // Copilot
   const [question, setQuestion] = useState("Compare VER defensive effectiveness and overtake evidence");
   const [copilotRes, setCopilotRes] = useState<any>(null);
+  const [copilotErr, setCopilotErr] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
 
   // Custom Query Builder
   const [qDataset, setQDataset] = useState<"encounters" | "overtakes" | "incidents">("encounters");
   const [qDriver, setQDriver] = useState("");
   const [qResult, setQResult] = useState<any>(null);
+  const [qLoading, setQLoading] = useState(false);
+  const [qErr, setQErr] = useState<string | null>(null);
   const nav = useNavigate();
 
   useEffect(() => {
-    apiGet("/research/findings")
+    const ctrl = new AbortController();
+    apiGet("/research/findings", ctrl.signal)
       .then((res) => {
         const list = (res.findings || []).slice().sort((a: ResearchFinding, b: ResearchFinding) => a.finding_id.localeCompare(b.finding_id));
         setFindings(list);
         if (list.length > 0) setSelectedFinding(list[0]);
       })
       .catch(() => {});
+    return () => ctrl.abort();
   }, []);
 
   useEffect(() => {
-    if (!selectedFinding) return;
-    apiGet(`/research/findings/${selectedFinding.finding_id}/graph`)
+    if (!selectedFinding) {
+      setGraph(null);
+      return;
+    }
+    const ctrl = new AbortController();
+    apiGet(`/research/findings/${encodeURIComponent(selectedFinding.finding_id)}/graph`, ctrl.signal)
       .then(setGraph)
-      .catch(() => setGraph(null));
+      .catch((e) => {
+        if (e?.name !== "AbortError") setGraph(null);
+      });
+    return () => ctrl.abort();
   }, [selectedFinding?.finding_id]);
 
   const askCopilot = () => {
     if (!question.trim()) return;
     setAsking(true);
+    setCopilotErr(null);
     apiPost("/research/copilot", {
-      question,
-      context: { season, round_number: roundNumber, driver_code: selectedDriver, circuit_id: selectedCircuitId },
+      question: question.trim(),
+      context: {
+        ...(season != null ? { season } : {}),
+        ...(roundNumber != null ? { round_number: roundNumber } : {}),
+        ...(selectedDriver ? { driver_code: selectedDriver } : {}),
+        ...(selectedCircuitId ? { circuit_id: selectedCircuitId } : {}),
+      },
     })
       .then(setCopilotRes)
+      .catch((e) => {
+        setCopilotRes(null);
+        setCopilotErr(e?.message || "Copilot request failed");
+      })
       .finally(() => setAsking(false));
   };
 
   const runCustomQuery = () => {
+    setQLoading(true);
+    setQErr(null);
     apiPost("/research/query", {
       dataset: qDataset,
-      season: season || null,
-      driver: qDriver.trim() || null,
+      season: season ?? null,
+      driver: qDriver.trim().toUpperCase() || null,
       limit: 50,
-    }).then(setQResult);
+    })
+      .then(setQResult)
+      .catch((e) => {
+        setQResult(null);
+        setQErr(e?.message || "Query execution failed");
+      })
+      .finally(() => setQLoading(false));
   };
 
   return (
@@ -89,6 +119,10 @@ export const ResearchCopilotLab: React.FC = () => {
             <Send className="w-3.5 h-3.5" /> {asking ? "Querying..." : "Ask Copilot"}
           </button>
         </div>
+
+        {copilotErr && (
+          <div className="apex-well p-3 border-[#EF4444]/40 text-xs text-[#F87171]">{copilotErr}</div>
+        )}
 
         {copilotRes && (
           <div className="apex-well p-3.5 space-y-2.5 text-xs">
@@ -205,19 +239,26 @@ export const ResearchCopilotLab: React.FC = () => {
             />
             <button
               onClick={runCustomQuery}
-              className="px-3 py-1 rounded bg-[#141920] border border-[#00D2BE]/40 text-[#00D2BE] text-xs font-mono-num"
+              disabled={qLoading}
+              className="px-3 py-1 rounded bg-[#141920] border border-[#00D2BE]/40 text-[#00D2BE] text-xs font-mono-num disabled:opacity-50"
             >
-              Run Query
+              {qLoading ? "Running..." : "Run Query"}
             </button>
           </div>
         </div>
+        {qErr && (
+          <div className="apex-well p-3 border-[#EF4444]/40 text-xs text-[#F87171]">{qErr}</div>
+        )}
         {qResult && (
           <div className="apex-well p-3 text-xs font-mono-num space-y-2">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <div className="text-[#00D2BE]">
-                Sample size: {qResult.summary?.sample_size ?? 0} ·{" "}
-                {qResult.summary?.conversion_rate !== undefined && qResult.summary?.conversion_rate !== null
-                  ? `Conversion: ${(qResult.summary.conversion_rate * 100).toFixed(1)}%`
+                Sample size: {qResult.summary?.sample_size ?? 0}
+                {qResult.summary?.conversion_rate != null
+                  ? ` · Conversion: ${(qResult.summary.conversion_rate * 100).toFixed(1)}%`
+                  : ""}
+                {qResult.summary?.genuine_count != null
+                  ? ` · Genuine: ${qResult.summary.genuine_count}`
                   : ""}
               </div>
               <button
@@ -235,6 +276,42 @@ export const ResearchCopilotLab: React.FC = () => {
                 Export Reproducible JSON
               </button>
             </div>
+            {(qResult.rows || []).length > 0 ? (
+              <div className="max-h-56 overflow-auto apex-scrollbar border border-[#1E2631] rounded">
+                <table className="w-full text-[11px]">
+                  <thead className="bg-[#080A0D] text-[#64748B] uppercase">
+                    <tr>
+                      <th className="px-2 py-1.5 text-left">Race</th>
+                      <th className="px-2 py-1.5 text-left">Driver(s)</th>
+                      <th className="px-2 py-1.5 text-left">Lap</th>
+                      <th className="px-2 py-1.5 text-left">Class / Type</th>
+                      <th className="px-2 py-1.5 text-right">Conf</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#1E2631]/60">
+                    {qResult.rows.slice(0, 25).map((row: any, idx: number) => (
+                      <tr key={row.encounter_id || row.overtake_id || row.incident_id || idx} className="hover:bg-[#141920]/60">
+                        <td className="px-2 py-1 text-[#CBD5E1] whitespace-nowrap">
+                          {row.season} R{String(row.round_number).padStart(2, "0")} {row.race_name || ""}
+                        </td>
+                        <td className="px-2 py-1 text-[#00D2BE]">
+                          {row.attacker && row.defender ? `${row.attacker} vs ${row.defender}` : row.driver_code || "--"}
+                        </td>
+                        <td className="px-2 py-1 text-[#94A3B8]">
+                          {row.lap_start != null ? `L${row.lap_start}–${row.lap_end ?? row.lap_start}` : row.lap_number != null ? `L${row.lap_number}` : "--"}
+                        </td>
+                        <td className="px-2 py-1 text-[#EDF2F7]">{row.event_class || row.incident_type || "--"}</td>
+                        <td className="px-2 py-1 text-right text-[#94A3B8]">
+                          {row.confidence != null ? `${(Number(row.confidence) * 100).toFixed(0)}%` : "--"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="text-[#94A3B8]">No matching records for the selected filters.</div>
+            )}
             <div className="text-[#64748B]">{qResult.limitations}</div>
           </div>
         )}

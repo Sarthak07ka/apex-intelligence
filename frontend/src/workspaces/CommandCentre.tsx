@@ -13,10 +13,9 @@ export const CommandCentre: React.FC = () => {
   const [err, setErr] = useState<string | null>(null);
   const nav = useNavigate();
 
-  useEffect(() => {
-    const ctrl = new AbortController();
+  const loadOverview = (signal?: AbortSignal) => {
     setLoading(true);
-    apiGet("/overview", ctrl.signal)
+    apiGet("/overview", signal)
       .then((res) => {
         setData(res);
         setErr(null);
@@ -24,7 +23,14 @@ export const CommandCentre: React.FC = () => {
       .catch((e) => {
         if (e.name !== "AbortError") setErr(e.message || "Failed to load overview");
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (!signal?.aborted) setLoading(false);
+      });
+  };
+
+  useEffect(() => {
+    const ctrl = new AbortController();
+    loadOverview(ctrl.signal);
     return () => ctrl.abort();
   }, []);
 
@@ -33,8 +39,14 @@ export const CommandCentre: React.FC = () => {
   }
   if (err || !data) {
     return (
-      <div className="apex-panel p-6 border-[#EF4444]/40 text-xs text-[#F87171]">
-        Backend unavailable or error: {err}. Verify FastAPI server is running on port 8000.
+      <div className="apex-panel p-6 border-[#EF4444]/40 text-xs text-[#F87171] space-y-2">
+        <div>Backend unavailable or error: {err}. Verify FastAPI server is running on port 8000.</div>
+        <button
+          onClick={() => loadOverview()}
+          className="px-3 py-1 rounded bg-[#141920] border border-[#2C3746] hover:border-[#00D2BE] text-[#EDF2F7]"
+        >
+          Retry
+        </button>
       </div>
     );
   }
@@ -197,9 +209,11 @@ export const CommandCentre: React.FC = () => {
                   <div className="text-[11px] text-[#94A3B8] mt-1 flex items-center justify-between font-mono-num">
                     <span>Target: {m.target}</span>
                     <span>
-                      {m.metrics.roc_auc !== undefined
-                        ? `AUC ${m.metrics.roc_auc} · Brier ${m.metrics.brier_score}`
-                        : `MAE ${m.metrics.mae_ms} ms`}
+                      {m.metrics?.roc_auc != null
+                        ? `AUC ${m.metrics.roc_auc} · Brier ${m.metrics.brier_score ?? "--"}`
+                        : m.metrics?.mae_ms != null
+                          ? `MAE ${m.metrics.mae_ms} ms`
+                          : "Metrics pending"}
                     </span>
                   </div>
                 </div>

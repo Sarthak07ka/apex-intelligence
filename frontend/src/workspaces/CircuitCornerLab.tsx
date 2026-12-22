@@ -1,59 +1,94 @@
 import React, { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { apiGet } from "../api/client";
 import { CircuitMapCanvas } from "../components/CircuitMapCanvas";
-import { StatusBadge } from "../components/StatusBadge";
 import { useApex } from "../state/ApexContext";
 
 export const CircuitCornerLab: React.FC = () => {
   const { selectedCircuitId, setSelectedCircuitId, selectedCorner, setSelectedCorner } = useApex();
+  const nav = useNavigate();
   const [circuits, setCircuits] = useState<any[]>([]);
+  const [circuitsLoaded, setCircuitsLoaded] = useState(false);
   const [detail, setDetail] = useState<any>(null);
   const [cornerDetail, setCornerDetail] = useState<any>(null);
+  const [error, setError] = useState<string | null>(null);
   const [showHeat, setShowHeat] = useState(true);
   const [showNetwork, setShowNetwork] = useState(true);
 
   useEffect(() => {
-    apiGet("/circuits?with_geometry_only=true")
+    const ctrl = new AbortController();
+    apiGet("/circuits?with_geometry_only=true", ctrl.signal)
       .then((res) => {
         const list = res.circuits || [];
         if (list.length > 0) {
           setCircuits(list);
-          if (!list.some((c: any) => c.circuit_id === selectedCircuitId)) {
+          if (!selectedCircuitId || !list.some((c: any) => c.circuit_id === selectedCircuitId)) {
             setSelectedCircuitId(list[0].circuit_id);
           }
-        } else {
-          apiGet("/circuits").then((all) => setCircuits(all.circuits || []));
+          setCircuitsLoaded(true);
+          return;
         }
+        return apiGet("/circuits", ctrl.signal).then((all) => {
+          const allList = all.circuits || [];
+          setCircuits(allList);
+          if (allList.length > 0) {
+            if (!selectedCircuitId || !allList.some((c: any) => c.circuit_id === selectedCircuitId)) {
+              setSelectedCircuitId(allList[0].circuit_id);
+            }
+          } else {
+            setSelectedCircuitId("");
+          }
+          setCircuitsLoaded(true);
+        });
       })
-      .catch(() => {});
+      .catch((e) => {
+        if (e?.name !== "AbortError") {
+          setError(e?.message || "Failed to load circuits");
+          setCircuitsLoaded(true);
+        }
+      });
+    return () => ctrl.abort();
   }, []);
 
   useEffect(() => {
-    if (!selectedCircuitId) return;
-    const ctrl = new AbortController();
-    apiGet(`/circuits/${selectedCircuitId}`, ctrl.signal)
-      .then((res) => {
-        setDetail(res);
-        const corners = res.circuit?.corners || [];
-        if (corners.length > 0 && (!selectedCorner || !corners.some((c: any) => c.number === selectedCorner))) {
-          setSelectedCorner(corners[0].number);
-        }
-      })
-      .catch(() => {});
-    return () => ctrl.abort();
-  }, [selectedCircuitId]);
-
-  useEffect(() => {
-    if (!selectedCircuitId || !selectedCorner) {
+    if (!circuitsLoaded || !selectedCircuitId || !circuits.some((c) => c.circuit_id === selectedCircuitId)) {
+      setDetail(null);
       setCornerDetail(null);
       return;
     }
     const ctrl = new AbortController();
-    apiGet(`/circuits/${selectedCircuitId}/corners/${selectedCorner}`, ctrl.signal)
-      .then(setCornerDetail)
-      .catch(() => {});
+    setDetail(null);
+    setCornerDetail(null);
+    setError(null);
+    apiGet(`/circuits/${encodeURIComponent(selectedCircuitId)}`, ctrl.signal)
+      .then((res) => {
+        setDetail(res);
+        const corners = res.circuit?.corners || [];
+        if (corners.length > 0) {
+          setSelectedCorner(corners.some((c: any) => c.number === selectedCorner) ? selectedCorner : corners[0].number);
+        } else {
+          setSelectedCorner(null);
+        }
+      })
+      .catch((e) => {
+        if (e?.name !== "AbortError") setError(e?.message || "Failed to load circuit details");
+      });
     return () => ctrl.abort();
-  }, [selectedCircuitId, selectedCorner]);
+  }, [circuitsLoaded, circuits, selectedCircuitId]);
+
+  useEffect(() => {
+    if (!detail?.circuit?.circuit_id || !selectedCorner) {
+      setCornerDetail(null);
+      return;
+    }
+    const ctrl = new AbortController();
+    apiGet(`/circuits/${encodeURIComponent(detail.circuit.circuit_id)}/corners/${selectedCorner}`, ctrl.signal)
+      .then(setCornerDetail)
+      .catch((e) => {
+        if (e?.name !== "AbortError") setCornerDetail(null);
+      });
+    return () => ctrl.abort();
+  }, [detail?.circuit?.circuit_id, selectedCorner]);
 
   const fp = detail?.fingerprint;
   const cornerStats: any[] = detail?.corner_stats || [];
@@ -65,15 +100,17 @@ export const CircuitCornerLab: React.FC = () => {
         <div>
           <span className="apex-label">CIRCUIT INTELLIGENCE & OPPORTUNITY NETWORK</span>
           <h1 className="text-base font-semibold text-[#EDF2F7]">
-            {detail?.circuit?.circuit_name || selectedCircuitId} — Corner Investigation Studio
+            {detail?.circuit?.circuit_name || selectedCircuitId || (circuitsLoaded ? "No circuits indexed" : "Loading circuits...")} — Corner Investigation Studio
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <select
             value={selectedCircuitId}
+            disabled={circuits.length === 0}
             onChange={(e) => setSelectedCircuitId(e.target.value)}
-            className="bg-[#080A0D] border border-[#1E2631] rounded px-2.5 py-1 text-xs text-[#EDF2F7]"
+            className="bg-[#080A0D] border border-[#1E2631] rounded px-2.5 py-1 text-xs text-[#EDF2F7] disabled:opacity-60"
           >
+            {circuits.length === 0 && <option value="">No circuits available</option>}
             {circuits.map((c) => (
               <option key={c.circuit_id} value={c.circuit_id}>
                 {c.circuit_name} ({c.corner_count} corners)
@@ -98,6 +135,10 @@ export const CircuitCornerLab: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {error && (
+        <div className="apex-panel p-3 border-[#EF4444]/40 text-xs text-[#F87171]">{error}</div>
+      )}
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
         <div className="xl:col-span-7 space-y-4">
@@ -177,14 +218,18 @@ export const CircuitCornerLab: React.FC = () => {
             <div className="apex-label mb-1.5">ATTRIBUTED OVERTAKES (ORIGIN OR COMPLETION)</div>
             <div className="space-y-1.5 max-h-44 overflow-y-auto apex-scrollbar mb-3">
               {(cornerDetail?.overtakes || []).map((o: any) => (
-                <div key={o.overtake_id} className="apex-well px-2.5 py-1.5 flex items-center justify-between text-xs">
+                <button
+                  key={o.overtake_id}
+                  onClick={() => nav(`/autopsy/${encodeURIComponent(o.overtake_id)}`)}
+                  className="w-full text-left apex-well px-2.5 py-1.5 flex items-center justify-between text-xs hover:border-[#00D2BE]/50 transition-colors"
+                >
                   <span className="font-mono-num">
                     <strong className="text-[#00D2BE]">{o.attacker}</strong> &gt; {o.defender} ({o.season} R{o.round_number} L{o.lap_number})
                   </span>
                   <span className="font-mono-num text-[11px] text-[#94A3B8]">
                     Orig T{o.origin_corner ?? "?"} → T{o.completion_corner ?? "?"}
                   </span>
-                </div>
+                </button>
               ))}
               {(cornerDetail?.overtakes || []).length === 0 && (
                 <div className="text-xs text-[#64748B]">No telemetry-verified passes attributed to this corner yet.</div>

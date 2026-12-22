@@ -15,13 +15,15 @@ export const PredictiveBacktestLab: React.FC<{ defaultView?: "backtest" | "tourn
   const [prospective, setProspective] = useState<any>(null);
   const [codexHoldout, setCodexHoldout] = useState<any>(null);
   const [hashChain, setHashChain] = useState<any>(null);
+  const [btError, setBtError] = useState<string | null>(null);
 
   useEffect(() => {
     setView(defaultView);
   }, [defaultView]);
 
   useEffect(() => {
-    apiGet("/predictive/models")
+    const ctrl = new AbortController();
+    apiGet("/predictive/models", ctrl.signal)
       .then((r) => {
         const list: ModelRecord[] = r.models || [];
         setModels(list);
@@ -32,17 +34,24 @@ export const PredictiveBacktestLab: React.FC<{ defaultView?: "backtest" | "tourn
         else if (list.length > 0) setSelectedModelId(list[0].model_id);
       })
       .catch(() => {});
-    apiGet("/predictive/prospective").then(setProspective).catch(() => {});
-    apiGet("/predictive/codex-audit-holdout").then(setCodexHoldout).catch(() => {});
-    apiGet("/predictive/hash-chain").then(setHashChain).catch(() => {});
+    apiGet("/predictive/prospective", ctrl.signal).then(setProspective).catch(() => {});
+    apiGet("/predictive/codex-audit-holdout", ctrl.signal).then(setCodexHoldout).catch(() => {});
+    apiGet("/predictive/hash-chain", ctrl.signal).then(setHashChain).catch(() => {});
+    return () => ctrl.abort();
   }, []);
 
   useEffect(() => {
-    if (!season || view !== "backtest") return;
+    if (season == null || roundNumber == null || view !== "backtest") {
+      if (season == null || roundNumber == null) setBt(null);
+      return;
+    }
     const ctrl = new AbortController();
+    setBtError(null);
     apiGet(`/predictive/backtest?season=${season}&round_number=${roundNumber}&lap_number=${lap}`, ctrl.signal)
       .then(setBt)
-      .catch(() => {});
+      .catch((e) => {
+        if (e?.name !== "AbortError") setBtError(e?.message || "Failed to load backtest snapshot");
+      });
     return () => ctrl.abort();
   }, [season, roundNumber, lap, view]);
 
@@ -52,7 +61,9 @@ export const PredictiveBacktestLab: React.FC<{ defaultView?: "backtest" | "tourn
         <div>
           <span className="apex-label">ZERO-LEAKAGE FORECASTING, CALIBRATION & CHRONOLOGICAL BACKTESTING</span>
           <h1 className="text-base font-semibold text-[#EDF2F7]">
-            {view === "backtest" ? `Historical Backtesting Laboratory (${season} R${String(roundNumber).padStart(2, "0")})` : "Prediction Tournament & Model Release Gates"}
+            {view === "backtest"
+              ? `Historical Backtesting Laboratory ${season != null && roundNumber != null ? `(${season} R${String(roundNumber).padStart(2, "0")})` : "(No race selected)"}`
+              : "Prediction Tournament & Model Release Gates"}
           </h1>
         </div>
         <div className="flex items-center gap-1.5 bg-[#080A0D] p-1 rounded border border-[#1E2631]">
@@ -73,6 +84,9 @@ export const PredictiveBacktestLab: React.FC<{ defaultView?: "backtest" | "tourn
 
       {view === "backtest" ? (
         <div className="space-y-4">
+          {btError && (
+            <div className="apex-panel p-3 border-[#EF4444]/40 text-xs text-[#F87171]">{btError}</div>
+          )}
           {/* Lap Stepper */}
           <div className="apex-panel p-3.5 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
@@ -119,17 +133,23 @@ export const PredictiveBacktestLab: React.FC<{ defaultView?: "backtest" | "tourn
                         <span className="text-[#00D2BE]">{f.attacker}</span> &gt; {f.defender}
                       </td>
                       <td className="px-3 py-2 text-right text-[#94A3B8]">
-                        {f.interval_s.toFixed(2)}s ({f.closing_rate_s >= 0 ? "+" : ""}{f.closing_rate_s.toFixed(2)})
+                        {f.interval_s != null ? `${f.interval_s.toFixed(2)}s` : "--"} (
+                        {f.closing_rate_s != null
+                          ? `${f.closing_rate_s >= 0 ? "+" : ""}${f.closing_rate_s.toFixed(2)}`
+                          : "--"}
+                        )
                       </td>
-                      <td className="px-3 py-2 text-right text-[#38BDF8]">
-                        {f.abstained ? "ABSTAIN" : `${(f.predicted_prob * 100).toFixed(1)}%`}
+                      <td className="px-3 py-2 text-right text-[#38BDF8]" title={f.abstention_reason || undefined}>
+                        {f.abstained ? "ABSTAIN" : f.predicted_prob != null ? `${(f.predicted_prob * 100).toFixed(1)}%` : "--"}
                       </td>
                       <td className="px-3 py-2 text-right">
                         <span className={f.actual_overtake_3laps ? "text-[#10B981] font-bold" : "text-[#64748B]"}>
                           {f.actual_overtake_3laps ? "PASS" : "NO PASS"}
                         </span>
                       </td>
-                      <td className="px-3 py-2 text-right text-[#94A3B8]">{f.brier_score.toFixed(3)}</td>
+                      <td className="px-3 py-2 text-right text-[#94A3B8]">
+                        {f.brier_score != null ? f.brier_score.toFixed(3) : "--"}
+                      </td>
                     </tr>
                   ))}
                   {(bt?.overtake_forecasts || []).length === 0 && (
@@ -211,13 +231,13 @@ export const PredictiveBacktestLab: React.FC<{ defaultView?: "backtest" | "tourn
                       <td className="px-3 py-2 text-[#94A3B8]">{m.model_family}</td>
                       <td className="px-3 py-2"><StatusBadge status={m.stage} /></td>
                       <td className="px-3 py-2 text-right text-[#00D2BE]">
-                        {m.metrics.roc_auc !== undefined ? m.metrics.roc_auc.toFixed(4) : `${m.metrics.mae_ms} ms`}
+                        {m.metrics?.roc_auc != null ? m.metrics.roc_auc.toFixed(4) : m.metrics?.mae_ms != null ? `${m.metrics.mae_ms} ms` : "--"}
                       </td>
                       <td className="px-3 py-2 text-right">
-                        {m.metrics.brier_score !== undefined ? m.metrics.brier_score.toFixed(4) : `${m.metrics.rmse_ms} ms`}
+                        {m.metrics?.brier_score != null ? m.metrics.brier_score.toFixed(4) : m.metrics?.rmse_ms != null ? `${m.metrics.rmse_ms} ms` : "--"}
                       </td>
                       <td className="px-3 py-2 text-right text-[#94A3B8]">
-                        {m.metrics.ece !== undefined ? m.metrics.ece.toFixed(4) : `${((m.metrics.pi80_coverage || 0) * 100).toFixed(1)}%`}
+                        {m.metrics?.ece != null ? m.metrics.ece.toFixed(4) : `${((m.metrics?.pi80_coverage || 0) * 100).toFixed(1)}%`}
                       </td>
                       <td className="px-3 py-2 text-right text-[#64748B]">{m.metrics.latency_ms} ms</td>
                       <td className="px-3 py-2 text-center">
@@ -302,7 +322,7 @@ export const PredictiveBacktestLab: React.FC<{ defaultView?: "backtest" | "tourn
                 <div className="apex-well p-2.5"><div className="apex-label">LOGGED FORECASTS</div><div className="text-lg font-bold mt-0.5">{prospective.total_logged}</div></div>
                 <div className="apex-well p-2.5"><div className="apex-label">OUTCOMES SCORED</div><div className="text-lg font-bold text-[#10B981] mt-0.5">{prospective.scored_count}</div></div>
                 <div className="apex-well p-2.5"><div className="apex-label">PROSPECTIVE BRIER</div><div className="text-lg font-bold text-[#00D2BE] mt-0.5">{prospective.mean_brier_score ?? "--"}</div></div>
-                <div className="apex-well p-2.5"><div className="apex-label">ACCURACY</div><div className="text-lg font-bold mt-0.5">{prospective.threshold_accuracy !== null ? `${(prospective.threshold_accuracy * 100).toFixed(1)}%` : "--"}</div></div>
+                <div className="apex-well p-2.5"><div className="apex-label">ACCURACY</div><div className="text-lg font-bold mt-0.5">{prospective.threshold_accuracy != null ? `${(prospective.threshold_accuracy * 100).toFixed(1)}%` : "--"}</div></div>
               </div>
             </div>
           )}

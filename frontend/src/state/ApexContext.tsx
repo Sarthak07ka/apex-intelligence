@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { apiGet } from "../api/client";
 import type { OperatingMode, RaceSummary } from "../types/apex";
 
@@ -7,8 +7,8 @@ interface ApexContextValue {
   setMode: (m: OperatingMode) => void;
   season: number | null;
   setSeason: (s: number | null) => void;
-  roundNumber: number;
-  setRoundNumber: (r: number) => void;
+  roundNumber: number | null;
+  setRoundNumber: (r: number | null) => void;
   selectedDriver: string;
   setSelectedDriver: (d: string) => void;
   selectedCircuitId: string;
@@ -17,6 +17,8 @@ interface ApexContextValue {
   setSelectedCorner: (c: number | null) => void;
   races: RaceSummary[];
   telemetryRaces: RaceSummary[];
+  racesLoading: boolean;
+  racesError: string | null;
   activeRace: RaceSummary | undefined;
   refreshRaces: () => void;
   cmdOpen: boolean;
@@ -27,35 +29,60 @@ const ApexContext = createContext<ApexContextValue | null>(null);
 
 export const ApexProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [mode, setMode] = useState<OperatingMode>("HISTORICAL");
-  const [season, setSeason] = useState<number | null>(2024);
-  const [roundNumber, setRoundNumber] = useState<number>(12);
+  const [season, setSeason] = useState<number | null>(null);
+  const [roundNumber, setRoundNumber] = useState<number | null>(null);
   const [selectedDriver, setSelectedDriver] = useState<string>("VER");
-  const [selectedCircuitId, setSelectedCircuitId] = useState<string>("silverstone");
+  const [selectedCircuitId, setSelectedCircuitId] = useState<string>("");
   const [selectedCorner, setSelectedCorner] = useState<number | null>(null);
   const [races, setRaces] = useState<RaceSummary[]>([]);
+  const [racesLoading, setRacesLoading] = useState<boolean>(true);
+  const [racesError, setRacesError] = useState<string | null>(null);
   const [cmdOpen, setCmdOpen] = useState(false);
 
-  const loadRaces = () => {
+  const selectionRef = useRef({ season, roundNumber });
+  selectionRef.current = { season, roundNumber };
+  const ctrlRef = useRef<AbortController | null>(null);
+
+  const loadRaces = useCallback(() => {
+    ctrlRef.current?.abort();
     const ctrl = new AbortController();
+    ctrlRef.current = ctrl;
+    setRacesLoading(true);
     apiGet<{ races: RaceSummary[] }>("/races", ctrl.signal)
       .then((res) => {
-        setRaces(res.races || []);
-        const tel = (res.races || []).filter((r) => r.has_telemetry);
-        if (tel.length > 0) {
-          const currentExists = tel.some((r) => r.season === season && r.round_number === roundNumber);
-          if (!currentExists) {
-            setSeason(tel[0].season);
-            setRoundNumber(tel[0].round_number);
-            setSelectedCircuitId(tel[0].circuit_id);
-          }
+        const list = res.races || [];
+        setRaces(list);
+        setRacesError(null);
+        const { season: curS, roundNumber: curR } = selectionRef.current;
+        if (list.length === 0) {
+          setSeason(null);
+          setRoundNumber(null);
+          setSelectedCircuitId("");
+          return;
+        }
+        const currentExists =
+          curS !== null && curR !== null && list.some((r) => r.season === curS && r.round_number === curR);
+        if (!currentExists) {
+          const fallback = list.find((r) => r.has_telemetry) || list[0];
+          setSeason(fallback.season);
+          setRoundNumber(fallback.round_number);
+          setSelectedCircuitId(fallback.circuit_id || "");
         }
       })
-      .catch(() => {});
-  };
+      .catch((e) => {
+        if (e?.name !== "AbortError") {
+          setRacesError(e?.message || "Failed to load races");
+        }
+      })
+      .finally(() => {
+        if (!ctrl.signal.aborted) setRacesLoading(false);
+      });
+  }, []);
 
   useEffect(() => {
     loadRaces();
-  }, []);
+    return () => ctrlRef.current?.abort();
+  }, [loadRaces]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -69,7 +96,10 @@ export const ApexProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const telemetryRaces = races.filter((r) => r.has_telemetry);
-  const activeRace = races.find((r) => (season === null || r.season === season) && r.round_number === roundNumber);
+  const activeRace =
+    season !== null && roundNumber !== null
+      ? races.find((r) => r.season === season && r.round_number === roundNumber)
+      : undefined;
 
   useEffect(() => {
     if (activeRace?.circuit_id) {
@@ -94,6 +124,8 @@ export const ApexProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setSelectedCorner,
         races,
         telemetryRaces,
+        racesLoading,
+        racesError,
         activeRace,
         refreshRaces: loadRaces,
         cmdOpen,

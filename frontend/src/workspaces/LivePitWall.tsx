@@ -13,13 +13,32 @@ export const LivePitWall: React.FC = () => {
   const [speedMult, setSpeedMult] = useState<number>(25);
   const [faultOutage, setFaultOutage] = useState(false);
   const [faultDup, setFaultDup] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [wsStatus, setWsStatus] = useState<"DISCONNECTED" | "CONNECTED" | "ERROR">("DISCONNECTED");
   const wsRef = useRef<WebSocket | null>(null);
 
+  const syncFaultsFromState = (s: any) => {
+    const fi = s?.provider_health?.fault_injection;
+    if (s?.provider_health?.outage_simulated !== undefined) {
+      setFaultOutage(Boolean(s.provider_health.outage_simulated));
+    }
+    if (fi) {
+      setFaultDup((fi.duplicate_rate || 0) > 0 || (fi.out_of_order_rate || 0) > 0);
+    }
+  };
+
   useEffect(() => {
-    apiGet("/live/detect").then(setDetectInfo).catch(() => {});
-    apiGet("/live/state?tick=false").then((s) => {
-      if (s && s.mode !== "IDLE") setLiveState(s);
-    }).catch(() => {});
+    const ctrl = new AbortController();
+    apiGet("/live/detect", ctrl.signal).then(setDetectInfo).catch(() => {});
+    apiGet("/live/state?tick=false", ctrl.signal)
+      .then((s) => {
+        if (s && s.mode !== "IDLE") {
+          setLiveState(s);
+          syncFaultsFromState(s);
+        }
+      })
+      .catch(() => {});
+    return () => ctrl.abort();
   }, []);
 
   useEffect(() => {
@@ -27,18 +46,37 @@ export const LivePitWall: React.FC = () => {
     if (candidates.length > 0 && !emulRace) {
       setEmulRace(`${candidates[0].season}:${candidates[0].round_number}`);
     }
-  }, [telemetryRaces.length, races.length]);
+  }, [telemetryRaces.length, races.length, emulRace]);
 
   const connectWs = () => {
     if (wsRef.current) wsRef.current.close();
-    const ws = new WebSocket(getLiveWsUrl());
-    ws.onmessage = (ev) => {
-      try {
-        const msg = JSON.parse(ev.data);
-        if (msg.active) setLiveState(msg);
-      } catch {}
-    };
-    wsRef.current = ws;
+    try {
+      const ws = new WebSocket(getLiveWsUrl());
+      ws.onopen = () => {
+        setWsStatus("CONNECTED");
+        setError(null);
+      };
+      ws.onmessage = (ev) => {
+        try {
+          const msg = JSON.parse(ev.data);
+          if (msg.active) {
+            setLiveState(msg);
+            syncFaultsFromState(msg);
+          }
+        } catch {}
+      };
+      ws.onerror = () => {
+        setWsStatus("ERROR");
+        setError("Live WebSocket connection error. Stream updates paused.");
+      };
+      ws.onclose = () => {
+        setWsStatus((prev) => (prev === "ERROR" ? prev : "DISCONNECTED"));
+      };
+      wsRef.current = ws;
+    } catch (e: any) {
+      setWsStatus("ERROR");
+      setError(e?.message || "Unable to open WebSocket stream");
+    }
   };
 
   useEffect(() => {
@@ -49,22 +87,43 @@ export const LivePitWall: React.FC = () => {
 
   const startEmulator = () => {
     const [s, r] = emulRace.split(":").map(Number);
-    if (!s || !r) return;
-    apiPost("/live/emulator/start", { season: s, round_number: r, speed_multiplier: speedMult }).then((st) => {
-      setLiveState(st);
-      connectWs();
-    });
+    if (!s || !r) {
+      setError("Select a processed race before starting the emulator.");
+      return;
+    }
+    setError(null);
+    apiPost("/live/emulator/start", { season: s, round_number: r, speed_multiplier: speedMult })
+      .then((st) => {
+        setLiveState(st);
+        syncFaultsFromState(st);
+        connectWs();
+      })
+      .catch((e) => setError(e?.message || "Failed to start historical stream emulator"));
   };
 
   const controlEmulator = (payload: any) => {
-    apiPost("/live/emulator/control", payload).then(setLiveState);
+    setError(null);
+    apiPost("/live/emulator/control", payload)
+      .then((st) => {
+        if (st && st.active !== false) {
+          setLiveState(st);
+          syncFaultsFromState(st);
+        } else if (st?.reason) {
+          setError(st.reason);
+        }
+      })
+      .catch((e) => setError(e?.message || "Emulator control request failed"));
   };
 
   const connectOpenF1Live = () => {
-    apiPost("/live/openf1/connect?session_key=latest", {}).then((st) => {
-      setLiveState(st);
-      connectWs();
-    });
+    setError(null);
+    apiPost("/live/openf1/connect?session_key=latest", {})
+      .then((st) => {
+        setLiveState(st);
+        syncFaultsFromState(st);
+        connectWs();
+      })
+      .catch((e) => setError(e?.message || "Failed to connect to OpenF1 live feed"));
   };
 
   const candidates = telemetryRaces.length > 0 ? telemetryRaces : races.filter((r) => r.lap_rows > 0);
@@ -81,6 +140,8 @@ export const LivePitWall: React.FC = () => {
             <Radio className="w-4 h-4 text-[#EF4444]" />
             <span className="apex-label text-[#F87171]">LIVE TELEMETRY & 2027-READY STREAMING PIT WALL</span>
             {liveState?.mode && <StatusBadge status={liveState.connection_health === "HEALTHY" ? "OPERATIONAL" : "RESEARCH_ONLY"} label={`${liveState.mode} · ${liveState.connection_health}`} />}
+            {wsStatus === "CONNECTED" && <StatusBadge status="VALIDATED" label="WS LIVE" />}
+            {wsStatus === "ERROR" && <StatusBadge status="UNAVAILABLE" label="WS ERROR" />}
           </div>
           <h1 className="text-base font-semibold text-[#EDF2F7] mt-0.5">
             {liveState?.session?.race_name
@@ -97,10 +158,12 @@ export const LivePitWall: React.FC = () => {
         <div className="flex flex-wrap items-center gap-2">
           <select
             value={emulRace}
+            disabled={candidates.length === 0}
             onChange={(e) => setEmulRace(e.target.value)}
-            className="bg-[#080A0D] border border-[#1E2631] rounded px-2 py-1 text-xs font-mono-num max-w-[220px]"
+            className="bg-[#080A0D] border border-[#1E2631] rounded px-2 py-1 text-xs font-mono-num max-w-[220px] disabled:opacity-60"
           >
-            {candidates.slice(0, 20).map((r) => (
+            {candidates.length === 0 && <option value="">No processed races</option>}
+            {candidates.map((r) => (
               <option key={`${r.season}-${r.round_number}`} value={`${r.season}:${r.round_number}`}>
                 {r.season} R{String(r.round_number).padStart(2, "0")} {r.race_name}
               </option>
@@ -122,7 +185,8 @@ export const LivePitWall: React.FC = () => {
           </select>
           <button
             onClick={startEmulator}
-            className="px-3 py-1.5 rounded bg-[#00D2BE]/15 border border-[#00D2BE]/50 text-[#00D2BE] text-xs font-mono-num font-semibold"
+            disabled={!emulRace}
+            className="px-3 py-1.5 rounded bg-[#00D2BE]/15 border border-[#00D2BE]/50 text-[#00D2BE] text-xs font-mono-num font-semibold disabled:opacity-50"
           >
             Start Stream Emulator
           </button>
@@ -134,6 +198,10 @@ export const LivePitWall: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {error && (
+        <div className="apex-panel p-3 border-[#EF4444]/40 text-xs text-[#F87171]">{error}</div>
+      )}
 
       {/* Emulator Playback & Fault Injection Bar */}
       {liveState && (
@@ -252,10 +320,10 @@ export const LivePitWall: React.FC = () => {
                   {forecasts.slice(0, 6).map((f, i) => (
                     <div key={i} className="apex-well px-2.5 py-1.5 flex items-center justify-between text-xs font-mono-num">
                       <span>
-                        <strong className="text-[#00D2BE]">{f.attacker}</strong> &gt; {f.defender} ({f.interval_s.toFixed(2)}s)
+                        <strong className="text-[#00D2BE]">{f.attacker}</strong> &gt; {f.defender} ({f.interval_s != null ? `${Number(f.interval_s).toFixed(2)}s` : "--"})
                       </span>
-                      <span className={`font-bold ${f.predicted_prob >= 0.52 ? "text-[#10B981]" : "text-[#94A3B8]"}`}>
-                        {(f.predicted_prob * 100).toFixed(1)}%
+                      <span className={`font-bold ${(f.predicted_prob ?? 0) >= 0.52 ? "text-[#10B981]" : "text-[#94A3B8]"}`}>
+                        {f.predicted_prob != null ? `${(f.predicted_prob * 100).toFixed(1)}%` : "--"}
                       </span>
                     </div>
                   ))}

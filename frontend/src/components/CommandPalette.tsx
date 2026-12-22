@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Search, X } from "lucide-react";
 import { useApex } from "../state/ApexContext";
@@ -45,12 +45,35 @@ export const CommandPalette: React.FC = () => {
     return [...ws, ...rc];
   }, [query, races]);
 
+  const close = () => {
+    setCmdOpen(false);
+    setQuery("");
+  };
+
+  useEffect(() => {
+    if (!cmdOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        close();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [cmdOpen]);
+
+  const pickItem = (item: any) => {
+    item.onPick?.();
+    nav(item.path);
+    close();
+  };
+
   if (!cmdOpen) return null;
 
   return (
     <div
       className="fixed inset-0 z-50 bg-black/70 flex items-start justify-center pt-20 px-4"
-      onClick={() => setCmdOpen(false)}
+      onClick={close}
     >
       <div
         className="w-full max-w-xl apex-panel shadow-2xl overflow-hidden"
@@ -62,10 +85,16 @@ export const CommandPalette: React.FC = () => {
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && matches.length > 0) {
+                e.preventDefault();
+                pickItem(matches[0]);
+              }
+            }}
             placeholder="Jump to workspace, Grand Prix, circuit, or live Pit Wall..."
             className="flex-1 bg-transparent outline-none text-sm text-[#EDF2F7] placeholder:text-[#64748B]"
           />
-          <button onClick={() => setCmdOpen(false)} className="text-[#64748B] hover:text-[#EDF2F7]">
+          <button onClick={close} aria-label="Close command palette" className="text-[#64748B] hover:text-[#EDF2F7]">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -73,18 +102,18 @@ export const CommandPalette: React.FC = () => {
           {matches.map((item: any, idx) => (
             <button
               key={idx}
-              onClick={() => {
-                item.onPick?.();
-                nav(item.path);
-                setCmdOpen(false);
-                setQuery("");
-              }}
+              onClick={() => pickItem(item)}
               className="w-full flex items-center justify-between px-3.5 py-2 text-left hover:bg-[#141920] transition-colors"
             >
               <span className="text-xs font-medium text-[#EDF2F7]">{item.label}</span>
               <span className="text-[10px] font-mono-num uppercase text-[#64748B]">{item.group}</span>
             </button>
           ))}
+          {matches.length === 0 && (
+            <div className="px-3.5 py-6 text-center text-xs text-[#64748B]">
+              No matching workspaces or races for &ldquo;{query}&rdquo;.
+            </div>
+          )}
         </div>
       </div>
     </div>

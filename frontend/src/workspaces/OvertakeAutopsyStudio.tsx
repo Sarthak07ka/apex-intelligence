@@ -14,19 +14,44 @@ export const OvertakeAutopsyStudio: React.FC = () => {
   const [genuineOnly, setGenuineOnly] = useState(true);
   const [selectedId, setSelectedId] = useState<string | null>(overtakeId || null);
   const [autopsy, setAutopsy] = useState<any>(null);
+  const [loadingList, setLoadingList] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!season) return;
+    if (overtakeId) setSelectedId(overtakeId);
+  }, [overtakeId]);
+
+  useEffect(() => {
+    if (season == null || roundNumber == null) {
+      setOvertakes([]);
+      if (!overtakeId) setSelectedId(null);
+      setLoadingList(false);
+      return;
+    }
     const ctrl = new AbortController();
+    setLoadingList(true);
+    setError(null);
     apiGet(`/overtakes?season=${season}&round_number=${roundNumber}&genuine_only=${genuineOnly}&limit=120`, ctrl.signal)
       .then((res) => {
-        const list = res.overtakes || [];
+        const list: OvertakeRecord[] = res.overtakes || [];
         setOvertakes(list);
-        if (!selectedId && list.length > 0) setSelectedId(list[0].overtake_id);
+        setSelectedId((prev) => {
+          if (overtakeId && prev === overtakeId) return prev;
+          if (prev && list.some((o) => o.overtake_id === prev)) return prev;
+          return list.length > 0 ? list[0].overtake_id : null;
+        });
       })
-      .catch(() => {});
+      .catch((e) => {
+        if (e?.name !== "AbortError") {
+          setOvertakes([]);
+          setError(e?.message || "Failed to load overtakes");
+        }
+      })
+      .finally(() => {
+        if (!ctrl.signal.aborted) setLoadingList(false);
+      });
     return () => ctrl.abort();
-  }, [season, roundNumber, genuineOnly]);
+  }, [season, roundNumber, genuineOnly, overtakeId]);
 
   useEffect(() => {
     if (!selectedId) {
@@ -34,9 +59,11 @@ export const OvertakeAutopsyStudio: React.FC = () => {
       return;
     }
     const ctrl = new AbortController();
-    apiGet(`/overtakes/${selectedId}/autopsy`, ctrl.signal)
+    apiGet(`/overtakes/${encodeURIComponent(selectedId)}/autopsy`, ctrl.signal)
       .then(setAutopsy)
-      .catch(() => setAutopsy(null));
+      .catch((e) => {
+        if (e?.name !== "AbortError") setAutopsy(null);
+      });
     return () => ctrl.abort();
   }, [selectedId]);
 
@@ -71,11 +98,15 @@ export const OvertakeAutopsyStudio: React.FC = () => {
         </div>
       </div>
 
+      {error && (
+        <div className="apex-panel p-3 border-[#EF4444]/40 text-xs text-[#F87171]">{error}</div>
+      )}
+
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
         {/* Overtakes Event List */}
         <div className="xl:col-span-5 apex-panel overflow-hidden">
           <div className="px-3 py-2 border-b border-[#1E2631] flex items-center justify-between">
-            <span className="apex-label">CLASSIFIED EVENTS ({overtakes.length})</span>
+            <span className="apex-label">CLASSIFIED EVENTS ({overtakes.length}){loadingList ? " · LOADING..." : ""}</span>
           </div>
           <div className="max-h-[540px] overflow-y-auto apex-scrollbar divide-y divide-[#1E2631]/60">
             {overtakes.map((o) => (
@@ -142,7 +173,7 @@ export const OvertakeAutopsyStudio: React.FC = () => {
                   <div className="apex-well p-2.5">
                     <div className="apex-label">SPEED DELTA</div>
                     <div className="text-sm font-mono-num font-bold text-[#00D2BE] mt-0.5">
-                      {ov.speed_delta_kmh !== null ? `${ov.speed_delta_kmh > 0 ? "+" : ""}${ov.speed_delta_kmh} km/h` : "--"}
+                      {ov.speed_delta_kmh != null ? `${ov.speed_delta_kmh > 0 ? "+" : ""}${ov.speed_delta_kmh} km/h` : "--"}
                     </div>
                   </div>
                   <div className="apex-well p-2.5">
@@ -196,36 +227,47 @@ export const OvertakeAutopsyStudio: React.FC = () => {
               </div>
 
               {/* Telemetry Speed Comparison SVG */}
-              {tel.length >= 2 && (
-                <div className="apex-panel p-4">
-                  <div className="apex-label mb-2">PASS WINDOW SPEED TRACE (LAPS {Math.max(1, ov.lap_number - 1)}–{ov.lap_number})</div>
-                  <svg viewBox="0 0 700 170" className="w-full h-auto">
-                    {tel.map((tr, idx) => {
-                      const tArr: number[] = tr.session_time_s || [];
-                      const sArr: number[] = tr.speed_kmh || [];
-                      if (tArr.length < 2) return null;
-                      const tMin = Math.min(...tel.flatMap((x) => x.session_time_s || []));
-                      const tMax = Math.max(...tel.flatMap((x) => x.session_time_s || []));
-                      const col = idx === 0 ? "#00D2BE" : "#F59E0B";
-                      const pts = tArr
-                        .map((t, i) => {
+              {tel.length >= 2 && (() => {
+                const allTimes = tel.flatMap((x) => x.session_time_s || []).filter((v) => typeof v === "number" && Number.isFinite(v));
+                if (allTimes.length < 2) return null;
+                const tMin = Math.min(...allTimes);
+                const tMax = Math.max(...allTimes);
+                return (
+                  <div className="apex-panel p-4">
+                    <div className="apex-label mb-2">PASS WINDOW SPEED TRACE (LAPS {Math.max(1, ov.lap_number - 1)}–{ov.lap_number})</div>
+                    <svg viewBox="0 0 700 170" className="w-full h-auto">
+                      {tel.map((tr, idx) => {
+                        const tArr: Array<number | null> = tr.session_time_s || [];
+                        const sArr: Array<number | null> = tr.speed_kmh || [];
+                        const col = idx === 0 ? "#00D2BE" : "#F59E0B";
+                        const segs: string[] = [];
+                        let inSeg = false;
+                        for (let i = 0; i < Math.min(tArr.length, sArr.length); i++) {
+                          const t = tArr[i];
+                          const s = sArr[i];
+                          if (t == null || s == null || !Number.isFinite(t) || !Number.isFinite(s)) {
+                            inSeg = false;
+                            continue;
+                          }
                           const x = 35 + ((t - tMin) / (tMax - tMin || 1)) * 650;
-                          const y = 150 - ((sArr[i] || 0) / 350) * 130;
-                          return `${x.toFixed(1)},${y.toFixed(1)}`;
-                        })
-                        .join(" ");
-                      return <polyline key={tr.driver_code} fill="none" stroke={col} strokeWidth="1.6" points={pts} />;
-                    })}
-                  </svg>
-                  <div className="flex gap-4 text-[11px] font-mono-num mt-1">
-                    {tel.map((tr, i) => (
-                      <span key={tr.driver_code} style={{ color: i === 0 ? "#00D2BE" : "#F59E0B" }}>
-                        ● {tr.driver_code}
-                      </span>
-                    ))}
+                          const y = 150 - (s / 350) * 130;
+                          segs.push(`${inSeg ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`);
+                          inSeg = true;
+                        }
+                        if (segs.length === 0) return null;
+                        return <path key={tr.driver_code} fill="none" stroke={col} strokeWidth="1.6" d={segs.join(" ")} />;
+                      })}
+                    </svg>
+                    <div className="flex gap-4 text-[11px] font-mono-num mt-1">
+                      {tel.map((tr, i) => (
+                        <span key={tr.driver_code} style={{ color: i === 0 ? "#00D2BE" : "#F59E0B" }}>
+                          ● {tr.driver_code}
+                        </span>
+                      ))}
+                    </div>
                   </div>
-                </div>
-              )}
+                );
+              })()}
             </>
           ) : (
             <div className="apex-panel p-8 text-center text-xs text-[#94A3B8]">

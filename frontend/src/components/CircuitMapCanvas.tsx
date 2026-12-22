@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
 import type { CircuitRecord } from "../types/apex";
 import { COMPOUND_COLORS } from "./StatusBadge";
@@ -59,6 +59,8 @@ export const CircuitMapCanvas: React.FC<CircuitMapCanvasProps> = ({
 }) => {
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const markerId = `apexArrow-${useId().replace(/:/g, "")}`;
   const dragRef = useRef<{ active: boolean; sx: number; sy: number; px: number; py: number }>({
     active: false,
     sx: 0,
@@ -66,6 +68,17 @@ export const CircuitMapCanvas: React.FC<CircuitMapCanvasProps> = ({
     px: 0,
     py: 0,
   });
+
+  useEffect(() => {
+    const el = svgRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      setZoom((z) => Math.max(0.7, Math.min(4.5, z * (e.deltaY < 0 ? 1.12 : 0.89))));
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [circuit?.circuit_id, circuit?.geometry?.length]);
 
   const proj = useMemo(() => {
     if (!circuit || !circuit.geometry || circuit.geometry.length === 0) return null;
@@ -187,12 +200,9 @@ export const CircuitMapCanvas: React.FC<CircuitMapCanvasProps> = ({
       )}
 
       <svg
+        ref={svgRef}
         viewBox={`0 0 ${proj.vbW} ${proj.vbH}`}
         className="w-full h-full cursor-grab active:cursor-grabbing"
-        onWheel={(e) => {
-          e.preventDefault();
-          setZoom((z) => Math.max(0.7, Math.min(4.5, z * (e.deltaY < 0 ? 1.12 : 0.89))));
-        }}
         onMouseDown={(e) => {
           dragRef.current = { active: true, sx: e.clientX, sy: e.clientY, px: pan.x, py: pan.y };
         }}
@@ -211,7 +221,7 @@ export const CircuitMapCanvas: React.FC<CircuitMapCanvasProps> = ({
         }}
       >
         <defs>
-          <marker id="apexArrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+          <marker id={markerId} markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
             <path d="M0,0 L6,3 L0,6 Z" fill="#10B981" opacity="0.85" />
           </marker>
         </defs>
@@ -270,7 +280,7 @@ export const CircuitMapCanvas: React.FC<CircuitMapCanvasProps> = ({
                   strokeWidth={1.6 / Math.sqrt(zoom)}
                   strokeDasharray="4 3"
                   opacity={0.75}
-                  markerEnd="url(#apexArrow)"
+                  markerEnd={`url(#${markerId})`}
                 />
               );
             })}

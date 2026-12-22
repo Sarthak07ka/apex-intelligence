@@ -77,7 +77,9 @@ export const DriverRadar: React.FC<{ drivers: DriverProfile[] }> = ({ drivers })
           <span key={d.driver_code} className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: COLORS[di % COLORS.length] }} />
             <span className="text-[#EDF2F7] font-semibold">{d.driver_code}</span>
-            <span className="text-[#64748B]">±{d.uncertainty_radius.toFixed(2)}</span>
+            <span className="text-[#64748B]">
+              ±{d.uncertainty_radius != null ? Number(d.uncertainty_radius).toFixed(2) : "--"}
+            </span>
           </span>
         ))}
       </div>

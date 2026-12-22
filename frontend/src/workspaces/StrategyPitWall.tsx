@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from "react";
-import { Play, Sliders } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { Play } from "lucide-react";
 import { apiGet, apiPost } from "../api/client";
 import { StatusBadge, TyrePill } from "../components/StatusBadge";
 import { useApex } from "../state/ApexContext";
@@ -21,54 +21,104 @@ export const StrategyPitWall: React.FC = () => {
   const [pitWall, setPitWall] = useState<any>(null);
   const [pareto, setPareto] = useState<any>(null);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const simCtrlRef = useRef<AbortController | null>(null);
+  const rosterReadyForRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!season) return;
-    apiGet(`/races/${season}/${roundNumber}`)
+    if (season == null || roundNumber == null) {
+      rosterReadyForRef.current = null;
+      setDrivers([]);
+      setSimResult(null);
+      setPitWall(null);
+      setPareto(null);
+      setError(null);
+      return;
+    }
+    const ctrl = new AbortController();
+    const raceKey = `${season}:${roundNumber}`;
+    rosterReadyForRef.current = null;
+    setError(null);
+    apiGet(`/races/${season}/${roundNumber}`, ctrl.signal)
       .then((res) => {
         const list = (res.race_results || []).map((r: any) => r.driver_code).filter(Boolean);
         setDrivers(list);
+        rosterReadyForRef.current = raceKey;
         if (list.length > 0 && !list.includes(driver)) {
           setDriver(list[0]);
           setSelectedDriver(list[0]);
         }
       })
-      .catch(() => {});
+      .catch((e) => {
+        if (e?.name !== "AbortError") {
+          setDrivers([]);
+          setError(e?.message || "Failed to load race roster");
+        }
+      });
+    return () => ctrl.abort();
   }, [season, roundNumber]);
 
   const runSimulation = () => {
-    if (!season) return;
+    if (season == null || roundNumber == null || !driver) return;
+    simCtrlRef.current?.abort();
+    const ctrl = new AbortController();
+    simCtrlRef.current = ctrl;
     setLoading(true);
-    const stops: any[] = [{ pit_lap: pitLap1, next_compound: comp1 }];
-    if (pitLap2.trim()) stops.push({ pit_lap: Number(pitLap2), next_compound: comp2 });
+    setError(null);
+    const stops: any[] = [{ pit_lap: Math.max(1, Math.min(100, pitLap1)), next_compound: comp1 }];
+    const p2 = Number(pitLap2);
+    if (pitLap2.trim() && Number.isFinite(p2) && p2 >= 1 && p2 <= 100 && p2 !== pitLap1) {
+      stops.push({ pit_lap: Math.round(p2), next_compound: comp2 });
+    }
 
     Promise.all([
-      apiPost("/strategy/simulate", {
-        season,
-        round_number: roundNumber,
-        driver_code: driver,
-        pit_stops: stops,
-        from_lap: fromLap,
-        pit_loss_s: pitLoss,
-        sc_probability_per_lap: scProb,
-        deg_multiplier: degMult,
-        n_monte_carlo: 200,
-      }),
-      apiGet(`/pitwall/briefing?season=${season}&round_number=${roundNumber}&lap_number=${fromLap}&driver_code=${driver}`),
-      apiGet(`/strategy/pareto?season=${season}&round_number=${roundNumber}&driver_code=${driver}&from_lap=${fromLap}`),
+      apiPost(
+        "/strategy/simulate",
+        {
+          season,
+          round_number: roundNumber,
+          driver_code: driver,
+          pit_stops: stops,
+          from_lap: Math.max(1, Math.min(100, fromLap)),
+          pit_loss_s: Math.max(10, Math.min(45, pitLoss)),
+          sc_probability_per_lap: Math.max(0, Math.min(0.25, scProb)),
+          deg_multiplier: Math.max(0.3, Math.min(3.0, degMult)),
+          n_monte_carlo: 200,
+        },
+        ctrl.signal
+      ),
+      apiGet(
+        `/pitwall/briefing?season=${season}&round_number=${roundNumber}&lap_number=${Math.max(1, Math.min(90, fromLap))}&driver_code=${encodeURIComponent(driver)}`,
+        ctrl.signal
+      ),
+      apiGet(
+        `/strategy/pareto?season=${season}&round_number=${roundNumber}&driver_code=${encodeURIComponent(driver)}&from_lap=${Math.max(1, Math.min(90, fromLap))}`,
+        ctrl.signal
+      ),
     ])
       .then(([sRes, pwRes, parRes]) => {
         setSimResult(sRes);
         setPitWall(pwRes);
         setPareto(parRes);
       })
-      .catch(() => {})
-      .finally(() => setLoading(false));
+      .catch((e) => {
+        if (e?.name !== "AbortError") {
+          setError(e?.message || "Strategy simulation failed");
+        }
+      })
+      .finally(() => {
+        if (!ctrl.signal.aborted) setLoading(false);
+      });
   };
 
   useEffect(() => {
-    if (season && driver) runSimulation();
-  }, [season, roundNumber, driver]);
+    if (season == null || roundNumber == null || !driver) return;
+    if (drivers.length === 0) return;
+    if (rosterReadyForRef.current !== `${season}:${roundNumber}`) return;
+    if (!drivers.includes(driver)) return;
+    runSimulation();
+    return () => simCtrlRef.current?.abort();
+  }, [season, roundNumber, driver, drivers]);
 
   return (
     <div className="space-y-4">
@@ -76,23 +126,28 @@ export const StrategyPitWall: React.FC = () => {
         <div>
           <span className="apex-label">MONTE CARLO COUNTERFACTUAL ENGINE & VIRTUAL PIT WALL</span>
           <h1 className="text-base font-semibold text-[#EDF2F7]">
-            Strategy Studio & Virtual Pit Wall ({season} R{String(roundNumber).padStart(2, "0")})
+            Strategy Studio & Virtual Pit Wall{" "}
+            {season != null && roundNumber != null ? `(${season} R${String(roundNumber).padStart(2, "0")})` : "(No race selected)"}
           </h1>
         </div>
         <div className="flex items-center gap-2">
           <StatusBadge status="SIMULATED" />
           <button
             onClick={runSimulation}
-            disabled={loading}
-            className="px-3 py-1.5 rounded bg-[#00D2BE]/15 border border-[#00D2BE]/50 text-[#00D2BE] text-xs font-mono-num font-semibold inline-flex items-center gap-1.5"
+            disabled={loading || season == null || roundNumber == null || drivers.length === 0}
+            className="px-3 py-1.5 rounded bg-[#00D2BE]/15 border border-[#00D2BE]/50 text-[#00D2BE] text-xs font-mono-num font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
           >
             <Play className="w-3.5 h-3.5" /> {loading ? "SIMULATING..." : "RUN MONTE CARLO (200x)"}
           </button>
         </div>
       </div>
 
+      {error && (
+        <div className="apex-panel p-3 border-[#EF4444]/40 text-xs text-[#F87171]">{error}</div>
+      )}
+
       {/* Parameter Matrix */}
-      <div className="apex-panel p-4 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3 text-xs">
+      <div className="apex-panel p-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-9 gap-3 text-xs">
         <div>
           <label className="apex-label block mb-1">Driver</label>
           <select value={driver} onChange={(e) => setDriver(e.target.value)} className="w-full bg-[#080A0D] border border-[#1E2631] rounded px-2 py-1 font-mono-num">
@@ -135,7 +190,11 @@ export const StrategyPitWall: React.FC = () => {
         </div>
         <div>
           <label className="apex-label block mb-1">SC Prob / Lap</label>
-          <input type="number" step={0.005} min={0} max={0.2} value={scProb} onChange={(e) => setScProb(Number(e.target.value))} className="w-full bg-[#080A0D] border border-[#1E2631] rounded px-2 py-1 font-mono-num" />
+          <input type="number" step={0.005} min={0} max={0.25} value={scProb} onChange={(e) => setScProb(Number(e.target.value))} className="w-full bg-[#080A0D] border border-[#1E2631] rounded px-2 py-1 font-mono-num" />
+        </div>
+        <div>
+          <label className="apex-label block mb-1">Deg Mult (x)</label>
+          <input type="number" step={0.1} min={0.3} max={3.0} value={degMult} onChange={(e) => setDegMult(Number(e.target.value))} className="w-full bg-[#080A0D] border border-[#1E2631] rounded px-2 py-1 font-mono-num" />
         </div>
       </div>
 
@@ -160,8 +219,8 @@ export const StrategyPitWall: React.FC = () => {
                 </div>
                 <div className="apex-well p-2.5">
                   <div className="apex-label">VS OBSERVED ACTUAL</div>
-                  <div className={`text-sm font-bold mt-0.5 ${(simResult.expected_delta_vs_actual_s || 0) <= 0 ? "text-[#10B981]" : "text-[#F59E0B]"}`}>
-                    {simResult.expected_delta_vs_actual_s !== null ? `${simResult.expected_delta_vs_actual_s > 0 ? "+" : ""}${simResult.expected_delta_vs_actual_s}s` : "--"}
+                  <div className={`text-sm font-bold mt-0.5 ${(simResult.expected_delta_vs_actual_s ?? 0) <= 0 ? "text-[#10B981]" : "text-[#F59E0B]"}`}>
+                    {simResult.expected_delta_vs_actual_s != null ? `${simResult.expected_delta_vs_actual_s > 0 ? "+" : ""}${simResult.expected_delta_vs_actual_s}s` : "--"}
                   </div>
                 </div>
                 <div className="apex-well p-2.5">

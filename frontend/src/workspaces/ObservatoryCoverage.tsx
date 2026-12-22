@@ -9,29 +9,56 @@ export const ObservatoryCoverage: React.FC = () => {
   const [coverage, setCoverage] = useState<any[]>([]);
   const [workspaces, setWorkspaces] = useState<any[]>([]);
   const [wsName, setWsName] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
-  const loadWorkspaces = () => {
-    apiGet("/observatory/workspaces").then((r) => setWorkspaces(r.workspaces || [])).catch(() => {});
+  const loadWorkspaces = (signal?: AbortSignal) => {
+    apiGet("/observatory/workspaces", signal)
+      .then((r) => setWorkspaces(r.workspaces || []))
+      .catch((e) => {
+        if (e?.name !== "AbortError") setError(e?.message || "Failed to load saved workspaces");
+      });
   };
 
   useEffect(() => {
-    apiGet("/observatory/status").then(setStatus).catch(() => {});
-    apiGet("/observatory/coverage").then((r) => setCoverage(r.coverage || [])).catch(() => {});
-    loadWorkspaces();
+    const ctrl = new AbortController();
+    apiGet("/observatory/status", ctrl.signal)
+      .then(setStatus)
+      .catch((e) => {
+        if (e?.name !== "AbortError") setError(e?.message || "Failed to load observatory status");
+      });
+    apiGet("/observatory/coverage", ctrl.signal)
+      .then((r) => setCoverage(r.coverage || []))
+      .catch((e) => {
+        if (e?.name !== "AbortError") setError(e?.message || "Failed to load data coverage");
+      });
+    loadWorkspaces(ctrl.signal);
+    return () => ctrl.abort();
   }, []);
 
   const saveCurrentWorkspace = () => {
-    const name = wsName.trim() || `${season || "All"} R${roundNumber} (${selectedDriver})`;
+    const name =
+      wsName.trim() ||
+      (season != null && roundNumber != null
+        ? `${season} R${roundNumber} (${selectedDriver})`
+        : `Snapshot (${selectedDriver || "ALL"})`);
     const wid = `ws-${Date.now()}`;
+    setSaving(true);
+    setError(null);
     apiPost("/observatory/workspaces", {
       workspace_id: wid,
       name,
-      description: `Saved context for ${season} R${roundNumber}`,
+      description: `Saved context for ${season ?? "All"} R${roundNumber ?? "--"}`,
       config: { season, roundNumber, selectedDriver, selectedCircuitId },
-    }).then(() => {
-      setWsName("");
-      loadWorkspaces();
-    });
+    })
+      .then(() => {
+        setWsName("");
+        loadWorkspaces();
+      })
+      .catch((e) => {
+        setError(e?.message || "Failed to save workspace bookmark");
+      })
+      .finally(() => setSaving(false));
   };
 
   return (
@@ -40,6 +67,10 @@ export const ObservatoryCoverage: React.FC = () => {
         <span className="apex-label">OPERATIONAL TELEMETRY, WORKERS & DATA INTEGRITY</span>
         <h1 className="text-base font-semibold text-[#EDF2F7]">Research Observatory & Data Coverage Matrix</h1>
       </div>
+
+      {error && (
+        <div className="apex-panel p-3 border-[#EF4444]/40 text-xs text-[#F87171]">{error}</div>
+      )}
 
       {status && (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -97,9 +128,10 @@ export const ObservatoryCoverage: React.FC = () => {
             />
             <button
               onClick={saveCurrentWorkspace}
-              className="px-2.5 py-1 rounded bg-[#00D2BE]/15 border border-[#00D2BE]/40 text-[#00D2BE] text-xs font-mono-num"
+              disabled={saving}
+              className="px-2.5 py-1 rounded bg-[#00D2BE]/15 border border-[#00D2BE]/40 text-[#00D2BE] text-xs font-mono-num disabled:opacity-50"
             >
-              Save Current Context
+              {saving ? "Saving..." : "Save Current Context"}
             </button>
           </div>
         </div>
@@ -108,15 +140,17 @@ export const ObservatoryCoverage: React.FC = () => {
             <button
               key={ws.workspace_id}
               onClick={() => {
-                if (ws.config?.season) setSeason(ws.config.season);
-                if (ws.config?.roundNumber) setRoundNumber(ws.config.roundNumber);
+                if (ws.config?.season != null) setSeason(ws.config.season);
+                if (ws.config?.roundNumber != null) setRoundNumber(ws.config.roundNumber);
                 if (ws.config?.selectedDriver) setSelectedDriver(ws.config.selectedDriver);
                 if (ws.config?.selectedCircuitId) setSelectedCircuitId(ws.config.selectedCircuitId);
               }}
               className="apex-well px-2.5 py-1.5 text-xs font-mono-num hover:border-[#00D2BE] text-left"
             >
               <div className="text-[#EDF2F7] font-semibold">{ws.name}</div>
-              <div className="text-[10px] text-[#64748B]">{ws.config?.season} R{ws.config?.roundNumber} · {ws.config?.selectedDriver}</div>
+              <div className="text-[10px] text-[#64748B]">
+                {ws.config?.season ?? "All"} R{ws.config?.roundNumber ?? "--"} · {ws.config?.selectedDriver || "--"}
+              </div>
             </button>
           ))}
           {workspaces.length === 0 && <div className="text-xs text-[#64748B]">No saved workspace bookmarks yet.</div>}
@@ -147,7 +181,7 @@ export const ObservatoryCoverage: React.FC = () => {
                     {c.season} R{String(c.round_number).padStart(2, "0")} {c.race_name}
                   </td>
                   <td className="px-3 py-1.5 text-[#00D2BE]">{c.session_code} / {c.channel}</td>
-                  <td className="px-3 py-1.5 text-right">{c.record_count.toLocaleString()}</td>
+                  <td className="px-3 py-1.5 text-right">{c.record_count != null ? Number(c.record_count).toLocaleString() : "--"}</td>
                   <td className="px-3 py-1.5 text-right">{c.covered_drivers}/{c.expected_drivers}</td>
                   <td className="px-3 py-1.5 text-[#94A3B8]">{c.provenance}</td>
                   <td className="px-3 py-1.5"><StatusBadge status={c.readiness_tier} /></td>

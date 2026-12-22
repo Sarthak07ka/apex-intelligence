@@ -1,9 +1,8 @@
-import React, { useState } from "react";
-import { NavLink, useNavigate } from "react-router-dom";
+import React, { useEffect, useState } from "react";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   Activity,
   AlertTriangle,
-  BarChart3,
   BookOpen,
   Compass,
   Cpu,
@@ -83,11 +82,20 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     roundNumber,
     setRoundNumber,
     races,
+    racesLoading,
+    racesError,
     activeRace,
     setCmdOpen,
   } = useApex();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const nav = useNavigate();
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    if (pathname.startsWith("/live")) setMode("LIVE");
+    else if (pathname.startsWith("/strategy")) setMode("SIMLAB");
+    else setMode("HISTORICAL");
+  }, [pathname, setMode]);
 
   const seasons = Array.from(new Set(races.map((r) => r.season))).sort((a, b) => b - a);
   const seasonRaces = races.filter((r) => season === null || r.season === season);
@@ -155,6 +163,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         <div className="flex items-center gap-2 overflow-x-auto">
           <select
             aria-label="Select Season"
+            disabled={seasons.length === 0}
             value={season ?? ""}
             onChange={(e) => {
               const s = e.target.value ? Number(e.target.value) : null;
@@ -163,22 +172,33 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               const firstAny = races.find((r) => s === null || r.season === s);
               if (firstTel) setRoundNumber(firstTel.round_number);
               else if (firstAny) setRoundNumber(firstAny.round_number);
+              else setRoundNumber(null);
             }}
-            className="bg-[#080A0D] border border-[#1E2631] rounded px-2 py-1 text-xs font-mono-num text-[#EDF2F7] outline-none focus:border-[#00D2BE]"
+            className="bg-[#080A0D] border border-[#1E2631] rounded px-2 py-1 text-xs font-mono-num text-[#EDF2F7] outline-none focus:border-[#00D2BE] disabled:opacity-60"
           >
-            {(seasons.length > 0 ? seasons : [2026, 2025, 2024, 2023, 2022]).map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
+            {seasons.length === 0 ? (
+              <option value="">{racesLoading ? "Loading..." : "No seasons"}</option>
+            ) : (
+              seasons.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))
+            )}
           </select>
 
           <select
             aria-label="Select Grand Prix"
-            value={roundNumber}
-            onChange={(e) => setRoundNumber(Number(e.target.value))}
-            className="bg-[#080A0D] border border-[#1E2631] rounded px-2 py-1 text-xs text-[#EDF2F7] max-w-[200px] sm:max-w-[260px] outline-none focus:border-[#00D2BE]"
+            value={roundNumber ?? ""}
+            disabled={seasonRaces.length === 0}
+            onChange={(e) => setRoundNumber(e.target.value ? Number(e.target.value) : null)}
+            className="bg-[#080A0D] border border-[#1E2631] rounded px-2 py-1 text-xs text-[#EDF2F7] max-w-[200px] sm:max-w-[260px] outline-none focus:border-[#00D2BE] disabled:opacity-60"
           >
+            {seasonRaces.length === 0 && (
+              <option value="">
+                {racesLoading ? "Loading calendar..." : racesError ? "Calendar unavailable" : "No races indexed"}
+              </option>
+            )}
             {seasonRaces.map((r) => (
               <option key={`${r.season}-${r.round_number}`} value={r.round_number}>
                 R{String(r.round_number).padStart(2, "0")} {r.race_name}{" "}

@@ -25,14 +25,15 @@ export const COMPOUND_COLORS: Record<string, string> = {
   UNKNOWN: "#64748B",
 };
 
-export const StatusBadge: React.FC<{ status: string; label?: string }> = ({ status, label }) => {
-  const key = status.toUpperCase();
+export const StatusBadge: React.FC<{ status?: string | null; label?: string }> = ({ status, label }) => {
+  const safe = status || "UNKNOWN";
+  const key = safe.toUpperCase();
   const cls = BADGE_STYLES[key] || "bg-[#1E2631] text-[#94A3B8] border-[#2C3746]";
   return (
     <span
       className={`inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono-num font-semibold tracking-wider uppercase border rounded ${cls}`}
     >
-      {label || status.replace(/_/g, " ")}
+      {label || safe.replace(/_/g, " ")}
     </span>
   );
 };

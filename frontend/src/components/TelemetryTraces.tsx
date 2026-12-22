@@ -4,14 +4,36 @@ import type { CornerMeta } from "../types/apex";
 export interface TelemetryTraceSeries {
   lap_number: number;
   distance_m: number[];
-  speed_kmh: number[];
-  throttle_pct: number[];
-  brake: number[];
-  gear: number[];
-  delta_to_ref_s: number[];
+  speed_kmh: Array<number | null>;
+  throttle_pct: Array<number | null>;
+  brake: Array<number | null>;
+  gear: Array<number | null>;
+  delta_to_ref_s: Array<number | null>;
 }
 
 const DRIVER_COLORS = ["#00D2BE", "#F59E0B", "#38BDF8", "#10B981"];
+
+export function buildSegmentedPath(
+  distances: number[],
+  values: Array<number | null>,
+  xOf: (d: number) => number,
+  yOf: (v: number) => number
+): string {
+  const parts: string[] = [];
+  let inSeg = false;
+  for (let i = 0; i < Math.min(distances.length, values.length); i++) {
+    const v = values[i];
+    const d = distances[i];
+    if (v === null || v === undefined || !Number.isFinite(v) || !Number.isFinite(d)) {
+      inSeg = false;
+      continue;
+    }
+    const cmd = inSeg ? "L" : "M";
+    parts.push(`${cmd}${xOf(d).toFixed(1)},${yOf(v).toFixed(1)}`);
+    inSeg = true;
+  }
+  return parts.join(" ");
+}
 
 export const TelemetryTraces: React.FC<{
   series: Record<string, TelemetryTraceSeries>;
@@ -21,7 +43,7 @@ export const TelemetryTraces: React.FC<{
   const drivers = Object.keys(series);
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 
-  if (drivers.length === 0) {
+  if (drivers.length === 0 || !series[drivers[0]]?.distance_m?.length) {
     return (
       <div className="apex-well p-6 text-center text-xs text-[#94A3B8]">
         No telemetry series available for this selection.
@@ -39,7 +61,7 @@ export const TelemetryTraces: React.FC<{
     h: number,
     yMin: number,
     yMax: number,
-    accessor: (s: TelemetryTraceSeries) => number[],
+    accessor: (s: TelemetryTraceSeries) => Array<number | null>,
     unit: string,
     zeroLine = false
   ) => {
@@ -62,10 +84,13 @@ export const TelemetryTraces: React.FC<{
               {drivers.map((drv, di) => {
                 const arr = accessor(series[drv]);
                 const val = arr[Math.min(hoverIdx, arr.length - 1)];
+                const formatted =
+                  val !== null && val !== undefined && Number.isFinite(val)
+                    ? `${val.toFixed(unit === "s" ? 3 : unit === "" ? 0 : 1)}${unit}`
+                    : "--";
                 return (
                   <span key={drv} style={{ color: DRIVER_COLORS[di % DRIVER_COLORS.length] }}>
-                    {drv}: {val !== undefined ? val.toFixed(unit === "s" ? 3 : 1) : "--"}
-                    {unit}
+                    {drv}: {formatted}
                   </span>
                 );
               })}
@@ -78,7 +103,7 @@ export const TelemetryTraces: React.FC<{
           onMouseMove={(e) => {
             const rect = e.currentTarget.getBoundingClientRect();
             const relX = ((e.clientX - rect.left) / rect.width) * W - padL;
-            const idx = Math.max(0, Math.min(n - 1, Math.round((relX / pw) * (n - 1))));
+            const idx = Math.max(0, Math.min(n - 1, Math.round((relX / pw) * Math.max(1, n - 1))));
             setHoverIdx(idx);
           }}
           onMouseLeave={() => setHoverIdx(null)}
@@ -102,7 +127,7 @@ export const TelemetryTraces: React.FC<{
             if (c.distance_m > maxD) return null;
             const cx = xOf(c.distance_m);
             return (
-              <g key={c.number} onClick={() => onSelectCorner?.(c.number)} className="cursor-pointer">
+              <g key={`${c.number}${c.letter || ""}`} onClick={() => onSelectCorner?.(c.number)} className="cursor-pointer">
                 <line x1={cx} x2={cx} y1={padT} y2={h - padB} stroke="#1E2631" strokeDasharray="2 3" />
                 {title.startsWith("SPEED") && (
                   <text x={cx} y={padT + 8} textAnchor="middle" fontSize="8" fill="#64748B" fontFamily="JetBrains Mono">
@@ -113,24 +138,24 @@ export const TelemetryTraces: React.FC<{
             );
           })}
 
-          {/* Driver traces */}
+          {/* Driver traces (broken across null samples to avoid false zero spikes) */}
           {drivers.map((drv, di) => {
             const s = series[drv];
-            const vals = accessor(s);
-            const pts = s.distance_m.map((d, i) => `${xOf(d).toFixed(1)},${yOf(vals[i] ?? 0).toFixed(1)}`).join(" ");
+            const dPath = buildSegmentedPath(s.distance_m, accessor(s), xOf, yOf);
+            if (!dPath) return null;
             return (
-              <polyline
+              <path
                 key={drv}
+                d={dPath}
                 fill="none"
                 stroke={DRIVER_COLORS[di % DRIVER_COLORS.length]}
                 strokeWidth={di === 0 ? 1.8 : 1.5}
-                points={pts}
               />
             );
           })}
 
           {/* Synchronized Crosshair */}
-          {hoverIdx !== null && (
+          {hoverIdx !== null && Number.isFinite(refSeries.distance_m[hoverIdx]) && (
             <line
               x1={xOf(refSeries.distance_m[hoverIdx])}
               x2={xOf(refSeries.distance_m[hoverIdx])}
@@ -157,13 +182,16 @@ export const TelemetryTraces: React.FC<{
           ))}
         </div>
         <span className="text-[11px] font-mono-num text-[#94A3B8]">
-          {hoverIdx !== null ? `Dist: ${refSeries.distance_m[hoverIdx]?.toFixed(0)} m` : "Hover traces to inspect"}
+          {hoverIdx !== null && refSeries.distance_m[hoverIdx] != null
+            ? `Dist: ${refSeries.distance_m[hoverIdx].toFixed(0)} m`
+            : "Hover traces to inspect"}
         </span>
       </div>
       {renderChannel("SPEED (km/h)", 130, 50, 345, (s) => s.speed_kmh, " km/h")}
       {renderChannel("DELTA TO REF (s)", 95, -1.5, 1.5, (s) => s.delta_to_ref_s, "s", true)}
       {renderChannel("THROTTLE (%)", 85, 0, 105, (s) => s.throttle_pct, "%")}
-      {renderChannel("GEAR / BRAKE", 75, 0, 8, (s) => s.gear, "")}
+      {renderChannel("GEAR", 75, 0, 8, (s) => s.gear, "")}
+      {renderChannel("BRAKE (ON/OFF)", 58, 0, 1, (s) => s.brake, "")}
     </div>
   );
 };

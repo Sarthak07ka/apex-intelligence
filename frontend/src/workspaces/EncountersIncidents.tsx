@@ -1,14 +1,18 @@
 import React, { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { apiGet } from "../api/client";
 import { StatusBadge, TyrePill } from "../components/StatusBadge";
 import { useApex } from "../state/ApexContext";
 
 export const EncountersIncidents: React.FC<{ defaultTab?: "encounters" | "incidents" }> = ({ defaultTab = "encounters" }) => {
   const { season, roundNumber } = useApex();
+  const nav = useNavigate();
   const [tab, setTab] = useState<"encounters" | "incidents">(defaultTab);
   const [encounters, setEncounters] = useState<any[]>([]);
   const [incidents, setIncidents] = useState<any[]>([]);
   const [exposure, setExposure] = useState<any>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     setTab(defaultTab);
@@ -16,17 +20,45 @@ export const EncountersIncidents: React.FC<{ defaultTab?: "encounters" | "incide
 
   useEffect(() => {
     const ctrl = new AbortController();
+    setLoading(true);
+    setError(null);
     if (tab === "encounters") {
-      apiGet(`/encounters?season=${season || ""}&round_number=${roundNumber}&limit=120`, ctrl.signal)
+      if (season == null || roundNumber == null) {
+        setEncounters([]);
+        setLoading(false);
+        return () => ctrl.abort();
+      }
+      const q = new URLSearchParams({ limit: "120" });
+      q.set("season", String(season));
+      q.set("round_number", String(roundNumber));
+      apiGet(`/encounters?${q.toString()}`, ctrl.signal)
         .then((r) => setEncounters(r.encounters || []))
-        .catch(() => {});
+        .catch((e) => {
+          if (e?.name !== "AbortError") {
+            setEncounters([]);
+            setError(e?.message || "Failed to load encounters");
+          }
+        })
+        .finally(() => {
+          if (!ctrl.signal.aborted) setLoading(false);
+        });
     } else {
-      apiGet(`/incidents?season=${season || ""}&limit=150`, ctrl.signal)
+      const q = new URLSearchParams({ limit: "150" });
+      if (season != null) q.set("season", String(season));
+      apiGet(`/incidents?${q.toString()}`, ctrl.signal)
         .then((r) => {
           setIncidents(r.incidents || []);
           setExposure(r.exposure_summary || null);
         })
-        .catch(() => {});
+        .catch((e) => {
+          if (e?.name !== "AbortError") {
+            setIncidents([]);
+            setError(e?.message || "Failed to load incidents");
+          }
+        })
+        .finally(() => {
+          if (!ctrl.signal.aborted) setLoading(false);
+        });
     }
     return () => ctrl.abort();
   }, [tab, season, roundNumber]);
@@ -42,19 +74,32 @@ export const EncountersIncidents: React.FC<{ defaultTab?: "encounters" | "incide
         </div>
         <div className="flex items-center gap-1.5 bg-[#080A0D] p-1 rounded border border-[#1E2631]">
           <button
-            onClick={() => setTab("encounters")}
+            onClick={() => {
+              setTab("encounters");
+              nav("/encounters", { replace: true });
+            }}
             className={`px-3 py-1 rounded text-xs font-medium ${tab === "encounters" ? "bg-[#00D2BE]/15 text-[#00D2BE]" : "text-[#94A3B8]"}`}
           >
             Competitive Encounters
           </button>
           <button
-            onClick={() => setTab("incidents")}
+            onClick={() => {
+              setTab("incidents");
+              nav("/incidents", { replace: true });
+            }}
             className={`px-3 py-1 rounded text-xs font-medium ${tab === "incidents" ? "bg-[#EF4444]/15 text-[#F87171]" : "text-[#94A3B8]"}`}
           >
             Incident Exposure
           </button>
         </div>
       </div>
+
+      {error && (
+        <div className="apex-panel p-3 border-[#EF4444]/40 text-xs text-[#F87171]">{error}</div>
+      )}
+      {loading && (
+        <div className="apex-panel p-3 text-xs font-mono-num text-[#94A3B8]">Loading {tab}...</div>
+      )}
 
       {tab === "encounters" ? (
         <div className="apex-panel overflow-hidden">
@@ -83,10 +128,9 @@ export const EncountersIncidents: React.FC<{ defaultTab?: "encounters" | "incide
                     <td className="px-3 py-2 text-right text-[#94A3B8]">
                       L{e.lap_start}–{e.lap_end}
                     </td>
-                    <td className="px-3 py-2 text-right">{e.min_gap_s?.toFixed(3)}s</td>
-                    <td className={`px-3 py-2 text-right ${e.closing_rate_sps > 0 ? "text-[#10B981]" : "text-[#94A3B8]"}`}>
-                      {e.closing_rate_sps > 0 ? "+" : ""}
-                      {e.closing_rate_sps?.toFixed(2)}s
+                    <td className="px-3 py-2 text-right">{e.min_gap_s != null ? `${e.min_gap_s.toFixed(3)}s` : "--"}</td>
+                    <td className={`px-3 py-2 text-right ${(e.closing_rate_sps ?? 0) > 0 ? "text-[#10B981]" : "text-[#94A3B8]"}`}>
+                      {e.closing_rate_sps != null ? `${e.closing_rate_sps > 0 ? "+" : ""}${e.closing_rate_sps.toFixed(2)}s` : "--"}
                     </td>
                     <td className="px-3 py-2">
                       <div className="flex items-center gap-1">
@@ -94,7 +138,9 @@ export const EncountersIncidents: React.FC<{ defaultTab?: "encounters" | "incide
                         <TyrePill compound={e.defender_compound} age={e.defender_tyre_age} />
                       </div>
                     </td>
-                    <td className="px-3 py-2 text-right">{e.tyre_age_delta >= 0 ? `+${e.tyre_age_delta}` : e.tyre_age_delta}L</td>
+                    <td className="px-3 py-2 text-right">
+                      {e.tyre_age_delta != null ? `${e.tyre_age_delta >= 0 ? "+" : ""}${e.tyre_age_delta}L` : "--"}
+                    </td>
                     <td className="px-3 py-2 text-[#94A3B8]">
                       T{e.origin_corner ?? "?"}→T{e.conversion_corner ?? "?"}
                     </td>

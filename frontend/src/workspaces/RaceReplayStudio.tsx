@@ -14,12 +14,22 @@ export const RaceReplayStudio: React.FC = () => {
   const [speed, setSpeed] = useState(4);
   const [chunkStart, setChunkStart] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const timerRef = useRef<number | null>(null);
+  const windowCtrlRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    if (!season) return;
+    if (season == null || roundNumber == null) {
+      setTimeline(null);
+      setFrames([]);
+      setFrameIdx(0);
+      setLoading(false);
+      return;
+    }
     setPlaying(false);
     setLoading(true);
+    setError(null);
+    windowCtrlRef.current?.abort();
     const ctrl = new AbortController();
     apiGet(`/races/${season}/${roundNumber}`, ctrl.signal)
       .then((res) => {
@@ -34,22 +44,42 @@ export const RaceReplayStudio: React.FC = () => {
         setFrames(rep.frames || []);
         setFrameIdx(0);
       })
-      .catch(() => {})
-      .finally(() => setLoading(false));
-    return () => ctrl.abort();
+      .catch((e) => {
+        if (e?.name !== "AbortError") {
+          setFrames([]);
+          setError(e?.message || "Failed to load race replay");
+        }
+      })
+      .finally(() => {
+        if (!ctrl.signal.aborted) setLoading(false);
+      });
+    return () => {
+      ctrl.abort();
+      windowCtrlRef.current?.abort();
+    };
   }, [season, roundNumber]);
 
   const loadWindow = (startS: number) => {
-    if (!season) return;
+    if (season == null || roundNumber == null) return;
+    const clamped = Math.max(0, startS);
+    windowCtrlRef.current?.abort();
+    const ctrl = new AbortController();
+    windowCtrlRef.current = ctrl;
     setPlaying(false);
     setLoading(true);
-    apiGet(`/races/${season}/${roundNumber}/replay?start_s=${Math.max(0, startS)}&end_s=${Math.max(0, startS) + 420}&step_s=1.0`)
+    setError(null);
+    apiGet(`/races/${season}/${roundNumber}/replay?start_s=${clamped}&end_s=${clamped + 420}&step_s=1.0`, ctrl.signal)
       .then((rep) => {
-        setChunkStart(Math.max(0, startS));
+        setChunkStart(clamped);
         setFrames(rep.frames || []);
         setFrameIdx(0);
       })
-      .finally(() => setLoading(false));
+      .catch((e) => {
+        if (e?.name !== "AbortError") setError(e?.message || "Failed to load replay window");
+      })
+      .finally(() => {
+        if (!ctrl.signal.aborted) setLoading(false);
+      });
   };
 
   useEffect(() => {
@@ -78,7 +108,11 @@ export const RaceReplayStudio: React.FC = () => {
         <div>
           <span className="apex-label">FULL-RACE RECONSTRUCTION & REPLAY</span>
           <h1 className="text-sm font-semibold text-[#EDF2F7]">
-            {timeline?.race?.season} {timeline?.race?.race_name || `Round ${roundNumber}`}
+            {timeline?.race?.season
+              ? `${timeline.race.season} ${timeline.race.race_name}`
+              : roundNumber != null
+                ? `Round ${roundNumber}`
+                : "No race indexed"}
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -124,6 +158,14 @@ export const RaceReplayStudio: React.FC = () => {
       </div>
 
       {/* Scrubber & Event Jump Strip */}
+      {error && (
+        <div className="apex-panel p-3 border-[#EF4444]/40 text-xs text-[#F87171]">{error}</div>
+      )}
+      {!loading && !error && frames.length === 0 && (
+        <div className="apex-panel p-4 text-xs text-[#F59E0B]">
+          No replay frames available for this Grand Prix window. Select a telemetry-supported race (★) or jump to another timestamp.
+        </div>
+      )}
       <div className="apex-panel p-3 space-y-2">
         <input
           type="range"
@@ -195,7 +237,10 @@ export const RaceReplayStudio: React.FC = () => {
                       {c.spd !== null && c.spd !== undefined ? `${c.spd.toFixed(0)}` : "--"}
                     </td>
                     <td className="px-2.5 py-1.5 text-right">
-                      <StatusBadge status={c.prov === "observed" ? "OBSERVED" : c.prov === "interpolated" ? "INTERPOLATED" : "UNAVAILABLE"} label={c.prov?.slice(0, 3).toUpperCase()} />
+                      <StatusBadge
+                        status={c.prov === "observed" ? "OBSERVED" : c.prov === "interpolated" ? "INTERPOLATED" : "UNAVAILABLE"}
+                        label={(c.prov || "unavailable").slice(0, 3).toUpperCase()}
+                      />
                     </td>
                   </tr>
                 ))}

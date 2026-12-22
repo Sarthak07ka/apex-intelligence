@@ -10,22 +10,28 @@ export const DriverConstructorLab: React.FC = () => {
   const [constructors, setConstructors] = useState<any[]>([]);
   const [reliability, setReliability] = useState<any[]>([]);
   const [selectedDrivers, setSelectedDrivers] = useState<string[]>([]);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const sParam = season ? `?season=${season}` : "";
-    apiGet(`/drivers${sParam}`)
-      .then((res) => {
-        const list: DriverProfile[] = res.drivers || [];
+    const ctrl = new AbortController();
+    const sParam = season != null ? `?season=${season}` : "";
+    setError(null);
+    Promise.all([
+      apiGet(`/drivers${sParam}`, ctrl.signal),
+      apiGet(`/constructors${sParam}`, ctrl.signal),
+      apiGet(`/constructors/reliability${sParam}`, ctrl.signal),
+    ])
+      .then(([dRes, cRes, rRes]) => {
+        const list: DriverProfile[] = dRes.drivers || [];
         setDrivers(list);
         setSelectedDrivers(list.slice(0, 2).map((d) => d.driver_code));
+        setConstructors(cRes.constructors || []);
+        setReliability(rRes.constructors || []);
       })
-      .catch(() => {});
-    apiGet(`/constructors${sParam}`)
-      .then((res) => setConstructors(res.constructors || []))
-      .catch(() => {});
-    apiGet(`/constructors/reliability${sParam}`)
-      .then((res) => setReliability(res.constructors || []))
-      .catch(() => {});
+      .catch((e) => {
+        if (e?.name !== "AbortError") setError(e?.message || "Failed to load driver and constructor analytics");
+      });
+    return () => ctrl.abort();
   }, [season]);
 
   const compared = drivers.filter((d) => selectedDrivers.includes(d.driver_code));
@@ -48,6 +54,10 @@ export const DriverConstructorLab: React.FC = () => {
           Driver Performance DNA & Constructor Weakness Explorer ({season || "All Seasons"})
         </h1>
       </div>
+
+      {error && (
+        <div className="apex-panel p-3 border-[#EF4444]/40 text-xs text-[#F87171]">{error}</div>
+      )}
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
         {/* Driver DNA Radar & Selector */}
@@ -103,14 +113,18 @@ export const DriverConstructorLab: React.FC = () => {
                   >
                     <td className="px-3 py-2 font-semibold text-[#00D2BE]">{d.driver_code}</td>
                     <td className="px-3 py-2 text-[#94A3B8]">{d.constructor_id}</td>
-                    <td className={`px-3 py-2 text-right ${d.race_pace_z >= 0 ? "text-[#10B981]" : "text-[#F59E0B]"}`}>
-                      {d.race_pace_z >= 0 ? "+" : ""}{d.race_pace_z.toFixed(2)}
+                    <td className={`px-3 py-2 text-right ${(d.race_pace_z ?? 0) >= 0 ? "text-[#10B981]" : "text-[#F59E0B]"}`}>
+                      {d.race_pace_z != null ? `${d.race_pace_z >= 0 ? "+" : ""}${d.race_pace_z.toFixed(2)}` : "--"}
                     </td>
-                    <td className="px-3 py-2 text-right">{d.qualifying_pace_z >= 0 ? "+" : ""}{d.qualifying_pace_z.toFixed(2)}</td>
-                    <td className="px-3 py-2 text-right">{(d.consistency_score * 100).toFixed(0)}%</td>
-                    <td className="px-3 py-2 text-right">{d.opportunity_conversion_rate !== null ? `${(d.opportunity_conversion_rate * 100).toFixed(0)}%` : "--"}</td>
-                    <td className="px-3 py-2 text-right">{d.defensive_retention_rate !== null ? `${(d.defensive_retention_rate * 100).toFixed(0)}%` : "--"}</td>
-                    <td className="px-3 py-2 text-right text-[#64748B]">{d.sample_laps} (±{d.uncertainty_radius.toFixed(2)})</td>
+                    <td className="px-3 py-2 text-right">
+                      {d.qualifying_pace_z != null ? `${d.qualifying_pace_z >= 0 ? "+" : ""}${d.qualifying_pace_z.toFixed(2)}` : "--"}
+                    </td>
+                    <td className="px-3 py-2 text-right">{d.consistency_score != null ? `${(d.consistency_score * 100).toFixed(0)}%` : "--"}</td>
+                    <td className="px-3 py-2 text-right">{d.opportunity_conversion_rate != null ? `${(d.opportunity_conversion_rate * 100).toFixed(0)}%` : "--"}</td>
+                    <td className="px-3 py-2 text-right">{d.defensive_retention_rate != null ? `${(d.defensive_retention_rate * 100).toFixed(0)}%` : "--"}</td>
+                    <td className="px-3 py-2 text-right text-[#64748B]">
+                      {d.sample_laps ?? 0} (±{d.uncertainty_radius != null ? d.uncertainty_radius.toFixed(2) : "--"})
+                    </td>
                   </tr>
                 ))}
               </tbody>
