@@ -37,13 +37,15 @@ class OpenF1Client:
                 time.sleep(min_gap - elapsed)
             self._last_req_ts = time.monotonic()
             resp = self.client.get(f"{self.base_url}/{endpoint.lstrip('/')}", params=params)
-            if resp.status_code == 404:
+            if resp.status_code in (204, 404):
                 return []
             if resp.status_code == 429:
                 ra = resp.headers.get("Retry-After")
-                if ra and ra.isdigit():
-                    time.sleep(min(25.0, float(ra)))
+                if ra and str(ra).strip().isdigit():
+                    time.sleep(min(25.0, float(str(ra).strip())))
             resp.raise_for_status()
+            if not getattr(resp, "content", b"x"):
+                return []
             data = resp.json()
             return data if isinstance(data, list) else []
 

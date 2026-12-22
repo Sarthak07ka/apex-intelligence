@@ -93,6 +93,18 @@ class HistoricalAcquisitionPipeline:
         sessions_rows: List[Dict[str, Any]] = []
         total_completed = 0
 
+        # Preserve enriched fields written by earlier acquisition runs when metadata is refreshed.
+        existing_races = {
+            (int(r["season"]), int(r["round_number"])): r
+            for r in self.duck.query("SELECT season, round_number, total_laps FROM races")
+        }
+        existing_sessions = {
+            (int(r["season"]), int(r["round_number"]), str(r["session_code"])): r
+            for r in self.duck.query(
+                "SELECT season, round_number, session_code, openf1_session_key, openf1_meeting_key, session_name, session_date_utc FROM sessions"
+            )
+        }
+
         for season in seasons:
             task_key = f"jolpica:{season}:00:CALENDAR"
             self.tracker.heartbeat("RUNNING", task_key, {"season": season})
@@ -118,6 +130,7 @@ class HistoricalAcquisitionPipeline:
                 if is_completed:
                     total_completed += 1
 
+                prev_race = existing_races.get((season, rnd), {})
                 races_rows.append(
                     {
                         "season": season,
@@ -130,11 +143,12 @@ class HistoricalAcquisitionPipeline:
                         "locality": str(loc.get("locality") or ""),
                         "race_date": race_date,
                         "status": status,
-                        "total_laps": None,
+                        "total_laps": prev_race.get("total_laps"),
                         "format": "sprint" if r.get("Sprint") else "conventional",
                         "source": "jolpica",
                     }
                 )
+                prev_r_session = existing_sessions.get((season, rnd, "R"), {})
                 sessions_rows.append(
                     {
                         "season": season,
@@ -143,13 +157,14 @@ class HistoricalAcquisitionPipeline:
                         "session_name": "Race",
                         "session_date_utc": f"{race_date}T{r.get('time', '14:00:00Z')}",
                         "status": status,
-                        "openf1_session_key": None,
-                        "openf1_meeting_key": None,
+                        "openf1_session_key": prev_r_session.get("openf1_session_key"),
+                        "openf1_meeting_key": prev_r_session.get("openf1_meeting_key"),
                         "source": "jolpica",
                     }
                 )
                 if r.get("Qualifying"):
                     q = r["Qualifying"]
+                    prev_q_session = existing_sessions.get((season, rnd, "Q"), {})
                     sessions_rows.append(
                         {
                             "season": season,
@@ -158,8 +173,8 @@ class HistoricalAcquisitionPipeline:
                             "session_name": "Qualifying",
                             "session_date_utc": f"{q.get('date', race_date)}T{q.get('time', '14:00:00Z')}",
                             "status": status,
-                            "openf1_session_key": None,
-                            "openf1_meeting_key": None,
+                            "openf1_session_key": prev_q_session.get("openf1_session_key"),
+                            "openf1_meeting_key": prev_q_session.get("openf1_meeting_key"),
                             "source": "jolpica",
                         }
                     )
@@ -207,7 +222,7 @@ class HistoricalAcquisitionPipeline:
                     if not res:
                         # Race may be in current season future or not yet published
                         self.tracker.mark_failed(
-                            rk, "jolpica", s, rnd, "R", "results", att, RuntimeError("404 no results yet")
+                            rk, "jolpica", s, rnd, "R", "results", att, RuntimeError("No results published yet")
                         )
                     else:
                         df = self._normalize_jolpica_race_results(s, rnd, res)
@@ -254,7 +269,7 @@ class HistoricalAcquisitionPipeline:
                         )
                     else:
                         self.tracker.mark_failed(
-                            qk, "jolpica", s, rnd, "Q", "results", att, RuntimeError("404 no qualifying yet")
+                            qk, "jolpica", s, rnd, "Q", "results", att, RuntimeError("No qualifying results published yet")
                         )
                 except Exception as exc:
                     self.tracker.mark_failed(qk, "jolpica", s, rnd, "Q", "results", att, exc)
@@ -281,7 +296,7 @@ class HistoricalAcquisitionPipeline:
             laps_raw = self.jolpica.fetch_laps(season, round_number)
             pits_raw = self.jolpica.fetch_pitstops(season, round_number)
             if not laps_raw:
-                self.tracker.mark_failed(lk, "jolpica", season, round_number, "R", "laps", att, RuntimeError("404 no laps"))
+                self.tracker.mark_failed(lk, "jolpica", season, round_number, "R", "laps", att, RuntimeError("No lap data available yet"))
                 return
             pit_lookup: Dict[Tuple[str, int], float] = {}
             for p in pits_raw:
@@ -289,7 +304,8 @@ class HistoricalAcquisitionPipeline:
                 lap_n = int(p.get("lap") or 0)
                 dur = p.get("duration")
                 try:
-                    pit_lookup[(did, lap_n)] = float(dur) * 1000.0
+                    pit_ms = parse_lap_time_to_ms(str(dur)) if dur is not None else None
+                    pit_lookup[(did, lap_n)] = pit_ms if pit_ms is not None else float(dur) * 1000.0
                 except Exception:
                     pass
 
