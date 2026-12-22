@@ -1,4 +1,6 @@
-const API_BASE = (import.meta as any).env?.VITE_API_URL || "http://127.0.0.1:8000/api/v1";
+/// <reference types="vite/client" />
+
+const API_BASE = (import.meta.env.VITE_API_URL || "/api/v1").replace(/\/+$/, "");
 
 export class ApiError extends Error {
   status: number;
@@ -31,7 +33,8 @@ export async function apiPost<T = any>(path: string, body: unknown, signal?: Abo
   return res.json();
 }
 
-export function getLiveWsUrl(): string {
-  const base = API_BASE.replace(/^http/, "ws");
-  return `${base}/live/ws`;
+export function getLiveWsUrl(origin = window.location.origin): string {
+  const url = new URL(`${API_BASE}/live/ws`, origin);
+  url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+  return url.href;
 }

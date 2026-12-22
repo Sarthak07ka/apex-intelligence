@@ -7,8 +7,11 @@ services:
       - "8000:8000"
     volumes:
       - ./data:/app/data
+      - ./registry:/app/registry
     env_file:
-      - .env.example
+      - path: .env.example
+      - path: .env
+        required: false
 
   frontend:
     build:

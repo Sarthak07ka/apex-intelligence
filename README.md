@@ -4,6 +4,15 @@
 
 ## Quick Start
 
+Run `docker compose up --build` with Docker Compose 2.24+ and open
+`http://localhost:5173`. The web app proxies API and live telemetry requests
+to the backend. API docs are available at `http://localhost:8000/docs`.
+A fresh checkout starts with no historical race database. To populate it,
+run the acquisition and processing commands below before starting the stack.
+Copy `.env.example` to `.env` to configure optional provider credentials.
+
+For a local setup without Docker, use the following steps.
+
 ### 1. Backend Setup
 ```bash
 python3 -m venv .venv
@@ -33,11 +42,19 @@ python backend/scripts/run_research.py
 uvicorn apex.api.main:app --app-dir backend --host 127.0.0.1 --port 8000
 
 # Terminal 2: React + TypeScript + Vite workstation
-cd frontend && npm install && npm run dev
+cd frontend && npm ci && npm run dev
 ```
 
 ### 4. Run Automated Tests & Benchmarks
 ```bash
 pytest backend/tests -v
 python backend/scripts/benchmark_perf.py
+```
+
+With both servers running, verify every web workspace at desktop and mobile widths:
+
+```bash
+pip install playwright
+python -m playwright install chromium
+python scripts/verify_browser.py
 ```

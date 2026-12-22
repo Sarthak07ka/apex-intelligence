@@ -4,8 +4,8 @@ import { getLiveWsUrl } from "./client";
 
 describe("APEX Frontend Core Helpers", () => {
   it("builds valid WebSocket URL for live stream", () => {
-    const url = getLiveWsUrl();
-    expect(url).toMatch(/^wss?:\/\/.+\/api\/v1\/live\/ws$/);
+    expect(getLiveWsUrl("http://localhost:5173")).toBe("ws://localhost:5173/api/v1/live/ws");
+    expect(getLiveWsUrl("https://apex.example")).toBe("wss://apex.example/api/v1/live/ws");
   });
 
   it("maps standard Pirelli compound colors", () => {
