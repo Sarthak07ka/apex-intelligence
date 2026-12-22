@@ -4,6 +4,7 @@ import {
   Activity,
   AlertTriangle,
   BookOpen,
+  ChevronDown,
   Compass,
   Cpu,
   Crosshair,
@@ -22,56 +23,134 @@ import {
   Trophy,
   X,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { useApex } from "../state/ApexContext";
 import { CommandPalette } from "./CommandPalette";
 import { StatusBadge } from "./StatusBadge";
 
-const NAV_GROUPS = [
+interface NavItemConfig {
+  to: string;
+  label: string;
+  icon: LucideIcon;
+  aliases?: string[];
+  isLive?: boolean;
+}
+
+interface NavGroupConfig {
+  id: string;
+  title: string;
+  items: NavItemConfig[];
+}
+
+const CORE_NAV_ITEMS: NavItemConfig[] = [
+  { to: "/", label: "Command Centre", icon: Compass },
+  { to: "/atlas", label: "Historical Atlas", icon: Layers },
+  { to: "/replay", label: "Race Replay Studio", icon: Play },
+  { to: "/live", label: "Live Pit Wall & Emulator", icon: Radio, isLive: true },
+  { to: "/strategy", label: "Strategy & Pit Wall", icon: Sliders },
+];
+
+const ADVANCED_NAV_GROUPS: NavGroupConfig[] = [
   {
-    title: "DISCOVER",
-    items: [
-      { to: "/", label: "Command Centre", icon: Compass },
-      { to: "/atlas", label: "Historical Atlas", icon: Layers },
-      { to: "/observatory", label: "Observatory & Coverage", icon: Database },
-    ],
-  },
-  {
-    title: "CIRCUIT & RACE",
+    id: "telemetry-forensics",
+    title: "Telemetry & Forensics",
     items: [
       { to: "/circuits", label: "Circuit & Corner Lab", icon: MapIcon },
-      { to: "/replay", label: "Race Replay Studio", icon: Play },
       { to: "/telemetry", label: "Telemetry Compare", icon: Activity },
-    ],
-  },
-  {
-    title: "FORENSIC EVENTS",
-    items: [
       { to: "/autopsy", label: "Overtake Autopsy", icon: Crosshair },
       { to: "/encounters", label: "Encounters & Defence", icon: Shield },
       { to: "/incidents", label: "Incident Intelligence", icon: AlertTriangle },
     ],
   },
   {
-    title: "PERFORMANCE & SIM",
+    id: "performance-models",
+    title: "Performance & Models",
     items: [
-      { to: "/drivers", label: "Drivers & Constructors", icon: Gauge },
+      {
+        to: "/drivers",
+        label: "Drivers & Constructors",
+        icon: Gauge,
+        aliases: ["/constructors"],
+      },
       { to: "/tyres", label: "Tyre Intelligence", icon: Flame },
-      { to: "/strategy", label: "Strategy & Pit Wall", icon: Sliders },
+      { to: "/predictive", label: "Predictive & Backtest", icon: Cpu },
+      { to: "/tournament", label: "Prediction Tournament", icon: Trophy },
     ],
   },
   {
-    title: "PREDICTIVE & RESEARCH",
+    id: "research-data",
+    title: "Research & Data",
     items: [
-      { to: "/predictive", label: "Predictive & Backtest", icon: Cpu },
-      { to: "/tournament", label: "Prediction Tournament", icon: Trophy },
+      { to: "/observatory", label: "Observatory & Coverage", icon: Database },
       { to: "/research", label: "Research & Copilot", icon: BookOpen },
     ],
   },
-  {
-    title: "REAL-TIME",
-    items: [{ to: "/live", label: "Live Pit Wall & Emulator", icon: Radio }],
-  },
 ];
+
+const MODE_OPTIONS = [
+  { id: "HISTORICAL", label: "HISTORICAL" },
+  { id: "LIVE", label: "LIVE / EMULATOR" },
+  { id: "SIMLAB", label: "SIM LAB" },
+] as const;
+
+function isPathInGroup(pathname: string, group: NavGroupConfig): boolean {
+  return group.items.some((item) => {
+    if (pathname === item.to || pathname.startsWith(`${item.to}/`)) return true;
+    return item.aliases?.some(
+      (alias) => pathname === alias || pathname.startsWith(`${alias}/`)
+    );
+  });
+}
+
+const NavItemLink: React.FC<{
+  item: NavItemConfig;
+  onNavigate: () => void;
+}> = ({ item, onNavigate }) => {
+  const Icon = item.icon;
+  return (
+    <NavLink
+      to={item.to}
+      end={item.to === "/"}
+      onClick={onNavigate}
+      className={({ isActive }) =>
+        `group relative flex items-center gap-2.5 px-3 py-2 rounded-md text-[13px] transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#00D2BE]/80 ${
+          isActive
+            ? "bg-[#151A22] text-[#F3F1EC] font-medium border border-[#232A36]"
+            : "text-[#9CA3AF] hover:text-[#F3F1EC] hover:bg-[#13171E] border border-transparent"
+        }`
+      }
+    >
+      {({ isActive }) => (
+        <>
+          <span
+            aria-hidden="true"
+            className={`absolute left-0 top-1/2 -translate-y-1/2 w-[2px] rounded-r transition-all duration-150 motion-reduce:transition-none ${
+              isActive
+                ? "h-4 bg-[#00D2BE]"
+                : "h-0 bg-transparent group-hover:h-3 group-hover:bg-[#313A49]"
+            }`}
+          />
+          <Icon
+            className={`w-4 h-4 shrink-0 transition-colors duration-150 motion-reduce:transition-none ${
+              isActive
+                ? "text-[#00D2BE]"
+                : "text-[#6B7280] group-hover:text-[#D1D5DB]"
+            }`}
+          />
+          <span className="truncate flex-1">{item.label}</span>
+          {item.isLive && (
+            <span
+              aria-hidden="true"
+              className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                isActive ? "bg-[#EF4444]" : "bg-[#EF4444]/60"
+              }`}
+            />
+          )}
+        </>
+      )}
+    </NavLink>
+  );
+};
 
 export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const {
@@ -91,11 +170,29 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
   const nav = useNavigate();
   const { pathname } = useLocation();
 
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>(() => {
+    const initial: Record<string, boolean> = {};
+    for (const grp of ADVANCED_NAV_GROUPS) {
+      initial[grp.id] = isPathInGroup(pathname, grp);
+    }
+    return initial;
+  });
+
   useEffect(() => {
     if (pathname.startsWith("/live")) setMode("LIVE");
     else if (pathname.startsWith("/strategy")) setMode("SIMLAB");
     else setMode("HISTORICAL");
   }, [pathname, setMode]);
+
+  useEffect(() => {
+    for (const grp of ADVANCED_NAV_GROUPS) {
+      if (isPathInGroup(pathname, grp)) {
+        setExpandedGroups((prev) =>
+          prev[grp.id] ? prev : { ...prev, [grp.id]: true }
+        );
+      }
+    }
+  }, [pathname]);
 
   useEffect(() => {
     if (!mobileNavOpen) return;
@@ -114,28 +211,35 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
   const handleModeSwitch = (nextMode: "HISTORICAL" | "LIVE" | "SIMLAB") => {
     setMode(nextMode);
+    setMobileNavOpen(false);
     if (nextMode === "LIVE") nav("/live");
     else if (nextMode === "SIMLAB") nav("/strategy");
     else nav("/");
   };
 
+  const toggleGroup = (id: string) => {
+    setExpandedGroups((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const closeMobileNav = () => setMobileNavOpen(false);
+
   return (
-    <div className="min-h-screen flex flex-col bg-[#080A0D] text-[#EDF2F7]">
+    <div className="min-h-screen flex flex-col bg-[#0B0D10] text-[#F3F1EC] antialiased selection:bg-[#00D2BE]/20 selection:text-[#F3F1EC]">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-1.5 focus:rounded focus:bg-[#0E1217] focus:border focus:border-[#00D2BE] focus:text-xs focus:text-[#EDF2F7]"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-3 focus:py-1.5 focus:rounded-md focus:bg-[#151921] focus:border focus:border-[#00D2BE] focus:text-xs focus:font-medium focus:text-[#F3F1EC]"
       >
         Skip to main content
       </a>
       <CommandPalette />
 
       {/* Top Workstation Header */}
-      <header className="h-12 shrink-0 border-b border-[#1E2631] bg-[#0E1217] px-3 flex items-center justify-between gap-3 sticky top-0 z-30">
+      <header className="h-14 shrink-0 border-b border-[#1D222B] bg-[#0F1216] px-3 sm:px-5 flex items-center justify-between gap-3 sticky top-0 z-30">
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
             onClick={() => setMobileNavOpen((v) => !v)}
-            className="lg:hidden p-1.5 rounded border border-[#1E2631] text-[#94A3B8] hover:text-[#EDF2F7]"
+            className="lg:hidden p-2 rounded-md border border-[#232934] bg-[#151921] text-[#9CA3AF] hover:text-[#F3F1EC] hover:border-[#313A49] transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#00D2BE]"
             aria-label="Toggle navigation"
             aria-expanded={mobileNavOpen}
             aria-controls="primary-navigation"
@@ -147,91 +251,128 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             type="button"
             onClick={() => nav("/")}
             aria-label="Apex Intelligence home"
-            className="flex items-center gap-2 cursor-pointer shrink-0 text-left focus:outline-none focus-visible:ring-1 focus-visible:ring-[#00D2BE] rounded"
+            className="flex items-center gap-2.5 cursor-pointer shrink-0 text-left rounded-md px-1 py-0.5 transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#00D2BE]"
           >
-            <div className="w-6 h-6 rounded bg-[#00D2BE]/15 border border-[#00D2BE]/50 flex items-center justify-center">
+            <div className="w-7 h-7 rounded-md bg-[#151921] border border-[#232934] flex items-center justify-center">
               <GitBranch className="w-3.5 h-3.5 text-[#00D2BE]" />
             </div>
-            <div className="leading-none">
-              <span className="font-mono-num font-bold tracking-wider text-xs text-[#EDF2F7]">
+            <div className="flex items-baseline gap-1.5 leading-none">
+              <span className="font-mono-num font-semibold tracking-[0.14em] text-xs text-[#F3F1EC]">
                 APEX
               </span>
-              <span className="hidden sm:inline font-mono-num text-[10px] text-[#64748B] ml-1.5">
+              <span className="hidden sm:inline font-mono-num text-[10px] tracking-[0.16em] text-[#737B89]">
                 INTELLIGENCE
               </span>
             </div>
           </button>
 
+          <div className="hidden md:block h-5 w-px bg-[#1D222B] mx-0.5" aria-hidden="true" />
+
           {/* 3-Mode Operating Switcher */}
-          <div className="hidden md:flex items-center bg-[#080A0D] border border-[#1E2631] rounded p-0.5 ml-2">
-            {(["HISTORICAL", "LIVE", "SIMLAB"] as const).map((m) => (
-              <button
-                key={m}
-                onClick={() => handleModeSwitch(m)}
-                className={`px-2.5 py-0.5 rounded text-[10px] font-mono-num font-semibold tracking-wider transition-colors ${
-                  mode === m
-                    ? m === "LIVE"
-                      ? "bg-[#EF4444]/20 text-[#F87171] border border-[#EF4444]/40"
-                      : "bg-[#00D2BE]/15 text-[#00D2BE] border border-[#00D2BE]/40"
-                    : "text-[#64748B] hover:text-[#EDF2F7]"
-                }`}
-              >
-                {m === "LIVE" ? "LIVE / EMULATOR" : m === "SIMLAB" ? "SIM LAB" : "HISTORICAL"}
-              </button>
-            ))}
+          <div
+            role="group"
+            aria-label="Operating mode"
+            className="hidden md:flex items-center bg-[#0B0D10] border border-[#1D222B] rounded-md p-0.5 gap-0.5"
+          >
+            {MODE_OPTIONS.map((m) => {
+              const isActive = mode === m.id;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => handleModeSwitch(m.id)}
+                  aria-pressed={isActive}
+                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-[10px] font-mono-num font-medium tracking-[0.08em] transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#00D2BE] ${
+                    isActive
+                      ? "bg-[#171C24] text-[#F3F1EC] border border-[#28303E]"
+                      : "text-[#737B89] hover:text-[#D1D5DB] border border-transparent"
+                  }`}
+                >
+                  {isActive && (
+                    <span
+                      aria-hidden="true"
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        m.id === "LIVE" ? "bg-[#EF4444]" : "bg-[#00D2BE]"
+                      }`}
+                    />
+                  )}
+                  {m.label}
+                </button>
+              );
+            })}
           </div>
         </div>
 
         {/* Global Context Filters */}
-        <div className="flex items-center gap-2 overflow-x-auto">
-          <select
-            aria-label="Select Season"
-            disabled={seasons.length === 0}
-            value={season ?? ""}
-            onChange={(e) => {
-              const s = e.target.value ? Number(e.target.value) : null;
-              setSeason(s);
-              const firstTel = races.find((r) => (s === null || r.season === s) && r.has_telemetry);
-              const firstAny = races.find((r) => s === null || r.season === s);
-              if (firstTel) setRoundNumber(firstTel.round_number);
-              else if (firstAny) setRoundNumber(firstAny.round_number);
-              else setRoundNumber(null);
-            }}
-            className="bg-[#080A0D] border border-[#1E2631] rounded px-2 py-1 text-xs font-mono-num text-[#EDF2F7] outline-none focus:border-[#00D2BE] disabled:opacity-60"
-          >
-            {seasons.length === 0 ? (
-              <option value="">{racesLoading ? "Loading..." : "No seasons"}</option>
-            ) : (
-              seasons.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))
-            )}
-          </select>
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="relative flex items-center">
+            <select
+              aria-label="Select Season"
+              disabled={seasons.length === 0}
+              value={season ?? ""}
+              onChange={(e) => {
+                const s = e.target.value ? Number(e.target.value) : null;
+                setSeason(s);
+                const firstTel = races.find(
+                  (r) => (s === null || r.season === s) && r.has_telemetry
+                );
+                const firstAny = races.find((r) => s === null || r.season === s);
+                if (firstTel) setRoundNumber(firstTel.round_number);
+                else if (firstAny) setRoundNumber(firstAny.round_number);
+                else setRoundNumber(null);
+              }}
+              className="appearance-none bg-[#151921] border border-[#232934] hover:border-[#313A49] rounded-md pl-2.5 pr-7 py-1.5 text-xs font-mono-num text-[#F3F1EC] transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:border-[#00D2BE] focus-visible:ring-1 focus-visible:ring-[#00D2BE]/40 disabled:opacity-50 cursor-pointer"
+            >
+              {seasons.length === 0 ? (
+                <option value="">{racesLoading ? "Loading..." : "No seasons"}</option>
+              ) : (
+                seasons.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))
+              )}
+            </select>
+            <ChevronDown
+              aria-hidden="true"
+              className="w-3.5 h-3.5 text-[#737B89] pointer-events-none absolute right-2"
+            />
+          </div>
 
-          <select
-            aria-label="Select Grand Prix"
-            value={roundNumber ?? ""}
-            disabled={seasonRaces.length === 0}
-            onChange={(e) => setRoundNumber(e.target.value ? Number(e.target.value) : null)}
-            className="bg-[#080A0D] border border-[#1E2631] rounded px-2 py-1 text-xs text-[#EDF2F7] max-w-[200px] sm:max-w-[260px] outline-none focus:border-[#00D2BE] disabled:opacity-60"
-          >
-            {seasonRaces.length === 0 && (
-              <option value="">
-                {racesLoading ? "Loading calendar..." : racesError ? "Calendar unavailable" : "No races indexed"}
-              </option>
-            )}
-            {seasonRaces.map((r) => (
-              <option key={`${r.season}-${r.round_number}`} value={r.round_number}>
-                R{String(r.round_number).padStart(2, "0")} {r.race_name}{" "}
-                {r.has_telemetry ? "★" : r.lap_rows > 0 ? "•" : ""}
-              </option>
-            ))}
-          </select>
+          <div className="relative flex items-center">
+            <select
+              aria-label="Select Grand Prix"
+              value={roundNumber ?? ""}
+              disabled={seasonRaces.length === 0}
+              onChange={(e) =>
+                setRoundNumber(e.target.value ? Number(e.target.value) : null)
+              }
+              className="appearance-none bg-[#151921] border border-[#232934] hover:border-[#313A49] rounded-md pl-2.5 pr-7 py-1.5 text-xs text-[#F3F1EC] max-w-[140px] sm:max-w-[220px] md:max-w-[260px] truncate transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:border-[#00D2BE] focus-visible:ring-1 focus-visible:ring-[#00D2BE]/40 disabled:opacity-50 cursor-pointer"
+            >
+              {seasonRaces.length === 0 && (
+                <option value="">
+                  {racesLoading
+                    ? "Loading calendar..."
+                    : racesError
+                    ? "Calendar unavailable"
+                    : "No races indexed"}
+                </option>
+              )}
+              {seasonRaces.map((r) => (
+                <option key={`${r.season}-${r.round_number}`} value={r.round_number}>
+                  R{String(r.round_number).padStart(2, "0")} {r.race_name}{" "}
+                  {r.has_telemetry ? "★" : r.lap_rows > 0 ? "•" : ""}
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              aria-hidden="true"
+              className="w-3.5 h-3.5 text-[#737B89] pointer-events-none absolute right-2"
+            />
+          </div>
 
           {activeRace && (
-            <div className="hidden xl:block">
+            <div className="hidden xl:flex items-center">
               <StatusBadge status={activeRace.readiness_tier} />
             </div>
           )}
@@ -240,11 +381,11 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             type="button"
             onClick={() => setCmdOpen(true)}
             aria-label="Search workspaces and races"
-            className="flex items-center gap-1.5 px-2 sm:px-2.5 py-1 rounded bg-[#141920] border border-[#1E2631] hover:border-[#2C3746] text-[11px] text-[#94A3B8] shrink-0"
+            className="flex items-center gap-2 px-2.5 py-1.5 rounded-md bg-[#151921] border border-[#232934] hover:border-[#313A49] text-xs text-[#9CA3AF] hover:text-[#F3F1EC] shrink-0 transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#00D2BE]"
           >
-            <Search className="w-3 h-3 text-[#00D2BE]" />
+            <Search className="w-3.5 h-3.5 text-[#00D2BE]" />
             <span className="hidden sm:inline">Search</span>
-            <kbd className="hidden sm:inline text-[9px] font-mono-num px-1 py-0.2 bg-[#080A0D] rounded border border-[#1E2631]">
+            <kbd className="hidden sm:inline text-[10px] font-mono-num text-[#737B89] px-1.5 py-0.5 bg-[#0B0D10] rounded border border-[#1D222B] leading-none">
               ⌘K
             </kbd>
           </button>
@@ -254,54 +395,162 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       <div className="flex flex-1 min-h-0">
         {mobileNavOpen && (
           <div
-            className="fixed inset-0 top-12 z-30 bg-black/60 lg:hidden"
-            onClick={() => setMobileNavOpen(false)}
+            className="fixed inset-0 top-14 z-30 bg-black/65 backdrop-blur-[2px] lg:hidden transition-opacity duration-150 motion-reduce:transition-none"
+            onClick={closeMobileNav}
             aria-hidden="true"
           />
         )}
 
-        {/* Left Navigation Rail */}
+        {/* Left Navigation Rail / Mobile Drawer */}
         <aside
           id="primary-navigation"
           aria-label="Primary navigation"
           className={`${
-            mobileNavOpen ? "fixed top-12 bottom-0 left-0 z-40 block" : "hidden"
-          } lg:block w-56 shrink-0 border-r border-[#1E2631] bg-[#0B0E13] overflow-y-auto apex-scrollbar`}
+            mobileNavOpen
+              ? "fixed top-14 bottom-0 left-0 z-40 flex flex-col w-72 max-w-[85vw] shadow-2xl"
+              : "hidden"
+          } lg:flex lg:flex-col lg:w-64 shrink-0 border-r border-[#1D222B] bg-[#0F1216] overflow-y-auto apex-scrollbar`}
         >
-          <nav className="p-2.5 space-y-4">
-            {NAV_GROUPS.map((grp) => (
-              <div key={grp.title}>
-                <div className="apex-label px-2 mb-1.5">{grp.title}</div>
-                <div className="space-y-0.5">
-                  {grp.items.map((item) => {
-                    const Icon = item.icon;
-                    return (
-                      <NavLink
-                        key={item.to}
-                        to={item.to}
-                        end={item.to === "/"}
-                        onClick={() => setMobileNavOpen(false)}
-                        className={({ isActive }) =>
-                          `flex items-center gap-2 px-2.5 py-1.5 rounded text-xs transition-colors ${
-                            isActive
-                              ? "bg-[#00D2BE]/12 text-[#00D2BE] border border-[#00D2BE]/30 font-medium"
-                              : "text-[#94A3B8] hover:text-[#EDF2F7] hover:bg-[#141920]/70 border border-transparent"
-                          }`
-                        }
-                      >
-                        <Icon className="w-3.5 h-3.5 shrink-0" />
-                        <span className="truncate">{item.label}</span>
-                      </NavLink>
-                    );
-                  })}
-                </div>
+          {/* Mobile Mode Switcher */}
+          <div className="md:hidden p-3 border-b border-[#1D222B]">
+            <div className="text-[10px] font-semibold tracking-[0.12em] uppercase text-[#6B7280] mb-2">
+              Mode
+            </div>
+            <div className="grid grid-cols-3 gap-1 bg-[#0B0D10] border border-[#1D222B] rounded-md p-0.5">
+              {MODE_OPTIONS.map((m) => {
+                const isActive = mode === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => handleModeSwitch(m.id)}
+                    aria-pressed={isActive}
+                    className={`px-2 py-1.5 rounded text-[10px] font-mono-num font-medium tracking-wider text-center transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#00D2BE] ${
+                      isActive
+                        ? "bg-[#171C24] text-[#F3F1EC] border border-[#28303E]"
+                        : "text-[#737B89] hover:text-[#D1D5DB] border border-transparent"
+                    }`}
+                  >
+                    {m.id === "LIVE" ? "LIVE" : m.id === "SIMLAB" ? "SIM LAB" : "HIST"}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <nav className="flex-1 p-3 space-y-5">
+            {/* Always-visible Core Workspaces */}
+            <div>
+              <div className="px-3 mb-2 text-[10px] font-semibold tracking-[0.12em] uppercase text-[#6B7280]">
+                Workspaces
               </div>
-            ))}
+              <div className="space-y-1">
+                {CORE_NAV_ITEMS.map((item) => (
+                  <NavItemLink
+                    key={item.to}
+                    item={item}
+                    onNavigate={closeMobileNav}
+                  />
+                ))}
+              </div>
+            </div>
+
+            <div className="border-t border-[#1D222B]" aria-hidden="true" />
+
+            {/* Expandable Advanced Groups */}
+            <div className="space-y-2">
+              <div className="px-3 text-[10px] font-semibold tracking-[0.12em] uppercase text-[#6B7280]">
+                Advanced Analysis
+              </div>
+              <div className="space-y-1.5">
+                {ADVANCED_NAV_GROUPS.map((grp) => {
+                  const isOpen = !!expandedGroups[grp.id];
+                  const hasActive = isPathInGroup(pathname, grp);
+                  const panelId = `nav-group-${grp.id}`;
+
+                  return (
+                    <div key={grp.id} className="rounded-md">
+                      <button
+                        type="button"
+                        onClick={() => toggleGroup(grp.id)}
+                        aria-expanded={isOpen}
+                        aria-controls={panelId}
+                        className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-md text-xs font-medium transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#00D2BE] ${
+                          hasActive
+                            ? "text-[#F3F1EC] bg-[#13171E]"
+                            : "text-[#9CA3AF] hover:text-[#F3F1EC] hover:bg-[#13171E]/70"
+                        }`}
+                      >
+                        <span className="flex items-center gap-2 truncate">
+                          {hasActive && !isOpen && (
+                            <span
+                              aria-hidden="true"
+                              className="w-1.5 h-1.5 rounded-full bg-[#00D2BE] shrink-0"
+                            />
+                          )}
+                          <span className="truncate">{grp.title}</span>
+                        </span>
+                        <span className="flex items-center gap-1.5 shrink-0">
+                          {!isOpen && (
+                            <span className="font-mono-num text-[10px] text-[#6B7280]">
+                              {grp.items.length}
+                            </span>
+                          )}
+                          <ChevronDown
+                            aria-hidden="true"
+                            className={`w-3.5 h-3.5 text-[#6B7280] transition-transform duration-150 motion-reduce:transition-none ${
+                              isOpen ? "rotate-0" : "-rotate-90"
+                            }`}
+                          />
+                        </span>
+                      </button>
+
+                      {isOpen && (
+                        <div
+                          id={panelId}
+                          className="mt-1 pl-2 space-y-0.5 border-l border-[#1D222B] ml-3"
+                        >
+                          {grp.items.map((item) => (
+                            <NavItemLink
+                              key={item.to}
+                              item={item}
+                              onNavigate={closeMobileNav}
+                            />
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           </nav>
+
+          {/* Session Telemetry Footer */}
+          <div className="mt-auto px-4 py-3 border-t border-[#1D222B] bg-[#0D1014]">
+            <div className="flex items-center justify-between gap-2 text-[11px] font-mono-num text-[#737B89]">
+              <span className="truncate">
+                {activeRace
+                  ? `${activeRace.season} · R${String(activeRace.round_number).padStart(2, "0")}`
+                  : season
+                  ? `SEASON ${season}`
+                  : "NO SESSION"}
+              </span>
+              {activeRace?.has_telemetry && (
+                <span className="inline-flex items-center gap-1 text-[10px] text-[#00D2BE]">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#00D2BE]" />
+                  TEL
+                </span>
+              )}
+            </div>
+          </div>
         </aside>
 
         {/* Main Workspace Canvas */}
-        <main id="main-content" className="flex-1 min-w-0 overflow-y-auto apex-scrollbar p-4 lg:p-5">
+        <main
+          id="main-content"
+          className="flex-1 min-w-0 overflow-y-auto apex-scrollbar p-4 sm:p-6 lg:p-7"
+        >
           {children}
         </main>
       </div>

@@ -110,7 +110,7 @@ async def test_context_retry_recovery(page, url):
     state["fail"] = False
     await page.get_by_role("button", name="Retry").first.click()
 
-    await expect(page.get_by_text("Historical, Predictive & Live Formula 1")).to_be_visible()
+    await expect(page.get_by_text("Race intelligence")).to_be_visible()
     await expect(gp_select).to_be_enabled()
     return "calendar recovered and enabled"
 

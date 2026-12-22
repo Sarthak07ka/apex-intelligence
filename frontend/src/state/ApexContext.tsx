@@ -65,7 +65,7 @@ export const ApexProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const currentExists =
           curS !== null && curR !== null && list.some((r) => r.season === curS && r.round_number === curR);
         if (!currentExists) {
-          const fallback = list.find((r) => r.has_telemetry) || list[0];
+          const fallback = list.find((r) => r.has_telemetry) ?? list.find((r) => r.lap_rows > 0) ?? list[0];
           setSeason(fallback.season);
           setRoundNumber(fallback.round_number);
           setSelectedCircuitId(fallback.circuit_id || "");
