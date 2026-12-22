@@ -150,3 +150,30 @@ def test_tyres_incidents_drivers_and_research(tmp_path: Path) -> None:
     qb = ResearchQueryBuilder(duck)
     q = qb.execute_query(dataset="incidents", season=2024)
     assert q["summary"]["sample_size"] == 1
+
+
+def test_research_totals_are_independent_of_preview_limit(tmp_path: Path) -> None:
+    duck = DuckStore(tmp_path / "research.duckdb", tmp_path / "parquet")
+    duck.upsert_df(
+        "overtakes",
+        pd.DataFrame([
+            {"overtake_id": "1", "season": 2024, "lap_number": 1, "is_genuine_on_track": False},
+            {"overtake_id": "2", "season": 2024, "lap_number": 2, "is_genuine_on_track": True},
+            {"overtake_id": "3", "season": 2025, "lap_number": 2, "is_genuine_on_track": True},
+        ]),
+    )
+    duck.upsert_df(
+        "incidents",
+        pd.DataFrame([
+            {"incident_id": "1", "season": 2024, "lap_number": 1},
+            {"incident_id": "2", "season": 2024, "lap_number": 2},
+            {"incident_id": "3", "season": 2025, "lap_number": 2},
+        ]),
+    )
+
+    qb = ResearchQueryBuilder(duck)
+    overtakes = qb.execute_query(dataset="overtakes", season=2024, limit=1)
+    incidents = qb.execute_query(dataset="incidents", season=2024, limit=1)
+    assert len(overtakes["rows"]) == len(incidents["rows"]) == 1
+    assert overtakes["summary"] == {"sample_size": 2, "genuine_count": 1}
+    assert incidents["summary"] == {"sample_size": 2}
