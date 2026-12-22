@@ -11,7 +11,7 @@ A fresh checkout starts with no historical race database. To populate it,
 run the acquisition and processing commands below before starting the stack.
 Copy `.env.example` to `.env` to configure optional provider credentials.
 
-For a local setup without Docker, use the following steps.
+For local development, use Python 3.12 and Node.js 22.12+ (Node.js 22 LTS recommended).
 
 ### 1. Backend Setup
 ```bash
