@@ -157,6 +157,7 @@ export const LivePitWall: React.FC = () => {
 
         <div className="flex flex-wrap items-center gap-2">
           <select
+            aria-label="Emulator race"
             value={emulRace}
             disabled={candidates.length === 0}
             onChange={(e) => setEmulRace(e.target.value)}
@@ -170,6 +171,7 @@ export const LivePitWall: React.FC = () => {
             ))}
           </select>
           <select
+            aria-label="Emulator speed"
             value={speedMult}
             onChange={(e) => {
               const sp = Number(e.target.value);

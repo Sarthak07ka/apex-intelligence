@@ -54,7 +54,7 @@ def exercise_emulator(browser: Browser, url: str, race: str) -> None:
     page = browser.new_page(viewport={"width": 390, "height": 844})
     try:
         page.goto(f"{url}/live")
-        page.locator("select").first.select_option(race)
+        page.get_by_role("combobox", name="Emulator race").select_option(race, timeout=10_000)
         page.get_by_role("button", name="Start Stream Emulator").click()
         expect(page.locator("table tbody tr").first).to_be_visible(timeout=12_000)
         with page.expect_response(lambda response: response.url.endswith("/live/emulator/control")) as control:
