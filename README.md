@@ -44,7 +44,7 @@ python backend/scripts/train_models.py
 
 The race library distinguishes records, lap timing, and telemetry. Provider
 availability varies by session, and the acquisition commands can resume
-completed work from the local manifest.
+completed work from the local manifest. See [archive coverage and research](docs/ARCHIVE_RESEARCH.md) for the checked dataset and study results.
 
 ### 3. Start Backend & Frontend
 

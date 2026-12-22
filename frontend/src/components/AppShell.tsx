@@ -317,9 +317,8 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   (r) => (s === null || r.season === s) && r.has_telemetry
                 );
                 const firstAny = races.find((r) => s === null || r.season === s);
-                if (firstTel) setRoundNumber(firstTel.round_number);
-                else if (firstAny) setRoundNumber(firstAny.round_number);
-                else setRoundNumber(null);
+                const firstLap = races.find((race) => (s === null || race.season === s) && race.lap_rows > 0);
+                setRoundNumber((firstTel ?? firstLap ?? firstAny)?.round_number ?? null);
               }}
               className="appearance-none bg-[#151921] border border-[#232934] hover:border-[#313A49] rounded-md pl-2.5 pr-7 py-1.5 text-xs font-mono-num text-[#F3F1EC] transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:border-[#00D2BE] focus-visible:ring-1 focus-visible:ring-[#00D2BE]/40 disabled:opacity-50 cursor-pointer"
             >
@@ -347,7 +346,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               onChange={(e) =>
                 setRoundNumber(e.target.value ? Number(e.target.value) : null)
               }
-              className="appearance-none bg-[#151921] border border-[#232934] hover:border-[#313A49] rounded-md pl-2.5 pr-7 py-1.5 text-xs text-[#F3F1EC] max-w-[140px] sm:max-w-[220px] md:max-w-[260px] truncate transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:border-[#00D2BE] focus-visible:ring-1 focus-visible:ring-[#00D2BE]/40 disabled:opacity-50 cursor-pointer"
+              className="appearance-none bg-[#151921] border border-[#232934] hover:border-[#313A49] rounded-md pl-2.5 pr-7 py-1.5 text-xs text-[#F3F1EC] max-w-[140px] max-[360px]:max-w-[98px] sm:max-w-[220px] md:max-w-[260px] truncate transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:border-[#00D2BE] focus-visible:ring-1 focus-visible:ring-[#00D2BE]/40 disabled:opacity-50 cursor-pointer"
             >
               {seasonRaces.length === 0 && (
                 <option value="">

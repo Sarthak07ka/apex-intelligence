@@ -29,7 +29,8 @@ class OpenF1Client:
 
     def _get_json(self, endpoint: str, params: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
         is_heavy = endpoint.lstrip("/") in ("car_data", "location")
-        min_gap = 2.1 if is_heavy else 0.65
+        # OpenF1 publishes 30 requests/minute for free access and 60 for authenticated access.
+        min_gap = 2.1 if is_heavy or not self.api_key else 1.05
 
         def _call() -> List[Dict[str, Any]]:
             elapsed = time.monotonic() - self._last_req_ts
@@ -42,7 +43,7 @@ class OpenF1Client:
             if resp.status_code == 429:
                 ra = resp.headers.get("Retry-After")
                 if ra and str(ra).strip().isdigit():
-                    time.sleep(min(25.0, float(str(ra).strip())))
+                    time.sleep(float(str(ra).strip()))
             resp.raise_for_status()
             if not getattr(resp, "content", b"x"):
                 return []

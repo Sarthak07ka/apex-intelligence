@@ -53,6 +53,7 @@ def main() -> None:
     parser.add_argument("--all-2022-laps", action="store_true", help="Import lap timing for every completed 2022 race")
     parser.add_argument("--skip-openf1", action="store_true", help="Skip OpenF1 session mapping and telemetry")
     parser.add_argument("--openf1-laps-limit", type=int, default=32, help="Max 2023-2026 races for OpenF1 lap/stint/interval acquisition")
+    parser.add_argument("--openf1-races", nargs="+", type=parse_race_ref, help="Limit lap acquisition to these season:round pairs")
     parser.add_argument("--telemetry-races", nargs="*", type=parse_race_ref, help="OpenF1 season:round pairs for full car and position telemetry")
     parser.add_argument("--fastf1-races", nargs="*", type=parse_race_ref, default=[], help="FastF1 season:round pairs for full telemetry")
     parser.add_argument("--fastf1-lap-seasons", nargs="+", type=int, default=[], help="Import FastF1 lap timing for all completed races in these seasons")
@@ -85,7 +86,11 @@ def main() -> None:
         if args.telemetry_races is not None:
             tel_targets = set(args.telemetry_races)
 
-        # Select telemetry races + broad chronological sample across 2023-2026 for laps/stints/intervals
+        if args.openf1_races is not None:
+            requested = set(args.openf1_races)
+            mapped = [item for item in mapped if (item["season"], item["round_number"]) in requested]
+
+        # Select telemetry races and a broad sample for laps, stints and intervals.
         selected_laps = []
         seen_keys = set()
         for item in mapped:
@@ -94,18 +99,19 @@ def main() -> None:
                 selected_laps.append((item, True))
                 seen_keys.add(k)
 
-        # Add remaining races spread across 2023-2026 up to limit
+        # Cap lap-only acquisitions independently from selected telemetry races.
+        max_sessions = len(selected_laps) + max(0, args.openf1_laps_limit)
         for item in reversed(mapped):
             k = (item["season"], item["round_number"])
             if k in seen_keys:
                 continue
-            if len(selected_laps) >= args.openf1_laps_limit + len(tel_targets):
+            if args.openf1_races is None and len(selected_laps) >= max_sessions:
                 break
             selected_laps.append((item, False))
             seen_keys.add(k)
 
-        # Sort chronologically
-        selected_laps.sort(key=lambda x: (x[0]["season"], x[0]["round_number"]))
+        # Seed lap timing in each season before heavier telemetry sessions.
+        selected_laps.sort(key=lambda x: (x[1], x[0]["round_number"], x[0]["season"]))
         logger.info("Acquiring %d OpenF1 races (%d with full car_data+location telemetry)...", len(selected_laps), sum(1 for _, t in selected_laps if t))
 
         for item, with_tel in selected_laps:

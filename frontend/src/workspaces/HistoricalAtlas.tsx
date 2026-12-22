@@ -31,6 +31,15 @@ export const HistoricalAtlas: React.FC = () => {
       (!query || `${race.race_name} ${race.circuit_name} ${race.country} ${race.winner ?? ""}`.toLowerCase().includes(query))
     ));
   }, [races, seasonFilter, tierFilter, search]);
+  const seasonCoverage = useMemo(() => seasons.map((season) => {
+    const events = races.filter((race) => race.season === season);
+    return {
+      season,
+      races: events.length,
+      laps: events.filter((race) => race.lap_rows > 0).length,
+      telemetry: events.filter((race) => race.has_telemetry).length,
+    };
+  }), [races, seasons]);
   const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const visiblePage = Math.min(page, pages - 1);
 
@@ -46,6 +55,30 @@ export const HistoricalAtlas: React.FC = () => {
         <h1>Historical Intelligence Atlas</h1>
         <p>Find a Grand Prix and see which results, lap timing, and telemetry are available.</p>
       </header>
+
+      {seasonCoverage.length > 0 && (
+        <section className="apex-season-strip" aria-label="Data coverage by season">
+          {seasonCoverage.map(({ season, races: total, laps, telemetry }) => (
+            <button
+              key={season}
+              type="button"
+              className="apex-panel apex-season-tile"
+              aria-pressed={seasonFilter === String(season)}
+              onClick={() => {
+                setSeasonFilter(seasonFilter === String(season) ? "ALL" : String(season));
+                setPage(0);
+              }}
+            >
+              <span><strong>{season}</strong><span>{total} races</span></span>
+              <span className="apex-season-meter" aria-hidden="true">
+                <span style={{ width: `${(laps / total) * 100}%` }} />
+                <span style={{ width: `${(telemetry / total) * 100}%` }} />
+              </span>
+              <span>{laps} with laps · {telemetry} with telemetry</span>
+            </button>
+          ))}
+        </section>
+      )}
 
       <div className="apex-panel apex-atlas-filters">
         <label className="apex-atlas-search">
@@ -71,7 +104,7 @@ export const HistoricalAtlas: React.FC = () => {
           <button className="apex-action apex-action-secondary" onClick={refreshRaces}>Retry</button>
         </div>
       )}
-      {!racesError && <p className="apex-loading" role="status">{racesLoading ? "Loading the archive…" : `${filtered.length} races`}</p>}
+      {!racesError && <p className="apex-loading" role="status">{racesLoading ? "Loading the archive…" : `${filtered.length} ${filtered.length === 1 ? "race" : "races"}`}</p>}
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {filtered.slice(visiblePage * PAGE_SIZE, (visiblePage + 1) * PAGE_SIZE).map((race) => (

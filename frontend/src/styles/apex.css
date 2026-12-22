@@ -392,3 +392,21 @@ body {
 .apex-coverage-ready { color: #8ee2d8; font-size: .84rem; }
 .apex-atlas-pagination { display: flex; justify-content: center; align-items: center; gap: .85rem; color: var(--overview-muted); }
 .apex-atlas-pagination button:disabled { opacity: .45; cursor: default; }
+
+.apex-season-strip { display: grid; gap: .65rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); }
+.apex-season-tile {
+  text-align: left;
+  display: grid;
+  gap: .65rem;
+  padding: .85rem;
+  border-radius: 9px;
+  font-size: .86rem;
+  color: var(--overview-muted);
+  transition: border-color 150ms, background-color 150ms;
+}
+.apex-season-tile[aria-pressed="true"], .apex-season-tile:hover { border-color: #4c7977; background: #152024; }
+.apex-season-tile > span:first-child { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .3rem; }
+.apex-season-tile strong { color: var(--overview-ink); font-size: 1.24rem; font-weight: 650; }
+.apex-season-meter { position: relative; height: 4px; overflow: hidden; border-radius: 10px; background: #2b333d; }
+.apex-season-meter > span { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: #3d7976; }
+.apex-season-meter > span:last-child { background: #8ee2d8; }
