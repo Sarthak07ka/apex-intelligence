@@ -62,6 +62,10 @@ class OpenF1Client:
             params["meeting_key"] = meeting_key
         return self._get_json("sessions", params=params)
 
+    def fetch_session(self, session_key: int | str) -> Optional[Dict[str, Any]]:
+        rows = self._get_json("sessions", params={"session_key": session_key})
+        return rows[0] if rows else None
+
     def fetch_latest_session(self) -> Optional[Dict[str, Any]]:
         rows = self._get_json("sessions", params={"session_key": "latest"})
         return rows[0] if rows else None

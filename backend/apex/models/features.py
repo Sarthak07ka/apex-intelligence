@@ -99,7 +99,9 @@ def _ensure_causal_intervals(rl: pd.DataFrame) -> pd.DataFrame:
     if out["interval_s"].isna().any() or out["gap_to_leader_s"].isna().any():
         valid_lt = out["lap_time_ms"].notna()
         out["_lt_clean"] = out["lap_time_ms"].where(valid_lt, np.nan)
-        out["_cum_s"] = out.groupby(["season", "round_number", "driver_code"])["_lt_clean"].cumsum() / 1000.0
+        out["_cum_s"] = (
+            out.groupby(["season", "round_number", "driver_code"])["_lt_clean"].cumsum(skipna=False) / 1000.0
+        )
         # Cumulative time stays NaN if any prior lap missed duration
         out = out.sort_values(["season", "round_number", "lap_number", "_cum_s"])
         est_int = out.groupby(["season", "round_number", "lap_number"])["_cum_s"].diff().clip(lower=0.0)

@@ -34,7 +34,8 @@ class LiveStreamProcessor:
 
         self._seen_keys: Deque[Tuple[str, str, str]] = deque(maxlen=4000)
         self._seen_set: set[Tuple[str, str, str]] = set()
-        self._last_channel_ts: Dict[str, str] = {}
+        # Per (channel, driver) watermark: (parsed UTC epoch seconds or None, raw ISO timestamp)
+        self._last_channel_ts: Dict[str, Tuple[Optional[float], str]] = {}
         self._last_update_wall: float = time.monotonic()
         self._stats = {
             "events_processed": 0,
@@ -51,6 +52,46 @@ class LiveStreamProcessor:
         self._pending_horizon_checks: Dict[str, Dict[str, Any]] = {}
         self._causal_matchers: Dict[str, Any] = {}
         self._overtake_model_meta, self._overtake_artifact = self._load_operational_overtake_model()
+
+    @staticmethod
+    def _parse_event_ts(ts: Any) -> Optional[float]:
+        """Best-effort normalization of heterogeneous event timestamps to UTC epoch seconds."""
+        if isinstance(ts, bool):
+            return None
+        if isinstance(ts, (int, float)):
+            val = float(ts)
+            return val if np.isfinite(val) else None
+        if isinstance(ts, datetime):
+            dt = ts if ts.tzinfo is not None else ts.replace(tzinfo=timezone.utc)
+            return dt.timestamp()
+        if not isinstance(ts, str):
+            return None
+        raw = ts.strip()
+        if not raw:
+            return None
+        if raw.endswith(("Z", "z")):
+            raw = raw[:-1] + "+00:00"
+        try:
+            dt = datetime.fromisoformat(raw)
+        except ValueError:
+            return None
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.timestamp()
+
+    def _is_out_of_order(self, bucket: str, raw_event_ts: Any, event_ts: str) -> bool:
+        prev = self._last_channel_ts.get(bucket)
+        new_epoch = self._parse_event_ts(raw_event_ts)
+        if prev is not None:
+            prev_epoch, prev_raw = prev
+            if new_epoch is not None and prev_epoch is not None:
+                if new_epoch < prev_epoch:
+                    return True
+            elif event_ts < prev_raw:
+                # Safe lexical fallback when either timestamp is not parseable.
+                return True
+        self._last_channel_ts[bucket] = (new_epoch, event_ts)
+        return False
 
     def _load_operational_overtake_model(self) -> Tuple[Optional[Dict[str, Any]], Any]:
         models = self.sqlite.list_models(target="overtake_3laps")
@@ -123,13 +164,11 @@ class LiveStreamProcessor:
             self._seen_keys.append(dedup_k)
             self._seen_set.add(dedup_k)
 
-            # Out-of-order protection with bounded late-arrival jitter watermark
+            # Out-of-order protection with normalized UTC timestamp ordering
             chan_drv_k = f"{ch}:{drv_key}"
-            prev_ts = self._last_channel_ts.get(chan_drv_k)
-            if prev_ts is not None and ev_ts < prev_ts:
+            if self._is_out_of_order(chan_drv_k, ev.get("event_ts"), ev_ts):
                 self._stats["out_of_order_dropped"] += 1
                 continue
-            self._last_channel_ts[chan_drv_k] = ev_ts
             self._stats["events_processed"] += 1
 
             if ch == "lap":
@@ -210,17 +249,29 @@ class LiveStreamProcessor:
         drv = self._resolve_driver_code(p)
         st = self.drivers.setdefault(drv, {"driver_code": drv, "driver_number": p.get("driver_number")})
         x, y = p.get("x"), p.get("y")
-        st.update(
-            {
-                "x": x,
-                "y": y,
-                "speed_kmh": p.get("speed_kmh") if p.get("speed_kmh") is not None else p.get("speed"),
-                "gear": p.get("gear") if p.get("gear") is not None else p.get("n_gear"),
-                "throttle_pct": p.get("throttle_pct") if p.get("throttle_pct") is not None else p.get("throttle"),
-                "brake": p.get("brake"),
-                "provenance": p.get("provenance", "observed"),
-            }
-        )
+        # Sparse events (e.g. location-only or car_data-only payloads) must not erase fields
+        # previously observed from another telemetry channel for the same driver.
+        updates: Dict[str, Any] = {}
+        if x is not None:
+            updates["x"] = x
+        if y is not None:
+            updates["y"] = y
+        speed = p.get("speed_kmh") if p.get("speed_kmh") is not None else p.get("speed")
+        if speed is not None:
+            updates["speed_kmh"] = speed
+        gear = p.get("gear") if p.get("gear") is not None else p.get("n_gear")
+        if gear is not None:
+            updates["gear"] = gear
+        throttle = p.get("throttle_pct") if p.get("throttle_pct") is not None else p.get("throttle")
+        if throttle is not None:
+            updates["throttle_pct"] = throttle
+        if p.get("brake") is not None:
+            updates["brake"] = p.get("brake")
+        if p.get("provenance") is not None:
+            updates["provenance"] = p.get("provenance")
+        elif "provenance" not in st:
+            updates["provenance"] = "observed"
+        st.update(updates)
         # Strictly causal forward-only online HMM map matching (Defect #18)
         if x is not None and y is not None:
             meta = self.provider.get_session_metadata()
@@ -266,36 +317,43 @@ class LiveStreamProcessor:
                 p,
             )
 
+    def _driver_state_by_number(self, p: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        dnum = p.get("driver_number")
+        if dnum is None or str(dnum) == "":
+            return None
+        drv = self._resolve_driver_code(p)
+        return self.drivers.setdefault(drv, {"driver_code": drv, "driver_number": dnum})
+
     def _apply_openf1_position(self, p: Dict[str, Any]) -> None:
-        dnum = str(p.get("driver_number") or "")
-        if not dnum:
+        st = self._driver_state_by_number(p)
+        if st is None:
             return
-        st = self.drivers.setdefault(dnum, {"driver_code": f"#{dnum}", "driver_number": p.get("driver_number")})
-        st["position"] = p.get("position")
+        if p.get("position") is not None:
+            st["position"] = p.get("position")
 
     def _apply_openf1_interval(self, p: Dict[str, Any]) -> None:
-        dnum = str(p.get("driver_number") or "")
-        if not dnum:
+        st = self._driver_state_by_number(p)
+        if st is None:
             return
-        st = self.drivers.setdefault(dnum, {"driver_code": f"#{dnum}", "driver_number": p.get("driver_number")})
-        st["prev_interval_s"] = st.get("interval_s")
-        st["interval_s"] = p.get("interval")
-        st["gap_to_leader_s"] = p.get("gap_to_leader")
+        if p.get("interval") is not None:
+            st["prev_interval_s"] = st.get("interval_s")
+            st["interval_s"] = p.get("interval")
+        if p.get("gap_to_leader") is not None:
+            st["gap_to_leader_s"] = p.get("gap_to_leader")
 
     def _apply_openf1_stint(self, p: Dict[str, Any]) -> None:
-        dnum = str(p.get("driver_number") or "")
-        if not dnum:
+        st = self._driver_state_by_number(p)
+        if st is None:
             return
-        st = self.drivers.setdefault(dnum, {"driver_code": f"#{dnum}", "driver_number": p.get("driver_number")})
         if p.get("compound"):
             st["compound"] = str(p["compound"]).upper()
-        st["stint"] = p.get("stint_number")
+        if p.get("stint_number") is not None:
+            st["stint"] = p.get("stint_number")
 
     def _apply_openf1_pit(self, p: Dict[str, Any]) -> None:
-        dnum = str(p.get("driver_number") or "")
-        if not dnum:
+        st = self._driver_state_by_number(p)
+        if st is None:
             return
-        st = self.drivers.setdefault(dnum, {"driver_code": f"#{dnum}", "driver_number": p.get("driver_number")})
         st["in_pit"] = True
 
     def _update_encounters_and_forecasts(self, season: int, round_num: int, session_key: str) -> None:

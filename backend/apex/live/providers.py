@@ -130,10 +130,15 @@ class OpenF1LiveProvider(LiveStreamProvider):
                 if self.session_key == "latest":
                     meta = self.client.fetch_latest_session() or {}
                 else:
-                    sessions = self.client.fetch_sessions()
-                    meta = next(
-                        (s for s in sessions if str(s.get("session_key")) == str(self.session_key)), {}
-                    )
+                    fetch_session = getattr(self.client, "fetch_session", None)
+                    if callable(fetch_session):
+                        meta = fetch_session(self.session_key) or {}
+                    else:
+                        # Compatibility fallback for minimal/legacy clients exposing only fetch_sessions
+                        sessions = self.client.fetch_sessions()
+                        meta = next(
+                            (s for s in sessions if str(s.get("session_key")) == str(self.session_key)), {}
+                        )
                 self._session_meta = meta
                 self._last_ok_ts = time.time()
                 self._last_error = None
