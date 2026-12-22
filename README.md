@@ -58,3 +58,6 @@ pip install playwright
 python -m playwright install chromium
 python scripts/verify_browser.py
 ```
+
+After importing a race with lap data, add `--emulator-race 2022:1` to test
+starting and pausing its stream in the browser.

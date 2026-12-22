@@ -4,7 +4,7 @@ import argparse
 import json
 from pathlib import Path
 
-from playwright.sync_api import Browser, sync_playwright
+from playwright.sync_api import Browser, expect, sync_playwright
 
 ROUTES = [
     ("01_command_centre", "/"),
@@ -50,11 +50,27 @@ def audit_routes(
     return failures
 
 
+def exercise_emulator(browser: Browser, url: str, race: str) -> None:
+    page = browser.new_page(viewport={"width": 390, "height": 844})
+    try:
+        page.goto(f"{url}/live")
+        page.locator("select").first.select_option(race)
+        page.get_by_role("button", name="Start Stream Emulator").click()
+        expect(page.locator("table tbody tr").first).to_be_visible(timeout=12_000)
+        with page.expect_response(lambda response: response.url.endswith("/live/emulator/control")) as control:
+            page.get_by_role("button", name="Pause", exact=False).click()
+        if not control.value.ok:
+            raise RuntimeError(f"Pausing emulator returned HTTP {control.value.status}")
+    finally:
+        page.close()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Smoke-test all APEX application routes.")
     parser.add_argument("--url", default="http://127.0.0.1:5173")
     parser.add_argument("--channel", help="Use an installed browser channel, e.g. chrome.")
     parser.add_argument("--screenshots", type=Path)
+    parser.add_argument("--emulator-race", help="Exercise start and pause for an imported season:round.")
     args = parser.parse_args()
     url = args.url.rstrip("/")
     if args.screenshots:
@@ -65,6 +81,8 @@ def main() -> None:
         failures = []
         for width in (1440, 390):
             failures.extend(audit_routes(browser, url, width, args.screenshots))
+        if args.emulator_race:
+            exercise_emulator(browser, url, args.emulator_race)
         browser.close()
 
     print(json.dumps({"routes_checked": len(ROUTES) * 2, "failures": failures}, indent=2))
