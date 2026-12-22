@@ -29,7 +29,13 @@ export const DriverConstructorLab: React.FC = () => {
         setReliability(rRes.constructors || []);
       })
       .catch((e) => {
-        if (e?.name !== "AbortError") setError(e?.message || "Failed to load driver and constructor analytics");
+        if (e?.name !== "AbortError") {
+          setDrivers([]);
+          setSelectedDrivers([]);
+          setConstructors([]);
+          setReliability([]);
+          setError(e?.message || "Failed to load driver and constructor analytics");
+        }
       });
     return () => ctrl.abort();
   }, [season]);

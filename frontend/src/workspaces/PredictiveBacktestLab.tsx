@@ -46,11 +46,15 @@ export const PredictiveBacktestLab: React.FC<{ defaultView?: "backtest" | "tourn
       return;
     }
     const ctrl = new AbortController();
+    setBt(null);
     setBtError(null);
     apiGet(`/predictive/backtest?season=${season}&round_number=${roundNumber}&lap_number=${lap}`, ctrl.signal)
       .then(setBt)
       .catch((e) => {
-        if (e?.name !== "AbortError") setBtError(e?.message || "Failed to load backtest snapshot");
+        if (e?.name !== "AbortError") {
+          setBt(null);
+          setBtError(e?.message || "Failed to load backtest snapshot");
+        }
       });
     return () => ctrl.abort();
   }, [season, roundNumber, lap, view]);
@@ -90,16 +94,27 @@ export const PredictiveBacktestLab: React.FC<{ defaultView?: "backtest" | "tourn
           {/* Lap Stepper */}
           <div className="apex-panel p-3.5 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <button onClick={() => setLap((l) => Math.max(3, l - 1))} className="p-1.5 rounded bg-[#141920] border border-[#1E2631] hover:border-[#00D2BE]">
+              <button
+                type="button"
+                aria-label="Previous lap"
+                onClick={() => setLap((l) => Math.max(3, l - 1))}
+                className="p-1.5 rounded bg-[#141920] border border-[#1E2631] hover:border-[#00D2BE]"
+              >
                 <ChevronLeft className="w-4 h-4" />
               </button>
               <span className="font-mono-num text-sm font-bold text-[#00D2BE]">POINT-IN-TIME SNAPSHOT: LAP {lap}</span>
-              <button onClick={() => setLap((l) => Math.min((bt?.max_lap || 65) - 1, l + 1))} className="p-1.5 rounded bg-[#141920] border border-[#1E2631] hover:border-[#00D2BE]">
+              <button
+                type="button"
+                aria-label="Next lap"
+                onClick={() => setLap((l) => Math.min((bt?.max_lap || 65) - 1, l + 1))}
+                className="p-1.5 rounded bg-[#141920] border border-[#1E2631] hover:border-[#00D2BE]"
+              >
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
             <input
               type="range"
+              aria-label="Select backtest lap"
               min={3}
               max={Math.max(4, (bt?.max_lap || 55) - 1)}
               value={lap}

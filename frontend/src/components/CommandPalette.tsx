@@ -25,6 +25,7 @@ const WORKSPACE_ITEMS = [
 export const CommandPalette: React.FC = () => {
   const { cmdOpen, setCmdOpen, races, setSeason, setRoundNumber } = useApex();
   const [query, setQuery] = useState("");
+  const [activeIdx, setActiveIdx] = useState(0);
   const nav = useNavigate();
 
   const matches = useMemo(() => {
@@ -48,7 +49,12 @@ export const CommandPalette: React.FC = () => {
   const close = () => {
     setCmdOpen(false);
     setQuery("");
+    setActiveIdx(0);
   };
+
+  useEffect(() => {
+    setActiveIdx(0);
+  }, [query, cmdOpen]);
 
   useEffect(() => {
     if (!cmdOpen) return;
@@ -76,6 +82,9 @@ export const CommandPalette: React.FC = () => {
       onClick={close}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Command palette"
         className="w-full max-w-xl apex-panel shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
@@ -83,27 +92,40 @@ export const CommandPalette: React.FC = () => {
           <Search className="w-4 h-4 text-[#00D2BE]" />
           <input
             autoFocus
+            aria-label="Search workspaces and races"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && matches.length > 0) {
+              if (e.key === "ArrowDown" && matches.length > 0) {
                 e.preventDefault();
-                pickItem(matches[0]);
+                setActiveIdx((i) => (i + 1) % matches.length);
+              } else if (e.key === "ArrowUp" && matches.length > 0) {
+                e.preventDefault();
+                setActiveIdx((i) => (i - 1 + matches.length) % matches.length);
+              } else if (e.key === "Enter" && matches.length > 0) {
+                e.preventDefault();
+                pickItem(matches[activeIdx] || matches[0]);
               }
             }}
             placeholder="Jump to workspace, Grand Prix, circuit, or live Pit Wall..."
             className="flex-1 bg-transparent outline-none text-sm text-[#EDF2F7] placeholder:text-[#64748B]"
           />
-          <button onClick={close} aria-label="Close command palette" className="text-[#64748B] hover:text-[#EDF2F7]">
+          <button type="button" onClick={close} aria-label="Close command palette" className="text-[#64748B] hover:text-[#EDF2F7]">
             <X className="w-4 h-4" />
           </button>
         </div>
-        <div className="max-h-80 overflow-y-auto apex-scrollbar divide-y divide-[#1E2631]/60">
+        <div role="listbox" aria-label="Matching workspaces and races" className="max-h-80 overflow-y-auto apex-scrollbar divide-y divide-[#1E2631]/60">
           {matches.map((item: any, idx) => (
             <button
               key={idx}
+              type="button"
+              role="option"
+              aria-selected={idx === activeIdx}
               onClick={() => pickItem(item)}
-              className="w-full flex items-center justify-between px-3.5 py-2 text-left hover:bg-[#141920] transition-colors"
+              onMouseEnter={() => setActiveIdx(idx)}
+              className={`w-full flex items-center justify-between px-3.5 py-2 text-left transition-colors ${
+                idx === activeIdx ? "bg-[#141920]" : "hover:bg-[#141920]"
+              }`}
             >
               <span className="text-xs font-medium text-[#EDF2F7]">{item.label}</span>
               <span className="text-[10px] font-mono-num uppercase text-[#64748B]">{item.group}</span>

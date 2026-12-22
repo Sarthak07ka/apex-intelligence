@@ -97,6 +97,18 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     else setMode("HISTORICAL");
   }, [pathname, setMode]);
 
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setMobileNavOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [mobileNavOpen]);
+
   const seasons = Array.from(new Set(races.map((r) => r.season))).sort((a, b) => b - a);
   const seasonRaces = races.filter((r) => season === null || r.season === season);
 
@@ -109,22 +121,33 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
   return (
     <div className="min-h-screen flex flex-col bg-[#080A0D] text-[#EDF2F7]">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-1.5 focus:rounded focus:bg-[#0E1217] focus:border focus:border-[#00D2BE] focus:text-xs focus:text-[#EDF2F7]"
+      >
+        Skip to main content
+      </a>
       <CommandPalette />
 
       {/* Top Workstation Header */}
       <header className="h-12 shrink-0 border-b border-[#1E2631] bg-[#0E1217] px-3 flex items-center justify-between gap-3 sticky top-0 z-30">
         <div className="flex items-center gap-3 min-w-0">
           <button
+            type="button"
             onClick={() => setMobileNavOpen((v) => !v)}
             className="lg:hidden p-1.5 rounded border border-[#1E2631] text-[#94A3B8] hover:text-[#EDF2F7]"
             aria-label="Toggle navigation"
+            aria-expanded={mobileNavOpen}
+            aria-controls="primary-navigation"
           >
             {mobileNavOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
           </button>
 
-          <div
+          <button
+            type="button"
             onClick={() => nav("/")}
-            className="flex items-center gap-2 cursor-pointer shrink-0"
+            aria-label="Apex Intelligence home"
+            className="flex items-center gap-2 cursor-pointer shrink-0 text-left focus:outline-none focus-visible:ring-1 focus-visible:ring-[#00D2BE] rounded"
           >
             <div className="w-6 h-6 rounded bg-[#00D2BE]/15 border border-[#00D2BE]/50 flex items-center justify-center">
               <GitBranch className="w-3.5 h-3.5 text-[#00D2BE]" />
@@ -137,7 +160,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 INTELLIGENCE
               </span>
             </div>
-          </div>
+          </button>
 
           {/* 3-Mode Operating Switcher */}
           <div className="hidden md:flex items-center bg-[#080A0D] border border-[#1E2631] rounded p-0.5 ml-2">
@@ -214,12 +237,14 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           )}
 
           <button
+            type="button"
             onClick={() => setCmdOpen(true)}
-            className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#141920] border border-[#1E2631] hover:border-[#2C3746] text-[11px] text-[#94A3B8]"
+            aria-label="Search workspaces and races"
+            className="flex items-center gap-1.5 px-2 sm:px-2.5 py-1 rounded bg-[#141920] border border-[#1E2631] hover:border-[#2C3746] text-[11px] text-[#94A3B8] shrink-0"
           >
             <Search className="w-3 h-3 text-[#00D2BE]" />
-            <span>Search</span>
-            <kbd className="text-[9px] font-mono-num px-1 py-0.2 bg-[#080A0D] rounded border border-[#1E2631]">
+            <span className="hidden sm:inline">Search</span>
+            <kbd className="hidden sm:inline text-[9px] font-mono-num px-1 py-0.2 bg-[#080A0D] rounded border border-[#1E2631]">
               ⌘K
             </kbd>
           </button>
@@ -227,10 +252,20 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       </header>
 
       <div className="flex flex-1 min-h-0">
+        {mobileNavOpen && (
+          <div
+            className="fixed inset-0 top-12 z-30 bg-black/60 lg:hidden"
+            onClick={() => setMobileNavOpen(false)}
+            aria-hidden="true"
+          />
+        )}
+
         {/* Left Navigation Rail */}
         <aside
+          id="primary-navigation"
+          aria-label="Primary navigation"
           className={`${
-            mobileNavOpen ? "fixed inset-y-12 left-0 z-40 block" : "hidden"
+            mobileNavOpen ? "fixed top-12 bottom-0 left-0 z-40 block" : "hidden"
           } lg:block w-56 shrink-0 border-r border-[#1E2631] bg-[#0B0E13] overflow-y-auto apex-scrollbar`}
         >
           <nav className="p-2.5 space-y-4">
@@ -266,7 +301,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         </aside>
 
         {/* Main Workspace Canvas */}
-        <main className="flex-1 min-w-0 overflow-y-auto apex-scrollbar p-4 lg:p-5">
+        <main id="main-content" className="flex-1 min-w-0 overflow-y-auto apex-scrollbar p-4 lg:p-5">
           {children}
         </main>
       </div>

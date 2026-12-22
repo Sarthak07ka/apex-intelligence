@@ -27,6 +27,9 @@ export const RaceReplayStudio: React.FC = () => {
       return;
     }
     setPlaying(false);
+    setTimeline(null);
+    setFrames([]);
+    setFrameIdx(0);
     setLoading(true);
     setError(null);
     windowCtrlRef.current?.abort();
@@ -66,6 +69,9 @@ export const RaceReplayStudio: React.FC = () => {
     const ctrl = new AbortController();
     windowCtrlRef.current = ctrl;
     setPlaying(false);
+    setTimeline(null);
+    setFrames([]);
+    setFrameIdx(0);
     setLoading(true);
     setError(null);
     apiGet(`/races/${season}/${roundNumber}/replay?start_s=${clamped}&end_s=${clamped + 420}&step_s=1.0`, ctrl.signal)
@@ -117,13 +123,16 @@ export const RaceReplayStudio: React.FC = () => {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button
+            type="button"
             onClick={() => loadWindow(Math.max(timeline?.min_time_s || 0, chunkStart - 360))}
             className="p-1.5 rounded bg-[#141920] border border-[#1E2631] hover:border-[#00D2BE]"
+            aria-label="Previous 6 minute window"
             title="Previous 6 min window"
           >
             <SkipBack className="w-3.5 h-3.5" />
           </button>
           <button
+            type="button"
             onClick={() => setPlaying((p) => !p)}
             disabled={frames.length === 0}
             className="px-3 py-1.5 rounded bg-[#00D2BE]/15 border border-[#00D2BE]/40 text-[#00D2BE] text-xs font-mono-num font-semibold inline-flex items-center gap-1.5"
@@ -132,8 +141,10 @@ export const RaceReplayStudio: React.FC = () => {
             {playing ? "PAUSE" : "PLAY"}
           </button>
           <button
+            type="button"
             onClick={() => loadWindow(chunkStart + 360)}
             className="p-1.5 rounded bg-[#141920] border border-[#1E2631] hover:border-[#00D2BE]"
+            aria-label="Next 6 minute window"
             title="Next 6 min window"
           >
             <SkipForward className="w-3.5 h-3.5" />

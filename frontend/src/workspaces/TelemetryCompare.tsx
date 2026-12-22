@@ -6,6 +6,7 @@ import { useApex } from "../state/ApexContext";
 export const TelemetryCompare: React.FC = () => {
   const { season, roundNumber, setSelectedCorner } = useApex();
   const [availableDrivers, setAvailableDrivers] = useState<string[]>([]);
+  const [rosterKey, setRosterKey] = useState<string | null>(null);
   const [driverA, setDriverA] = useState("VER");
   const [driverB, setDriverB] = useState("NOR");
   const [lapNum, setLapNum] = useState<string>("");
@@ -16,12 +17,16 @@ export const TelemetryCompare: React.FC = () => {
   useEffect(() => {
     if (season == null || roundNumber == null) {
       setAvailableDrivers([]);
+      setRosterKey(null);
       setLapNum("");
       setData(null);
       setError(null);
       return;
     }
     const ctrl = new AbortController();
+    const raceKey = `${season}-${roundNumber}`;
+    setAvailableDrivers([]);
+    setRosterKey(null);
     setLapNum("");
     setData(null);
     setError(null);
@@ -29,6 +34,7 @@ export const TelemetryCompare: React.FC = () => {
       .then((res) => {
         const drvs = (res.race_results || []).map((r: any) => r.driver_code).filter(Boolean);
         setAvailableDrivers(drvs);
+        setRosterKey(raceKey);
         if (drvs.length >= 2) {
           setDriverA((prev) => (drvs.includes(prev) ? prev : drvs[0]));
           setDriverB((prev) => (drvs.includes(prev) && prev !== drvs[0] ? prev : drvs[1]));
@@ -40,6 +46,7 @@ export const TelemetryCompare: React.FC = () => {
       .catch((e) => {
         if (e?.name !== "AbortError") {
           setAvailableDrivers([]);
+          setRosterKey(null);
           setError(e?.message || "Failed to load race roster");
         }
       });
@@ -47,7 +54,16 @@ export const TelemetryCompare: React.FC = () => {
   }, [season, roundNumber]);
 
   useEffect(() => {
-    if (season == null || roundNumber == null || !driverA || !driverB || availableDrivers.length === 0) return;
+    if (
+      season == null ||
+      roundNumber == null ||
+      !driverA ||
+      !driverB ||
+      availableDrivers.length === 0 ||
+      rosterKey !== `${season}-${roundNumber}`
+    ) {
+      return;
+    }
     setLoading(true);
     setError(null);
     const ctrl = new AbortController();
@@ -58,13 +74,16 @@ export const TelemetryCompare: React.FC = () => {
     apiGet(`/races/${season}/${roundNumber}/telemetry/compare?${q.toString()}`, ctrl.signal)
       .then(setData)
       .catch((e) => {
-        if (e?.name !== "AbortError") setError(e?.message || "Failed to load telemetry comparison");
+        if (e?.name !== "AbortError") {
+          setData(null);
+          setError(e?.message || "Failed to load telemetry comparison");
+        }
       })
       .finally(() => {
         if (!ctrl.signal.aborted) setLoading(false);
       });
     return () => ctrl.abort();
-  }, [season, roundNumber, driverA, driverB, lapNum, availableDrivers.length]);
+  }, [season, roundNumber, driverA, driverB, lapNum, availableDrivers.length, rosterKey]);
 
   return (
     <div className="space-y-4">
@@ -78,6 +97,7 @@ export const TelemetryCompare: React.FC = () => {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <select
+            aria-label="Select Driver A"
             value={driverA}
             onChange={(e) => setDriverA(e.target.value)}
             className="bg-[#080A0D] border border-[#00D2BE]/50 rounded px-2.5 py-1 text-xs font-mono-num text-[#00D2BE]"
@@ -88,6 +108,7 @@ export const TelemetryCompare: React.FC = () => {
           </select>
           <span className="text-xs text-[#64748B]">vs</span>
           <select
+            aria-label="Select Driver B"
             value={driverB}
             onChange={(e) => setDriverB(e.target.value)}
             className="bg-[#080A0D] border border-[#F59E0B]/50 rounded px-2.5 py-1 text-xs font-mono-num text-[#F59E0B]"
@@ -97,6 +118,7 @@ export const TelemetryCompare: React.FC = () => {
             ))}
           </select>
           <input
+            aria-label="Lap number"
             type="number"
             min={1}
             max={80}

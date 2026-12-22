@@ -37,12 +37,14 @@ export const HistoricalAtlas: React.FC = () => {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <input
+            aria-label="Filter race, circuit, or winner"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Filter race, circuit, winner..."
             className="bg-[#080A0D] border border-[#1E2631] rounded px-2.5 py-1 text-xs text-[#EDF2F7] outline-none focus:border-[#00D2BE]"
           />
           <select
+            aria-label="Filter by season"
             value={seasonFilter}
             onChange={(e) => setSeasonFilter(e.target.value)}
             className="bg-[#080A0D] border border-[#1E2631] rounded px-2 py-1 text-xs font-mono-num"
@@ -53,6 +55,7 @@ export const HistoricalAtlas: React.FC = () => {
             ))}
           </select>
           <select
+            aria-label="Filter by coverage tier"
             value={tierFilter}
             onChange={(e) => setTierFilter(e.target.value)}
             className="bg-[#080A0D] border border-[#1E2631] rounded px-2 py-1 text-xs font-mono-num"
@@ -100,6 +103,8 @@ export const HistoricalAtlas: React.FC = () => {
                   </td>
                   <td className="px-3 py-2 text-right space-x-1 whitespace-nowrap">
                     <button
+                      type="button"
+                      aria-label={`Open ${r.race_name} in Circuit Lab`}
                       onClick={() => {
                         setSeason(r.season);
                         setRoundNumber(r.round_number);
@@ -111,6 +116,8 @@ export const HistoricalAtlas: React.FC = () => {
                       <MapIcon className="w-3 h-3" />
                     </button>
                     <button
+                      type="button"
+                      aria-label={`Open ${r.race_name} in Race Replay`}
                       onClick={() => {
                         setSeason(r.season);
                         setRoundNumber(r.round_number);
@@ -122,6 +129,8 @@ export const HistoricalAtlas: React.FC = () => {
                       <Play className="w-3 h-3" />
                     </button>
                     <button
+                      type="button"
+                      aria-label={`Open ${r.race_name} in Strategy Simulator`}
                       onClick={() => {
                         setSeason(r.season);
                         setRoundNumber(r.round_number);
