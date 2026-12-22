@@ -8,6 +8,7 @@ from typing import Optional
 from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sse_starlette.sse import EventSourceResponse
+from starlette.concurrency import run_in_threadpool
 
 from apex.api.deps import get_duck, get_live_processor, get_sqlite, set_live_processor
 from apex.live.emulator import HistoricalStreamEmulator, RaceDataUnavailable
@@ -119,11 +120,86 @@ def control_emulator(req: EmulatorControlRequest) -> dict:
     return proc.get_state_snapshot()
 
 
+def _close_live_provider(prov: object) -> None:
+    close = getattr(prov, "close", None)
+    if callable(close):
+        try:
+            close()
+        except Exception:
+            pass
+
+
+_OPENF1_ERROR_MESSAGES = {
+    "auth": "OpenF1 rejected the configured credentials (HTTP 401/403). Verify OPENF1_API_KEY.",
+    "rate_limit": "OpenF1 rate limit reached (HTTP 429). Retry after the provider cooldown.",
+    "not_found": "OpenF1 returned not found for the requested live session.",
+    "network": "Could not reach the OpenF1 provider.",
+    "provider_error": "OpenF1 provider returned an unexpected error.",
+}
+
+
 @router.post("/openf1/connect")
 def connect_openf1(session_key: str = "latest") -> dict:
+    session_key = (session_key or "").strip()
+    if not session_key or (session_key != "latest" and not session_key.isdigit()):
+        raise HTTPException(status_code=422, detail="session_key must be 'latest' or a numeric OpenF1 session key.")
     prov = OpenF1LiveProvider(session_key=session_key)
-    proc = LiveStreamProcessor(prov, get_sqlite())
-    state = proc.tick()
+    try:
+        proc = LiveStreamProcessor(prov, get_sqlite())
+        state = proc.tick()
+    except Exception as exc:
+        _close_live_provider(prov)
+        raise HTTPException(
+            status_code=502,
+            detail={"code": "openf1_connect_failed", "message": f"Unable to connect to OpenF1 live provider: {exc}"},
+        ) from exc
+
+    health = state.get("provider_health") or {}
+    phase = health.get("session_phase")
+    error_kind = health.get("error_kind")
+    if error_kind is not None or health.get("last_error") or health.get("auth_expired"):
+        _close_live_provider(prov)
+        kind = str(error_kind or "provider_error")
+        message = _OPENF1_ERROR_MESSAGES.get(kind, _OPENF1_ERROR_MESSAGES["provider_error"])
+        detail = health.get("last_error")
+        if detail:
+            message = f"{message} ({detail})"
+        raise HTTPException(
+            status_code=503 if kind == "rate_limit" else 502,
+            detail={
+                "code": f"openf1_{kind}",
+                "message": message,
+                "error_kind": kind,
+                "http_status": health.get("http_status"),
+                "provider_health": health,
+            },
+        )
+
+    if phase in ("NO_SESSION", "ENDED", "UPCOMING") or health.get("session_is_live") is False:
+        _close_live_provider(prov)
+        message = health.get("session_detail") or "The requested OpenF1 session is not currently live."
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "openf1_session_inactive",
+                "message": f"{message} Use the historical stream emulator or connect during an active session.",
+                "session_phase": phase,
+                "session": state.get("session") or {},
+                "provider_health": health,
+            },
+        )
+
+    if health.get("connected") is False:
+        _close_live_provider(prov)
+        raise HTTPException(
+            status_code=502,
+            detail={
+                "code": "openf1_provider_error",
+                "message": _OPENF1_ERROR_MESSAGES["provider_error"],
+                "provider_health": health,
+            },
+        )
+
     set_live_processor(proc)
     return state
 
@@ -150,7 +226,7 @@ async def live_websocket(websocket: WebSocket) -> None:
         while True:
             proc = get_live_processor()
             if proc is not None:
-                snap = proc.tick()
+                snap = await run_in_threadpool(proc.tick)
                 await websocket.send_json({"active": True, **snap})
             else:
                 await websocket.send_json({"active": False, "mode": "IDLE"})
@@ -165,7 +241,7 @@ async def live_sse() -> EventSourceResponse:
         while True:
             proc = get_live_processor()
             if proc is not None:
-                snap = proc.tick()
+                snap = await run_in_threadpool(proc.tick)
                 yield {"event": "state", "data": json.dumps({"active": True, **snap})}
             else:
                 yield {"event": "state", "data": json.dumps({"active": False, "mode": "IDLE"})}

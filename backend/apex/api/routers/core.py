@@ -5,6 +5,7 @@ from typing import List, Optional
 from fastapi import APIRouter, HTTPException, Query
 
 from apex.api.deps import get_duck, get_sqlite
+from apex.processing.key_moments import KeyMomentsEngine
 from apex.processing.reconstruction import RaceReconstructionEngine
 from apex.processing.telemetry import TelemetryEngine
 
@@ -192,6 +193,28 @@ def get_race_replay(
 ) -> dict:
     recon = RaceReconstructionEngine(get_sqlite(), get_duck())
     return recon.get_replay_keyframes(season, round_number, start_s, end_s, step_s)
+
+
+@router.get("/races/{season}/{round_number}/key-moments")
+def get_race_key_moments(
+    season: int,
+    round_number: int,
+    session_code: str = "R",
+    context_window_s: float = Query(60.0, ge=5.0, le=300.0),
+    max_context: int = Query(4, ge=0, le=10),
+) -> dict:
+    """Recorded key moments (overtakes, pit laps, flags) with observed context only."""
+    engine = KeyMomentsEngine(get_duck())
+    payload = engine.get_key_moments(
+        season,
+        round_number,
+        session_code=session_code,
+        context_window_s=context_window_s,
+        max_context=max_context,
+    )
+    if not payload.get("race"):
+        raise HTTPException(status_code=404, detail="Race not found")
+    return payload
 
 
 @router.get("/races/{season}/{round_number}/telemetry/compare")

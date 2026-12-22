@@ -1,0 +1,110 @@
+.lpw-root {
+  --lpw-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.lpw-panel-enter {
+  animation: lpw-fade-slide 180ms var(--lpw-ease) both;
+}
+
+@keyframes lpw-fade-slide {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.lpw-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+}
+
+.lpw-live-dot--active {
+  background-color: #10b981;
+  animation: lpw-calm-breath 2.8s ease-in-out infinite;
+}
+
+.lpw-live-dot--replay {
+  background-color: #00d2be;
+}
+
+.lpw-live-dot--warn {
+  background-color: #f59e0b;
+}
+
+.lpw-live-dot--down {
+  background-color: #ef4444;
+}
+
+.lpw-live-dot--idle {
+  background-color: #64748b;
+}
+
+@keyframes lpw-calm-breath {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.lpw-row {
+  cursor: pointer;
+  transition: background-color 140ms var(--lpw-ease);
+}
+
+.lpw-row:hover {
+  background-color: #141920;
+}
+
+.lpw-row[data-selected="true"] {
+  background-color: rgba(0, 210, 190, 0.08);
+  box-shadow: inset 2px 0 0 #00d2be;
+}
+
+.lpw-btn {
+  transition:
+    background-color 140ms var(--lpw-ease),
+    border-color 140ms var(--lpw-ease),
+    color 140ms var(--lpw-ease),
+    opacity 140ms var(--lpw-ease);
+}
+
+.lpw-telemetry-track {
+  position: relative;
+  height: 5px;
+  width: 100%;
+  border-radius: 9999px;
+  background-color: #080a0d;
+  border: 1px solid #1e2631;
+  overflow: hidden;
+}
+
+.lpw-telemetry-fill {
+  position: absolute;
+  inset: 0;
+  transform-origin: left center;
+  transition: transform 150ms var(--lpw-ease);
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lpw-panel-enter,
+  .lpw-live-dot--active {
+    animation: none !important;
+  }
+
+  .lpw-row,
+  .lpw-btn,
+  .lpw-telemetry-fill {
+    transition: none !important;
+    will-change: auto !important;
+  }
+}

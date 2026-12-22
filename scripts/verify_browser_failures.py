@@ -322,7 +322,7 @@ async def test_live_ws_leak_on_route_change(page, url):
     await page.route("**/api/v1/live/emulator/start", handle_start)
 
     await page.goto(f"{url}/live")
-    await page.get_by_role("button", name="Start Stream Emulator").click()
+    await page.get_by_role("button", name="Start Emulator").click()
     await asyncio.wait_for(start_received.wait(), timeout=5)
     await page.get_by_role("link", name="Historical Atlas").click()
     await expect(page.get_by_text("Historical Intelligence Atlas")).to_be_visible()

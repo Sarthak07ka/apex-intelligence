@@ -4,7 +4,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from apex.api.routers import circuits_events, core, intelligence_sim, live, predictive_research
+from apex.api.routers import circuits_events, core, intelligence_sim, live, predictive_research, telemetry_counterfactual
 from apex.config import settings
 
 app = FastAPI(
@@ -44,3 +44,4 @@ app.include_router(circuits_events.router)
 app.include_router(intelligence_sim.router)
 app.include_router(predictive_research.router)
 app.include_router(live.router)
+app.include_router(telemetry_counterfactual.router)

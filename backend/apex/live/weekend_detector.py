@@ -5,6 +5,7 @@ from typing import Any, Dict, Optional
 
 from apex.acquisition.openf1_client import OpenF1Client
 from apex.db.duck_store import DuckStore
+from apex.live.providers import SESSION_LIVE, evaluate_session_phase
 
 
 def get_season_regulations(season: int) -> Dict[str, Any]:
@@ -46,7 +47,8 @@ class WeekendDetector:
                 if latest:
                     d_start = latest.get("date_start")
                     d_end = latest.get("date_end")
-                    is_live_now = bool(d_start and d_end and str(d_start) <= now_iso <= str(d_end))
+                    session_phase = evaluate_session_phase(latest, now_utc)
+                    is_live_now = session_phase == SESSION_LIVE
                     live_session = {
                         "session_key": latest.get("session_key"),
                         "meeting_key": latest.get("meeting_key"),
@@ -57,6 +59,7 @@ class WeekendDetector:
                         "date_start": d_start,
                         "date_end": d_end,
                         "is_currently_live": is_live_now,
+                        "session_phase": session_phase,
                     }
             except Exception as exc:
                 online_error = str(exc)

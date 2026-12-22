@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useMemo, useRef, useState } from "react";
+import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
 import type { CircuitRecord } from "../types/apex";
 import { COMPOUND_COLORS } from "./StatusBadge";
@@ -30,6 +30,7 @@ interface CircuitMapCanvasProps {
   showSpeedHeat?: boolean;
   showNetwork?: boolean;
   height?: number;
+  carMotionMs?: number;
 }
 
 function rotatePoint(x: number, y: number, deg: number): [number, number] {
@@ -46,6 +47,55 @@ function speedToColor(spd: number): string {
   return "#38BDF8";
 }
 
+const TrackLayer = React.memo(function TrackLayer({ points, zoom, showHeat }: {
+  points: { sx: number; sy: number; speed: number }[];
+  zoom: number;
+  showHeat: boolean;
+}) {
+  const polyline = useMemo(() => points.map((point) => `${point.sx},${point.sy}`).join(" "), [points]);
+  const heatPaths = useMemo(() => {
+    const paths = new Map<string, string>();
+    for (let index = 0; index < points.length - 1; index++) {
+      const from = points[index];
+      const to = points[index + 1];
+      const color = speedToColor(from.speed);
+      const segment = `M${from.sx.toFixed(1)},${from.sy.toFixed(1)}L${to.sx.toFixed(1)},${to.sy.toFixed(1)}`;
+      paths.set(color, (paths.get(color) ?? "") + segment);
+    }
+    return Array.from(paths);
+  }, [points]);
+  const scale = Math.sqrt(zoom);
+  return (
+    <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points={polyline} stroke="#1E2631" strokeWidth={10 / scale} />
+      {showHeat ? heatPaths.map(([color, path]) => (
+        <path key={color} d={path} stroke={color} strokeWidth={3.2 / scale} />
+      )) : <polyline points={polyline} stroke="#475569" strokeWidth={3.2 / scale} />}
+    </g>
+  );
+});
+
+const CarMarker = React.memo(function CarMarker({ car, x, y, zoom, highlighted, motionMs }: {
+  car: MapCarMarker; x: number; y: number; zoom: number; highlighted: boolean; motionMs: number;
+}) {
+  const previous = useRef({ x, y });
+  const distance = Math.hypot(x - previous.current.x, y - previous.current.y);
+  useLayoutEffect(() => { previous.current = { x, y }; }, [x, y]);
+  const scale = Math.sqrt(zoom);
+  const color = highlighted ? "#00D2BE" : COMPOUND_COLORS[(car.compound || "UNKNOWN").toUpperCase()] || "#00D2BE";
+  return (
+    <g className={distance <= 18 && motionMs > 0 ? "apex-car-motion" : undefined}
+      style={{ transform: `translate(${x}px, ${y}px)`, transitionDuration: `${motionMs}ms` }}>
+      <circle r={(highlighted ? 8 : 5.5) / scale} fill={color} stroke="#080A0D"
+        strokeWidth={1.5 / scale} strokeDasharray={car.provenance === "interpolated" ? "2 1.5" : undefined} />
+      <text x={8 / scale} y={3 / scale} fontSize={8.5 / scale} fontWeight={highlighted ? 700 : 600}
+        fontFamily="JetBrains Mono, monospace" fill={highlighted ? "#00D2BE" : "#EDF2F7"}>
+        {car.driver_code}
+      </text>
+    </g>
+  );
+});
+
 export const CircuitMapCanvas: React.FC<CircuitMapCanvasProps> = ({
   circuit,
   selectedCorner,
@@ -56,6 +106,7 @@ export const CircuitMapCanvas: React.FC<CircuitMapCanvasProps> = ({
   showSpeedHeat = true,
   showNetwork = true,
   height = 420,
+  carMotionMs = 155,
 }) => {
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -226,42 +277,7 @@ export const CircuitMapCanvas: React.FC<CircuitMapCanvasProps> = ({
           </marker>
         </defs>
         <g transform={`translate(${pan.x}, ${pan.y}) translate(${proj.vbW / 2}, ${proj.vbH / 2}) scale(${zoom}) translate(${-proj.vbW / 2}, ${-proj.vbH / 2})`}>
-          {/* Base Track Outline */}
-          <polyline
-            fill="none"
-            stroke="#1E2631"
-            strokeWidth={10 / Math.sqrt(zoom)}
-            strokeLinejoin="round"
-            strokeLinecap="round"
-            points={proj.trackPts.map((p) => `${p.sx},${p.sy}`).join(" ")}
-          />
-
-          {/* Speed Heat Overlay Segments */}
-          {showSpeedHeat ? (
-            proj.trackPts.slice(0, -1).map((p, idx) => {
-              const next = proj.trackPts[idx + 1];
-              return (
-                <line
-                  key={idx}
-                  x1={p.sx}
-                  y1={p.sy}
-                  x2={next.sx}
-                  y2={next.sy}
-                  stroke={speedToColor(p.speed)}
-                  strokeWidth={3.2 / Math.sqrt(zoom)}
-                  strokeLinecap="round"
-                />
-              );
-            })
-          ) : (
-            <polyline
-              fill="none"
-              stroke="#475569"
-              strokeWidth={3.2 / Math.sqrt(zoom)}
-              strokeLinejoin="round"
-              points={proj.trackPts.map((p) => `${p.sx},${p.sy}`).join(" ")}
-            />
-          )}
+          <TrackLayer points={proj.trackPts} zoom={zoom} showHeat={showSpeedHeat} />
 
           {/* Cross-Corner Opportunity Network Edges */}
           {showNetwork &&
@@ -324,33 +340,11 @@ export const CircuitMapCanvas: React.FC<CircuitMapCanvasProps> = ({
 
           {/* Live / Replay Car Markers */}
           {cars.map((car) => {
-            if (car.x === null || car.y === null) return null;
-            const [cx, cy] = proj.toSvg(car.x, car.y);
-            const isHl = highlightDrivers.includes(car.driver_code);
-            const compCol = COMPOUND_COLORS[(car.compound || "UNKNOWN").toUpperCase()] || "#00D2BE";
-            const isInterp = car.provenance === "interpolated";
+            if (car.x == null || car.y == null || !Number.isFinite(car.x) || !Number.isFinite(car.y)) return null;
+            const [x, y] = proj.toSvg(car.x, car.y);
             return (
-              <g key={car.driver_code} className="transition-all duration-300">
-                <circle
-                  cx={cx}
-                  cy={cy}
-                  r={(isHl ? 8 : 5.5) / Math.sqrt(zoom)}
-                  fill={isHl ? "#00D2BE" : compCol}
-                  stroke="#080A0D"
-                  strokeWidth={1.5 / Math.sqrt(zoom)}
-                  strokeDasharray={isInterp ? "2 1.5" : undefined}
-                />
-                <text
-                  x={cx + 8 / Math.sqrt(zoom)}
-                  y={cy + 3 / Math.sqrt(zoom)}
-                  fontSize={8.5 / Math.sqrt(zoom)}
-                  fontWeight={isHl ? 700 : 600}
-                  fontFamily="JetBrains Mono, monospace"
-                  fill={isHl ? "#00D2BE" : "#EDF2F7"}
-                >
-                  {car.driver_code}
-                </text>
-              </g>
+              <CarMarker key={car.driver_code} car={car} x={x} y={y} zoom={zoom}
+                highlighted={highlightDrivers.includes(car.driver_code)} motionMs={carMotionMs} />
             );
           })}
         </g>

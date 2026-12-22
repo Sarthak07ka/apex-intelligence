@@ -114,7 +114,6 @@ body {
   object-fit: cover;
   object-position: 56% 67%;
   filter: brightness(.82) saturate(.75);
-  animation: apex-photo-in 720ms cubic-bezier(.2,.7,.3,1) both;
 }
 
 .apex-hero-image::after {
@@ -332,11 +331,6 @@ body {
   to { opacity: 1; transform: translateY(0); }
 }
 
-@keyframes apex-photo-in {
-  from { transform: scale(1.035); }
-  to { transform: scale(1); }
-}
-
 @media (max-width: 680px) {
   .apex-hero { align-items: flex-end; min-height: 400px; }
   .apex-hero-image { inset: 0 0 37%; }
@@ -354,7 +348,7 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .apex-enter, .apex-hero-image img { animation: none; }
+  .apex-enter { animation: none; }
   .apex-action:active, .apex-tool:hover .apex-tool-arrow { transform: none; }
 }
 
@@ -410,3 +404,57 @@ body {
 .apex-season-meter { position: relative; height: 4px; overflow: hidden; border-radius: 10px; background: #2b333d; }
 .apex-season-meter > span { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: #3d7976; }
 .apex-season-meter > span:last-child { background: #8ee2d8; }
+
+.apex-lab-heading { padding-block: .6rem 1rem; }
+.apex-lab-heading h1 { font-size: clamp(1.8rem, 3.5vw, 3.1rem); font-weight: 670; line-height: 1.1; letter-spacing: -.05em; }
+.apex-lab-heading p { margin-top: .45rem; color: #a9b3bf; font-size: 1.02rem; }
+.apex-evidence { overflow: hidden; border-radius: 12px; }
+.apex-evidence-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .75rem;
+  padding: 1.2rem;
+}
+.apex-evidence-header h2 { display: flex; align-items: center; gap: .6rem; font-size: 1.22rem; font-weight: 650; }
+.apex-evidence-header h2 svg { color: #8ee2d8; }
+.apex-evidence-header p, .apex-evidence-note { margin-top: .35rem; color: #a9b3bf; }
+.apex-evidence-controls { display: flex; flex-wrap: wrap; gap: .55rem; }
+.apex-evidence-controls select { color: #edf2f7; background: #171d23; border: 1px solid #303844; border-radius: 6px; padding: .45rem .6rem; }
+.apex-evidence-summary { display: flex; flex-wrap: wrap; gap: .4rem 1.4rem; padding: .85rem 1.2rem; border-block: 1px solid #252b34; color: #a9b3bf; }
+.apex-evidence-summary strong { color: #edf2f7; font-variant-numeric: tabular-nums; }
+.apex-evidence-rows { max-height: 29rem; overflow-y: auto; }
+.apex-evidence-row {
+  display: grid;
+  grid-template-columns: minmax(6rem, 1.3fr) minmax(1.5rem, 1fr) auto minmax(7rem, 1.45fr) auto;
+  align-items: center;
+  gap: .65rem;
+  min-height: 3.2rem;
+  width: 100%;
+  padding: .6rem 1.2rem;
+  border-bottom: 1px solid #222933;
+  text-align: left;
+}
+.apex-evidence-row:is(:hover,[aria-pressed="true"]) { background: #19252a; }
+.apex-evidence-row:focus-visible { outline: 2px solid #8ee2d8; outline-offset: -2px; }
+.apex-evidence-label strong { display: block; font-weight: 610; }
+.apex-evidence-label small, .apex-evidence-rate { color: #abb7c4; font-size: .88rem; }
+.apex-evidence-count { color: #d6f6f1; font-variant-numeric: tabular-nums; text-align: right; }
+.apex-evidence-meter { position: relative; height: 4px; background: #2a3540; border-radius: 5px; }
+.apex-evidence-meter > span { position: absolute; inset: 0; background: #75d7c9; border-radius: inherit; transform-origin: left; transition: transform 220ms cubic-bezier(.2,.7,.3,1); }
+.apex-evidence-note { padding: .6rem 1.2rem 1rem; font-size: .92rem; }
+@media (max-width: 570px) {
+  .apex-evidence-row { grid-template-columns: minmax(6rem, 1fr) minmax(1.5rem, .65fr) auto; }
+  .apex-evidence-rate { grid-column: 1 / -1; }
+  .apex-evidence-row > svg { display: none; }
+}
+
+.apex-car-motion { transition: transform 155ms linear; }
+@media (prefers-reduced-motion: reduce) {
+  .apex-car-motion, .apex-evidence-meter > span { transition: none; }
+}
+.apex-what-if-controls { padding: 0 1.2rem 1rem; align-items: flex-end; }
+.apex-what-if-controls label { display: grid; gap: .35rem; color: #a9b3bf; }
+.apex-what-if-controls input { width: 6.7rem; color: #edf2f7; background: #171d23; border: 1px solid #303844; border-radius: 6px; padding: .45rem .6rem; }
+.apex-what-if-controls button:disabled { opacity: .55; }

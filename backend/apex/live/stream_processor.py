@@ -5,12 +5,14 @@ import time
 from collections import deque
 from datetime import datetime, timezone
 from pathlib import Path
+from threading import Lock
 from typing import Any, Deque, Dict, List, Optional, Tuple
 
 import numpy as np
 
 from apex.db.sqlite_store import SQLiteStore
 from apex.live.providers import LiveStreamProvider
+from apex.live.weekend_detector import get_season_regulations
 from apex.models.backtester import _predict_overtake_artifact
 from apex.v2_interfaces import CausalOnlineHMMMapMatcher
 
@@ -23,6 +25,7 @@ class LiveStreamProcessor:
 
     def __init__(self, provider: LiveStreamProvider, sqlite: Optional[SQLiteStore] = None) -> None:
         self.provider = provider
+        self._poll_lock = Lock()
         self.sqlite = sqlite or SQLiteStore()
 
         self.drivers: Dict[str, Dict[str, Any]] = {}
@@ -36,7 +39,11 @@ class LiveStreamProcessor:
         self._seen_set: set[Tuple[str, str, str]] = set()
         # Per (channel, driver) watermark: (parsed UTC epoch seconds or None, raw ISO timestamp)
         self._last_channel_ts: Dict[str, Tuple[Optional[float], str]] = {}
+        # Wall-clock time of the last non-empty event batch; None until real data arrives.
+        # This prevents a freshly-connected stream with zero data from being reported as fresh/HEALTHY.
+        self._last_event_wall: Optional[float] = None
         self._last_update_wall: float = time.monotonic()
+        self._stale_after_s: float = 15.0
         self._stats = {
             "events_processed": 0,
             "duplicates_dropped": 0,
@@ -103,8 +110,9 @@ class LiveStreamProcessor:
         return None, None
 
     def tick(self) -> Dict[str, Any]:
-        events = self.provider.poll_events()
-        return self.process_events(events)
+        with self._poll_lock:
+            events = self.provider.poll_events()
+            return self.process_events(events)
 
     def process_events(self, events: List[Dict[str, Any]]) -> Dict[str, Any]:
         t0 = time.perf_counter()
@@ -113,8 +121,8 @@ class LiveStreamProcessor:
         round_num = int(meta.get("round_number") or 1)
         session_key = f"{'EMUL' if self.provider.is_emulated else 'LIVE'}-{season}-{round_num:02d}"
 
+        fresh_data_seen = False
         if events:
-            self._last_update_wall = time.monotonic()
             if len(events) > self._max_events_per_tick:
                 # Preserve ALL critical Race Control / Pit / Session Transition events under backpressure!
                 critical = [
@@ -149,6 +157,7 @@ class LiveStreamProcessor:
                 self._last_channel_ts.clear()
                 self._stats["session_transitions"] += 1
                 self._stats["events_processed"] += 1
+                fresh_data_seen = True
                 continue
 
             drv_key = str(p.get("driver_code") or p.get("driver_number") or "GLOBAL")
@@ -170,6 +179,9 @@ class LiveStreamProcessor:
                 self._stats["out_of_order_dropped"] += 1
                 continue
             self._stats["events_processed"] += 1
+            # Only genuinely new, in-order events make the data stream fresh.
+            # Repeated/duplicate rows must not mask staleness.
+            fresh_data_seen = True
 
             if ch == "lap":
                 self._apply_lap(p, session_key)
@@ -187,6 +199,10 @@ class LiveStreamProcessor:
                 self._apply_openf1_stint(p)
             elif ch == "pit":
                 self._apply_openf1_pit(p)
+
+        if fresh_data_seen:
+            self._last_update_wall = time.monotonic()
+            self._last_event_wall = self._last_update_wall
 
         if events:
             self._update_encounters_and_forecasts(season, round_num, session_key)
@@ -234,20 +250,64 @@ class LiveStreamProcessor:
                 {"compound": comp, "tyre_age": age, "lap": st.get("lap_number")},
             )
 
+    @staticmethod
+    def _coerce_seconds(value: Any) -> Optional[float]:
+        """Parses OpenF1 interval/gap values which may be numeric, '+1.234', or '+1 LAP'."""
+        if value is None or isinstance(value, bool):
+            return None
+        if isinstance(value, (int, float)):
+            val = float(value)
+            return val if np.isfinite(val) else None
+        if isinstance(value, str):
+            raw = value.strip().replace("s", "").replace("S", "")
+            if not raw:
+                return None
+            try:
+                val = float(raw)
+            except ValueError:
+                return None
+            return val if np.isfinite(val) else None
+        return None
+
     def _resolve_driver_code(self, p: Dict[str, Any]) -> str:
         if p.get("driver_code"):
             return str(p["driver_code"])
         dn = p.get("driver_number")
         if dn is not None:
+            resolver = getattr(self.provider, "resolve_driver_code", None)
+            if callable(resolver):
+                try:
+                    resolved = resolver(dn)
+                except Exception:
+                    resolved = None
+                if resolved:
+                    return str(resolved)
             for code, info in self.drivers.items():
-                if info.get("driver_number") == dn:
+                if info.get("driver_number") == dn and not str(code).startswith("#"):
                     return code
             return f"#{dn}"
         return "UNKNOWN"
 
+    def _state_for_driver_number(self, p: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        """Runs a driver_number through provider driver metadata, migrating any placeholder entry."""
+        dn = p.get("driver_number")
+        if dn is None or str(dn) == "":
+            return None
+        drv = self._resolve_driver_code(p)
+        placeholder = f"#{dn}"
+        if drv != placeholder and placeholder in self.drivers and drv not in self.drivers:
+            old = self.drivers.pop(placeholder)
+            merged = dict(old)
+            merged.update({"driver_code": drv, "driver_number": dn})
+            self.drivers[drv] = merged
+        return self.drivers.setdefault(drv, {"driver_code": drv, "driver_number": dn})
+
     def _apply_telemetry(self, p: Dict[str, Any]) -> None:
         drv = self._resolve_driver_code(p)
-        st = self.drivers.setdefault(drv, {"driver_code": drv, "driver_number": p.get("driver_number")})
+        st = self._state_for_driver_number(p) if p.get("driver_number") is not None else None
+        if st is None:
+            st = self.drivers.setdefault(drv, {"driver_code": drv, "driver_number": p.get("driver_number")})
+        drv = st.get("driver_code", drv)
         x, y = p.get("x"), p.get("y")
         # Sparse events (e.g. location-only or car_data-only payloads) must not erase fields
         # previously observed from another telemetry channel for the same driver.
@@ -258,13 +318,17 @@ class LiveStreamProcessor:
             updates["y"] = y
         speed = p.get("speed_kmh") if p.get("speed_kmh") is not None else p.get("speed")
         if speed is not None:
-            updates["speed_kmh"] = speed
+            parsed_speed = self._coerce_seconds(speed)
+            if parsed_speed is not None:
+                updates["speed_kmh"] = parsed_speed
         gear = p.get("gear") if p.get("gear") is not None else p.get("n_gear")
         if gear is not None:
             updates["gear"] = gear
         throttle = p.get("throttle_pct") if p.get("throttle_pct") is not None else p.get("throttle")
         if throttle is not None:
-            updates["throttle_pct"] = throttle
+            parsed_throttle = self._coerce_seconds(throttle)
+            if parsed_throttle is not None:
+                updates["throttle_pct"] = parsed_throttle
         if p.get("brake") is not None:
             updates["brake"] = p.get("brake")
         if p.get("provenance") is not None:
@@ -318,28 +382,30 @@ class LiveStreamProcessor:
             )
 
     def _driver_state_by_number(self, p: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-        dnum = p.get("driver_number")
-        if dnum is None or str(dnum) == "":
-            return None
-        drv = self._resolve_driver_code(p)
-        return self.drivers.setdefault(drv, {"driver_code": drv, "driver_number": dnum})
+        return self._state_for_driver_number(p)
 
     def _apply_openf1_position(self, p: Dict[str, Any]) -> None:
         st = self._driver_state_by_number(p)
         if st is None:
             return
-        if p.get("position") is not None:
-            st["position"] = p.get("position")
+        pos = p.get("position")
+        if pos is not None:
+            try:
+                st["position"] = int(pos)
+            except (TypeError, ValueError):
+                st["position"] = pos
 
     def _apply_openf1_interval(self, p: Dict[str, Any]) -> None:
         st = self._driver_state_by_number(p)
         if st is None:
             return
-        if p.get("interval") is not None:
+        interval = self._coerce_seconds(p.get("interval"))
+        if interval is not None:
             st["prev_interval_s"] = st.get("interval_s")
-            st["interval_s"] = p.get("interval")
-        if p.get("gap_to_leader") is not None:
-            st["gap_to_leader_s"] = p.get("gap_to_leader")
+            st["interval_s"] = interval
+        gap = self._coerce_seconds(p.get("gap_to_leader"))
+        if gap is not None:
+            st["gap_to_leader_s"] = gap
 
     def _apply_openf1_stint(self, p: Dict[str, Any]) -> None:
         st = self._driver_state_by_number(p)
@@ -520,35 +586,70 @@ class LiveStreamProcessor:
 
     def get_state_snapshot(self) -> Dict[str, Any]:
         p_health = self.provider.health()
-        freshness_s = round(time.monotonic() - self._last_update_wall, 1)
-        if not p_health.get("connected", True):
+        freshness_s = (
+            round(time.monotonic() - self._last_event_wall, 1) if self._last_event_wall is not None else None
+        )
+        phase = p_health.get("session_phase")
+        session_is_live = p_health.get("session_is_live")
+        paused = bool(p_health.get("paused", False))
+        provider_errored = bool(p_health.get("error_kind") or p_health.get("last_error") or p_health.get("auth_expired"))
+        if provider_errored or (not p_health.get("connected", True) and phase not in ("ENDED", "UPCOMING", "NO_SESSION")):
             conn_state = "DISCONNECTED"
-        elif freshness_s > 15.0 and not p_health.get("paused", False):
+            reason = p_health.get("last_error") or p_health.get("session_detail") or "Provider is disconnected."
+        elif phase in ("ENDED", "UPCOMING", "NO_SESSION") or session_is_live is False:
+            conn_state = "INACTIVE"
+            reason = p_health.get("session_detail") or "Provider session is not currently live."
+        elif not p_health.get("connected", True):
+            conn_state = "DISCONNECTED"
+            reason = p_health.get("session_detail") or "Provider is disconnected."
+        elif freshness_s is None:
+            conn_state = "AWAITING_DATA"
+            reason = "Provider connected, but no telemetry events have been received yet."
+        elif freshness_s > self._stale_after_s and not paused:
             conn_state = "STALE"
+            reason = f"No new telemetry events for {freshness_s}s (threshold {self._stale_after_s}s)."
         elif self._stats["duplicates_dropped"] > 0 or self._stats["out_of_order_dropped"] > 0:
             conn_state = "DEGRADED_RECOVERED"
+            reason = "Stream recovered after duplicate or out-of-order messages."
+        elif p_health.get("degraded"):
+            conn_state = "DEGRADED"
+            channel_errors = p_health.get("channel_errors") or {}
+            reason = "Some provider channels failed: " + ", ".join(
+                f"{ch} ({msg})" for ch, msg in sorted(channel_errors.items())
+            )
         else:
             conn_state = "HEALTHY"
+            reason = "Provider connected and telemetry events are fresh."
 
         tower = sorted(
             self.drivers.values(),
             key=lambda d: (d.get("position") is None, d.get("position") or 999),
         )
+        session = self.provider.get_session_metadata()
+        session_year = str(session.get("season") or session.get("year") or "")
         return {
             "mode": "HISTORICAL_EMULATOR" if self.provider.is_emulated else "LIVE_STREAM",
-            "session": self.provider.get_session_metadata(),
+            "session": session,
+            "regulations": get_season_regulations(int(session_year)) if session_year.isdigit() else None,
             "connection_health": conn_state,
+            "connection_reason": reason,
             "freshness_s": freshness_s,
+            "staleness": {
+                "freshness_s": freshness_s,
+                "is_stale": conn_state == "STALE",
+                "threshold_s": self._stale_after_s,
+                "has_received_events": self._last_event_wall is not None,
+            },
             "provider_health": p_health,
-            "stats": self._stats,
+            "stats": dict(self._stats),
             "intelligence_radar": {
                 "active_close_battles": len(self.active_encounters),
                 "high_probability_threats": sum(1 for f in self.forecasts if f["predicted_prob"] >= 0.52),
                 "top_threat": self.forecasts[0] if self.forecasts else None,
                 "active_alerts": len(self.alerts),
             },
-            "timing_tower": tower,
-            "weather": self.weather,
+            "timing_tower": [dict(driver) for driver in tower],
+            "weather": dict(self.weather),
             "race_control": list(self.race_control)[:10],
             "active_encounters": self.active_encounters,
             "overtake_forecasts": self.forecasts,

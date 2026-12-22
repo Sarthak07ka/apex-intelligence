@@ -2,10 +2,12 @@ import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { apiGet } from "../api/client";
 import { CircuitMapCanvas } from "../components/CircuitMapCanvas";
+import { CornerOvertakeStudy } from "../components/CornerOvertakeStudy";
+import { CornerWhatIf } from "../components/CornerWhatIf";
 import { useApex } from "../state/ApexContext";
 
 export const CircuitCornerLab: React.FC = () => {
-  const { selectedCircuitId, setSelectedCircuitId, selectedCorner, setSelectedCorner } = useApex();
+  const { selectedCircuitId, setSelectedCircuitId, selectedCorner, setSelectedCorner, racesLoading } = useApex();
   const nav = useNavigate();
   const [circuits, setCircuits] = useState<any[]>([]);
   const [circuitsLoaded, setCircuitsLoaded] = useState(false);
@@ -17,29 +19,12 @@ export const CircuitCornerLab: React.FC = () => {
 
   useEffect(() => {
     const ctrl = new AbortController();
-    apiGet("/circuits?with_geometry_only=true", ctrl.signal)
+    apiGet("/circuits", ctrl.signal)
       .then((res) => {
+        if (ctrl.signal.aborted) return;
         const list = res.circuits || [];
-        if (list.length > 0) {
-          setCircuits(list);
-          if (!selectedCircuitId || !list.some((c: any) => c.circuit_id === selectedCircuitId)) {
-            setSelectedCircuitId(list[0].circuit_id);
-          }
-          setCircuitsLoaded(true);
-          return;
-        }
-        return apiGet("/circuits", ctrl.signal).then((all) => {
-          const allList = all.circuits || [];
-          setCircuits(allList);
-          if (allList.length > 0) {
-            if (!selectedCircuitId || !allList.some((c: any) => c.circuit_id === selectedCircuitId)) {
-              setSelectedCircuitId(allList[0].circuit_id);
-            }
-          } else {
-            setSelectedCircuitId("");
-          }
-          setCircuitsLoaded(true);
-        });
+        setCircuits(list);
+        setCircuitsLoaded(true);
       })
       .catch((e) => {
         if (e?.name !== "AbortError") {
@@ -49,6 +34,11 @@ export const CircuitCornerLab: React.FC = () => {
       });
     return () => ctrl.abort();
   }, []);
+
+  useEffect(() => {
+    if (racesLoading || !circuitsLoaded || circuits.some((c) => c.circuit_id === selectedCircuitId)) return;
+    setSelectedCircuitId((circuits.find((c) => c.has_geometry) ?? circuits[0])?.circuit_id ?? "");
+  }, [racesLoading, circuitsLoaded, circuits, selectedCircuitId, setSelectedCircuitId]);
 
   useEffect(() => {
     if (!circuitsLoaded || !selectedCircuitId || !circuits.some((c) => c.circuit_id === selectedCircuitId)) {
@@ -62,6 +52,7 @@ export const CircuitCornerLab: React.FC = () => {
     setError(null);
     apiGet(`/circuits/${encodeURIComponent(selectedCircuitId)}`, ctrl.signal)
       .then((res) => {
+        if (ctrl.signal.aborted) return;
         setDetail(res);
         const corners = res.circuit?.corners || [];
         if (corners.length > 0) {
@@ -82,8 +73,9 @@ export const CircuitCornerLab: React.FC = () => {
       return;
     }
     const ctrl = new AbortController();
+    setCornerDetail(null);
     apiGet(`/circuits/${encodeURIComponent(detail.circuit.circuit_id)}/corners/${selectedCorner}`, ctrl.signal)
-      .then(setCornerDetail)
+      .then((data) => { if (!ctrl.signal.aborted) setCornerDetail(data); })
       .catch((e) => {
         if (e?.name !== "AbortError") setCornerDetail(null);
       });
@@ -93,18 +85,20 @@ export const CircuitCornerLab: React.FC = () => {
   const fp = detail?.fingerprint;
   const cornerStats: any[] = detail?.corner_stats || [];
   const activeCornerAgg = cornerStats.find((c) => c.corner_number === selectedCorner);
+  const circuit = detail?.circuit;
+  const reference = detail?.counterfactual_reference;
+  const selectedGeometry = reference?.corners?.find((corner: { number: number }) => corner.number === selectedCorner);
 
   return (
     <div className="space-y-4">
-      <div className="apex-panel p-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="apex-lab-heading flex flex-wrap items-center justify-between gap-4">
         <div>
-          <span className="apex-label">CIRCUIT INTELLIGENCE & OPPORTUNITY NETWORK</span>
-          <h1 className="text-base font-semibold text-[#EDF2F7]">
-            {detail?.circuit?.circuit_name || selectedCircuitId || (circuitsLoaded ? "No circuits indexed" : "Loading circuits...")} — Corner Investigation Studio
-          </h1>
+          <h1>{detail?.circuit?.circuit_name || "Circuit analysis"}</h1>
+          <p>Compare corner evidence, race incidents, and telemetry-derived performance.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <select
+            aria-label="Select circuit"
             value={selectedCircuitId}
             disabled={circuits.length === 0}
             onChange={(e) => setSelectedCircuitId(e.target.value)}
@@ -154,9 +148,26 @@ export const CircuitCornerLab: React.FC = () => {
             />
             <div className="mt-2 text-[11px] text-[#94A3B8] flex items-center justify-between">
               <span>Click any numbered corner node on the circuit to inspect corner physics, overtakes, and incidents.</span>
-              <span className="font-mono-num text-[#64748B]">Source: {detail?.circuit?.source || "--"}</span>
+              <span className="font-mono-num text-[#94A3B8]">Source: {detail?.circuit?.source || "--"}</span>
             </div>
           </div>
+
+          {detail?.circuit && (
+            <CornerOvertakeStudy
+              key={detail.circuit.circuit_id}
+              circuitId={detail.circuit.circuit_id}
+              seasons={Array.from(new Set<number>((detail.historical_races ?? []).map((race: { season: number }) => race.season)))}
+              selectedCorner={selectedCorner}
+              onSelect={setSelectedCorner}
+            />
+          )}
+
+          {circuit?.circuit_id === "silverstone" && selectedGeometry
+            && Number.isFinite(selectedGeometry.distance_m) && selectedGeometry.distance_m >= 0 && reference.length_m > 0
+            && selectedGeometry.distance_m < reference.length_m && (
+            <CornerWhatIf key={selectedGeometry.number} number={selectedGeometry.number}
+              distance={selectedGeometry.distance_m} length={reference.length_m} />
+          )}
 
           {/* Circuit Fingerprint Dimensions */}
           {fp?.supported && (

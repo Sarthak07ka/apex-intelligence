@@ -35,7 +35,7 @@ Then enrich the archive with official timing and selected telemetry. Run each
 command to completion before starting the next writer or launching the app.
 
 ```bash
-python backend/scripts/acquire_historical.py --seasons 2022 --skip-metadata --skip-jolpica-laps --skip-openf1 --fastf1-lap-seasons 2022 --fastf1-races 2022:10
+python backend/scripts/acquire_historical.py --seasons 2022 --skip-metadata --skip-jolpica-laps --skip-openf1 --fastf1-lap-seasons 2022 --fastf1-races 2022:10 2022:14
 python backend/scripts/acquire_historical.py --seasons 2023 2024 2025 --skip-metadata --skip-jolpica-laps --openf1-laps-limit 72 --telemetry-races 2024:12 2025:1
 python backend/scripts/process_historical.py
 python backend/scripts/run_research.py
