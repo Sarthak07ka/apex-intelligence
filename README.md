@@ -57,6 +57,7 @@ With both servers running, verify every web workspace at desktop and mobile widt
 pip install playwright
 python -m playwright install chromium
 python scripts/verify_browser.py
+python scripts/verify_browser_failures.py
 ```
 
 After importing a race with lap data, add `--emulator-race 2022:1` to test

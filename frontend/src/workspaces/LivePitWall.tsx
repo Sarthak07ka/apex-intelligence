@@ -16,6 +16,7 @@ export const LivePitWall: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [wsStatus, setWsStatus] = useState<"DISCONNECTED" | "CONNECTED" | "ERROR">("DISCONNECTED");
   const wsRef = useRef<WebSocket | null>(null);
+  const connectionRequestRef = useRef<AbortController | null>(null);
 
   const syncFaultsFromState = (s: any) => {
     const fi = s?.provider_health?.fault_injection;
@@ -49,14 +50,20 @@ export const LivePitWall: React.FC = () => {
   }, [telemetryRaces.length, races.length, emulRace]);
 
   const connectWs = () => {
-    if (wsRef.current) wsRef.current.close();
+    const previous = wsRef.current;
+    wsRef.current = null;
+    previous?.close();
+    setWsStatus("DISCONNECTED");
     try {
       const ws = new WebSocket(getLiveWsUrl());
+      wsRef.current = ws;
       ws.onopen = () => {
+        if (wsRef.current !== ws) return;
         setWsStatus("CONNECTED");
         setError(null);
       };
       ws.onmessage = (ev) => {
+        if (wsRef.current !== ws) return;
         try {
           const msg = JSON.parse(ev.data);
           if (msg.active) {
@@ -66,13 +73,15 @@ export const LivePitWall: React.FC = () => {
         } catch {}
       };
       ws.onerror = () => {
+        if (wsRef.current !== ws) return;
         setWsStatus("ERROR");
         setError("Live WebSocket connection error. Stream updates paused.");
       };
       ws.onclose = () => {
+        if (wsRef.current !== ws) return;
+        wsRef.current = null;
         setWsStatus((prev) => (prev === "ERROR" ? prev : "DISCONNECTED"));
       };
-      wsRef.current = ws;
     } catch (e: any) {
       setWsStatus("ERROR");
       setError(e?.message || "Unable to open WebSocket stream");
@@ -81,9 +90,29 @@ export const LivePitWall: React.FC = () => {
 
   useEffect(() => {
     return () => {
-      wsRef.current?.close();
+      connectionRequestRef.current?.abort();
+      const socket = wsRef.current;
+      wsRef.current = null;
+      socket?.close();
     };
   }, []);
+
+  const startStream = (path: string, payload: unknown, failureMessage: string) => {
+    connectionRequestRef.current?.abort();
+    const ctrl = new AbortController();
+    connectionRequestRef.current = ctrl;
+    setError(null);
+    apiPost(path, payload, ctrl.signal)
+      .then((st) => {
+        if (ctrl.signal.aborted) return;
+        setLiveState(st);
+        syncFaultsFromState(st);
+        connectWs();
+      })
+      .catch((e) => {
+        if (!ctrl.signal.aborted) setError(e?.message || failureMessage);
+      });
+  };
 
   const startEmulator = () => {
     const [s, r] = emulRace.split(":").map(Number);
@@ -91,14 +120,11 @@ export const LivePitWall: React.FC = () => {
       setError("Select a processed race before starting the emulator.");
       return;
     }
-    setError(null);
-    apiPost("/live/emulator/start", { season: s, round_number: r, speed_multiplier: speedMult })
-      .then((st) => {
-        setLiveState(st);
-        syncFaultsFromState(st);
-        connectWs();
-      })
-      .catch((e) => setError(e?.message || "Failed to start historical stream emulator"));
+    startStream(
+      "/live/emulator/start",
+      { season: s, round_number: r, speed_multiplier: speedMult },
+      "Failed to start historical stream emulator",
+    );
   };
 
   const controlEmulator = (payload: any) => {
@@ -116,14 +142,7 @@ export const LivePitWall: React.FC = () => {
   };
 
   const connectOpenF1Live = () => {
-    setError(null);
-    apiPost("/live/openf1/connect?session_key=latest", {})
-      .then((st) => {
-        setLiveState(st);
-        syncFaultsFromState(st);
-        connectWs();
-      })
-      .catch((e) => setError(e?.message || "Failed to connect to OpenF1 live feed"));
+    startStream("/live/openf1/connect?session_key=latest", {}, "Failed to connect to OpenF1 live feed");
   };
 
   const candidates = telemetryRaces.length > 0 ? telemetryRaces : races.filter((r) => r.lap_rows > 0);

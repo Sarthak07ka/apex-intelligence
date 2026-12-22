@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Send } from "lucide-react";
 import { apiGet, apiPost } from "../api/client";
@@ -25,7 +25,16 @@ export const ResearchCopilotLab: React.FC = () => {
   const [qResult, setQResult] = useState<any>(null);
   const [qLoading, setQLoading] = useState(false);
   const [qErr, setQErr] = useState<string | null>(null);
+  const copilotCtrlRef = useRef<AbortController | null>(null);
+  const queryCtrlRef = useRef<AbortController | null>(null);
   const nav = useNavigate();
+
+  useEffect(() => {
+    return () => {
+      copilotCtrlRef.current?.abort();
+      queryCtrlRef.current?.abort();
+    };
+  }, []);
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -55,40 +64,66 @@ export const ResearchCopilotLab: React.FC = () => {
 
   const askCopilot = () => {
     if (!question.trim()) return;
+    copilotCtrlRef.current?.abort();
+    const ctrl = new AbortController();
+    copilotCtrlRef.current = ctrl;
     setAsking(true);
     setCopilotErr(null);
-    apiPost("/research/copilot", {
-      question: question.trim(),
-      context: {
-        ...(season != null ? { season } : {}),
-        ...(roundNumber != null ? { round_number: roundNumber } : {}),
-        ...(selectedDriver ? { driver_code: selectedDriver } : {}),
-        ...(selectedCircuitId ? { circuit_id: selectedCircuitId } : {}),
+    apiPost(
+      "/research/copilot",
+      {
+        question: question.trim(),
+        context: {
+          ...(season != null ? { season } : {}),
+          ...(roundNumber != null ? { round_number: roundNumber } : {}),
+          ...(selectedDriver ? { driver_code: selectedDriver } : {}),
+          ...(selectedCircuitId ? { circuit_id: selectedCircuitId } : {}),
+        },
       },
-    })
-      .then(setCopilotRes)
-      .catch((e) => {
-        setCopilotRes(null);
-        setCopilotErr(e?.message || "Copilot request failed");
+      ctrl.signal
+    )
+      .then((res) => {
+        if (!ctrl.signal.aborted) setCopilotRes(res);
       })
-      .finally(() => setAsking(false));
+      .catch((e) => {
+        if (e?.name !== "AbortError" && !ctrl.signal.aborted) {
+          setCopilotRes(null);
+          setCopilotErr(e?.message || "Copilot request failed");
+        }
+      })
+      .finally(() => {
+        if (!ctrl.signal.aborted) setAsking(false);
+      });
   };
 
   const runCustomQuery = () => {
+    queryCtrlRef.current?.abort();
+    const ctrl = new AbortController();
+    queryCtrlRef.current = ctrl;
     setQLoading(true);
     setQErr(null);
-    apiPost("/research/query", {
-      dataset: qDataset,
-      season: season ?? null,
-      driver: qDriver.trim().toUpperCase() || null,
-      limit: 50,
-    })
-      .then(setQResult)
-      .catch((e) => {
-        setQResult(null);
-        setQErr(e?.message || "Query execution failed");
+    apiPost(
+      "/research/query",
+      {
+        dataset: qDataset,
+        season: season ?? null,
+        driver: qDriver.trim().toUpperCase() || null,
+        limit: 50,
+      },
+      ctrl.signal
+    )
+      .then((res) => {
+        if (!ctrl.signal.aborted) setQResult(res);
       })
-      .finally(() => setQLoading(false));
+      .catch((e) => {
+        if (e?.name !== "AbortError" && !ctrl.signal.aborted) {
+          setQResult(null);
+          setQErr(e?.message || "Query execution failed");
+        }
+      })
+      .finally(() => {
+        if (!ctrl.signal.aborted) setQLoading(false);
+      });
   };
 
   return (

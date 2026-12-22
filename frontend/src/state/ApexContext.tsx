@@ -48,8 +48,10 @@ export const ApexProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const ctrl = new AbortController();
     ctrlRef.current = ctrl;
     setRacesLoading(true);
+    setRacesError(null);
     apiGet<{ races: RaceSummary[] }>("/races", ctrl.signal)
       .then((res) => {
+        if (ctrl.signal.aborted) return;
         const list = res.races || [];
         setRaces(list);
         setRacesError(null);

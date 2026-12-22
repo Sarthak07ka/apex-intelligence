@@ -1,6 +1,13 @@
 name: CI
 
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   checks:
@@ -48,6 +55,7 @@ jobs:
           pip install playwright
           python -m playwright install --with-deps chromium
           python scripts/verify_browser.py --url http://localhost:5173
+          python scripts/verify_browser_failures.py --url http://localhost:5173
       - if: failure()
         run: docker compose logs --no-color
       - if: always()

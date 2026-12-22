@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowRight, Cpu, Crosshair, Database, Map as MapIcon, Play, Radio, Sliders } from "lucide-react";
 import { apiGet } from "../api/client";
@@ -7,16 +7,22 @@ import { useApex } from "../state/ApexContext";
 import type { ModelRecord, ResearchFinding } from "../types/apex";
 
 export const CommandCentre: React.FC = () => {
-  const { setSeason, setRoundNumber, setMode } = useApex();
+  const { setSeason, setRoundNumber, setMode, racesError, refreshRaces } = useApex();
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
+  const overviewCtrlRef = useRef<AbortController | null>(null);
   const nav = useNavigate();
 
-  const loadOverview = (signal?: AbortSignal) => {
+  const loadOverview = useCallback(() => {
+    overviewCtrlRef.current?.abort();
+    const ctrl = new AbortController();
+    overviewCtrlRef.current = ctrl;
     setLoading(true);
-    apiGet("/overview", signal)
+    setErr(null);
+    apiGet("/overview", ctrl.signal)
       .then((res) => {
+        if (ctrl.signal.aborted) return;
         setData(res);
         setErr(null);
       })
@@ -24,15 +30,14 @@ export const CommandCentre: React.FC = () => {
         if (e.name !== "AbortError") setErr(e.message || "Failed to load overview");
       })
       .finally(() => {
-        if (!signal?.aborted) setLoading(false);
+        if (!ctrl.signal.aborted) setLoading(false);
       });
-  };
+  }, []);
 
   useEffect(() => {
-    const ctrl = new AbortController();
-    loadOverview(ctrl.signal);
-    return () => ctrl.abort();
-  }, []);
+    loadOverview();
+    return () => overviewCtrlRef.current?.abort();
+  }, [loadOverview]);
 
   if (loading) {
     return <div className="apex-panel p-8 text-xs font-mono-num text-[#94A3B8]">Initializing APEX Workstation Telemetry...</div>;
@@ -42,7 +47,10 @@ export const CommandCentre: React.FC = () => {
       <div className="apex-panel p-6 border-[#EF4444]/40 text-xs text-[#F87171] space-y-2">
         <div>Backend unavailable or error: {err}. Verify FastAPI server is running on port 8000.</div>
         <button
-          onClick={() => loadOverview()}
+          onClick={() => {
+            if (racesError) refreshRaces();
+            loadOverview();
+          }}
           className="px-3 py-1 rounded bg-[#141920] border border-[#2C3746] hover:border-[#00D2BE] text-[#EDF2F7]"
         >
           Retry

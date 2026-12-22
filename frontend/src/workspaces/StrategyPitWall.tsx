@@ -26,12 +26,14 @@ export const StrategyPitWall: React.FC = () => {
   const rosterReadyForRef = useRef<string | null>(null);
 
   useEffect(() => {
+    simCtrlRef.current?.abort();
+    setSimResult(null);
+    setPitWall(null);
+    setPareto(null);
+    setLoading(false);
     if (season == null || roundNumber == null) {
       rosterReadyForRef.current = null;
       setDrivers([]);
-      setSimResult(null);
-      setPitWall(null);
-      setPareto(null);
       setError(null);
       return;
     }
@@ -41,6 +43,7 @@ export const StrategyPitWall: React.FC = () => {
     setError(null);
     apiGet(`/races/${season}/${roundNumber}`, ctrl.signal)
       .then((res) => {
+        if (ctrl.signal.aborted) return;
         const list = (res.race_results || []).map((r: any) => r.driver_code).filter(Boolean);
         setDrivers(list);
         rosterReadyForRef.current = raceKey;
@@ -55,7 +58,10 @@ export const StrategyPitWall: React.FC = () => {
           setError(e?.message || "Failed to load race roster");
         }
       });
-    return () => ctrl.abort();
+    return () => {
+      ctrl.abort();
+      simCtrlRef.current?.abort();
+    };
   }, [season, roundNumber]);
 
   const runSimulation = () => {
@@ -97,12 +103,16 @@ export const StrategyPitWall: React.FC = () => {
       ),
     ])
       .then(([sRes, pwRes, parRes]) => {
+        if (ctrl.signal.aborted) return;
         setSimResult(sRes);
         setPitWall(pwRes);
         setPareto(parRes);
       })
       .catch((e) => {
         if (e?.name !== "AbortError") {
+          setSimResult(null);
+          setPitWall(null);
+          setPareto(null);
           setError(e?.message || "Strategy simulation failed");
         }
       })

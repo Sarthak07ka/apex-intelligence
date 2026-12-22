@@ -22,9 +22,12 @@ export const OvertakeAutopsyStudio: React.FC = () => {
   }, [overtakeId]);
 
   useEffect(() => {
+    setOvertakes([]);
+    if (!overtakeId) {
+      setSelectedId(null);
+      setAutopsy(null);
+    }
     if (season == null || roundNumber == null) {
-      setOvertakes([]);
-      if (!overtakeId) setSelectedId(null);
       setLoadingList(false);
       return;
     }
@@ -33,6 +36,7 @@ export const OvertakeAutopsyStudio: React.FC = () => {
     setError(null);
     apiGet(`/overtakes?season=${season}&round_number=${roundNumber}&genuine_only=${genuineOnly}&limit=120`, ctrl.signal)
       .then((res) => {
+        if (ctrl.signal.aborted) return;
         const list: OvertakeRecord[] = res.overtakes || [];
         setOvertakes(list);
         setSelectedId((prev) => {
@@ -54,13 +58,13 @@ export const OvertakeAutopsyStudio: React.FC = () => {
   }, [season, roundNumber, genuineOnly, overtakeId]);
 
   useEffect(() => {
-    if (!selectedId) {
-      setAutopsy(null);
-      return;
-    }
+    setAutopsy(null);
+    if (!selectedId) return;
     const ctrl = new AbortController();
     apiGet(`/overtakes/${encodeURIComponent(selectedId)}/autopsy`, ctrl.signal)
-      .then(setAutopsy)
+      .then((result) => {
+        if (!ctrl.signal.aborted) setAutopsy(result);
+      })
       .catch((e) => {
         if (e?.name !== "AbortError") setAutopsy(null);
       });
