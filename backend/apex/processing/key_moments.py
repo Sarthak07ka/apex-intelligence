@@ -3,7 +3,7 @@ from __future__ import annotations
 import math
 from typing import Any, Dict, List, Optional, Tuple
 
-from apex.db.duck_store import DuckStore
+from apex.db.duck_store import DuckStore, validate_session_code
 
 # Routine race-control traffic that should not crowd the key-moment rail.
 EXCLUDED_ROUTINE_FLAGS = frozenset({"BLUE", "CLEAR"})
@@ -79,6 +79,7 @@ class KeyMomentsEngine:
         context_window_s: float = DEFAULT_CONTEXT_WINDOW_S,
         max_context: int = DEFAULT_MAX_CONTEXT,
     ) -> Dict[str, Any]:
+        session_code = validate_session_code(session_code)
         races = self.duck.query(
             "SELECT * FROM races WHERE season=? AND round_number=?",
             [season, round_number],

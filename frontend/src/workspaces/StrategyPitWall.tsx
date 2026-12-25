@@ -4,18 +4,78 @@ import { apiGet, apiPost } from "../api/client";
 import { StatusBadge, TyrePill } from "../components/StatusBadge";
 import { useApex } from "../state/ApexContext";
 
+export interface ParsedStrategyInputs {
+  fromLap: number;
+  pitLap1: number;
+  pitLap2: number | null;
+  pitLoss: number;
+  scProb: number;
+  degMult: number;
+}
+
+export function parseStrategyInputs(drafts: {
+  fromLap: string;
+  pitLap1: string;
+  pitLap2: string;
+  pitLoss: string;
+  scProb: string;
+  degMult: string;
+}): { ok: true; value: ParsedStrategyInputs } | { ok: false; error: string } {
+  const parseRequiredNum = (raw: string, label: string): number | string => {
+    const trimmed = raw.trim();
+    if (!trimmed) return `${label} is required.`;
+    const n = Number(trimmed);
+    if (!Number.isFinite(n)) return `${label} must be a valid number.`;
+    return n;
+  };
+  const fromRaw = parseRequiredNum(drafts.fromLap, "Decision lap");
+  if (typeof fromRaw === "string") return { ok: false, error: fromRaw };
+  const pit1Raw = parseRequiredNum(drafts.pitLap1, "Stop 1 lap");
+  if (typeof pit1Raw === "string") return { ok: false, error: pit1Raw };
+  const lossRaw = parseRequiredNum(drafts.pitLoss, "Pit loss");
+  if (typeof lossRaw === "string") return { ok: false, error: lossRaw };
+  const scRaw = parseRequiredNum(drafts.scProb, "SC probability");
+  if (typeof scRaw === "string") return { ok: false, error: scRaw };
+  const degRaw = parseRequiredNum(drafts.degMult, "Degradation multiplier");
+  if (typeof degRaw === "string") return { ok: false, error: degRaw };
+
+  const fromLap = Math.max(1, Math.min(100, Math.round(fromRaw)));
+  const pitLap1 = Math.max(1, Math.min(100, Math.round(pit1Raw)));
+
+  let pitLap2: number | null = null;
+  if (drafts.pitLap2.trim() !== "") {
+    const p2 = Number(drafts.pitLap2.trim());
+    if (!Number.isFinite(p2)) return { ok: false, error: "Stop 2 lap must be a valid number." };
+    const rounded2 = Math.round(p2);
+    if (rounded2 < 1 || rounded2 > 100) return { ok: false, error: "Stop 2 lap must be between 1 and 100." };
+    if (rounded2 !== pitLap1) pitLap2 = rounded2;
+  }
+
+  return {
+    ok: true,
+    value: {
+      fromLap,
+      pitLap1,
+      pitLap2,
+      pitLoss: Math.max(10, Math.min(45, lossRaw)),
+      scProb: Math.max(0, Math.min(0.25, scRaw)),
+      degMult: Math.max(0.3, Math.min(3.0, degRaw)),
+    },
+  };
+}
+
 export const StrategyPitWall: React.FC = () => {
   const { season, roundNumber, selectedDriver, setSelectedDriver } = useApex();
   const [drivers, setDrivers] = useState<string[]>([]);
   const [driver, setDriver] = useState(selectedDriver || "VER");
-  const [fromLap, setFromLap] = useState(18);
-  const [pitLap1, setPitLap1] = useState(22);
+  const [fromLapDraft, setFromLapDraft] = useState("18");
+  const [pitLap1Draft, setPitLap1Draft] = useState("22");
   const [comp1, setComp1] = useState("HARD");
-  const [pitLap2, setPitLap2] = useState<string>("");
+  const [pitLap2Draft, setPitLap2Draft] = useState<string>("");
   const [comp2, setComp2] = useState("MEDIUM");
-  const [pitLoss, setPitLoss] = useState(21.5);
-  const [scProb, setScProb] = useState(0.018);
-  const [degMult, setDegMult] = useState(1.0);
+  const [pitLossDraft, setPitLossDraft] = useState("21.5");
+  const [scProbDraft, setScProbDraft] = useState("0.018");
+  const [degMultDraft, setDegMultDraft] = useState("1.0");
 
   const [simResult, setSimResult] = useState<any>(null);
   const [pitWall, setPitWall] = useState<any>(null);
@@ -23,10 +83,20 @@ export const StrategyPitWall: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const simCtrlRef = useRef<AbortController | null>(null);
+  const contextCtrlRef = useRef<AbortController | null>(null);
   const rosterReadyForRef = useRef<string | null>(null);
+
+  const parsedFromLap = (() => {
+    const t = fromLapDraft.trim();
+    if (!t) return null;
+    const n = Number(t);
+    if (!Number.isFinite(n)) return null;
+    return Math.max(1, Math.min(90, Math.round(n)));
+  })();
 
   useEffect(() => {
     simCtrlRef.current?.abort();
+    contextCtrlRef.current?.abort();
     setSimResult(null);
     setPitWall(null);
     setPareto(null);
@@ -61,58 +131,66 @@ export const StrategyPitWall: React.FC = () => {
     return () => {
       ctrl.abort();
       simCtrlRef.current?.abort();
+      contextCtrlRef.current?.abort();
     };
   }, [season, roundNumber]);
 
-  const runSimulation = () => {
+  const runSimulation = (overrideStops?: Array<{ pit_lap: number; next_compound: string }>) => {
     if (season == null || roundNumber == null || !driver) return;
+    const parsed = parseStrategyInputs({
+      fromLap: fromLapDraft,
+      pitLap1: overrideStops?.[0] ? String(overrideStops[0].pit_lap) : pitLap1Draft,
+      pitLap2: overrideStops
+        ? overrideStops[1]
+          ? String(overrideStops[1].pit_lap)
+          : ""
+        : pitLap2Draft,
+      pitLoss: pitLossDraft,
+      scProb: scProbDraft,
+      degMult: degMultDraft,
+    });
+    if (!parsed.ok) {
+      setError(parsed.error);
+      return;
+    }
+    const v = parsed.value;
+    const nextComp1 = overrideStops?.[0]?.next_compound || comp1;
+    const nextComp2 = overrideStops?.[1]?.next_compound || comp2;
+    const stops: Array<{ pit_lap: number; next_compound: string }> = [
+      { pit_lap: v.pitLap1, next_compound: nextComp1 },
+    ];
+    if (v.pitLap2 !== null) {
+      stops.push({ pit_lap: v.pitLap2, next_compound: nextComp2 });
+    }
+
     simCtrlRef.current?.abort();
     const ctrl = new AbortController();
     simCtrlRef.current = ctrl;
     setLoading(true);
     setError(null);
-    const stops: any[] = [{ pit_lap: Math.max(1, Math.min(100, pitLap1)), next_compound: comp1 }];
-    const p2 = Number(pitLap2);
-    if (pitLap2.trim() && Number.isFinite(p2) && p2 >= 1 && p2 <= 100 && p2 !== pitLap1) {
-      stops.push({ pit_lap: Math.round(p2), next_compound: comp2 });
-    }
 
-    Promise.all([
-      apiPost(
-        "/strategy/simulate",
-        {
-          season,
-          round_number: roundNumber,
-          driver_code: driver,
-          pit_stops: stops,
-          from_lap: Math.max(1, Math.min(100, fromLap)),
-          pit_loss_s: Math.max(10, Math.min(45, pitLoss)),
-          sc_probability_per_lap: Math.max(0, Math.min(0.25, scProb)),
-          deg_multiplier: Math.max(0.3, Math.min(3.0, degMult)),
-          n_monte_carlo: 200,
-        },
-        ctrl.signal
-      ),
-      apiGet(
-        `/pitwall/briefing?season=${season}&round_number=${roundNumber}&lap_number=${Math.max(1, Math.min(90, fromLap))}&driver_code=${encodeURIComponent(driver)}`,
-        ctrl.signal
-      ),
-      apiGet(
-        `/strategy/pareto?season=${season}&round_number=${roundNumber}&driver_code=${encodeURIComponent(driver)}&from_lap=${Math.max(1, Math.min(90, fromLap))}`,
-        ctrl.signal
-      ),
-    ])
-      .then(([sRes, pwRes, parRes]) => {
+    apiPost(
+      "/strategy/simulate",
+      {
+        season,
+        round_number: roundNumber,
+        driver_code: driver,
+        pit_stops: stops,
+        from_lap: v.fromLap,
+        pit_loss_s: v.pitLoss,
+        sc_probability_per_lap: v.scProb,
+        deg_multiplier: v.degMult,
+        n_monte_carlo: 200,
+      },
+      ctrl.signal
+    )
+      .then((sRes) => {
         if (ctrl.signal.aborted) return;
         setSimResult(sRes);
-        setPitWall(pwRes);
-        setPareto(parRes);
       })
       .catch((e) => {
         if (e?.name !== "AbortError") {
           setSimResult(null);
-          setPitWall(null);
-          setPareto(null);
           setError(e?.message || "Strategy simulation failed");
         }
       })
@@ -120,6 +198,41 @@ export const StrategyPitWall: React.FC = () => {
         if (!ctrl.signal.aborted) setLoading(false);
       });
   };
+
+  // Fetch briefing and Pareto frontier only when race, driver, or decision lap changes.
+  useEffect(() => {
+    if (season == null || roundNumber == null || !driver || parsedFromLap === null) return;
+    if (drivers.length === 0) return;
+    if (rosterReadyForRef.current !== `${season}:${roundNumber}`) return;
+    if (!drivers.includes(driver)) return;
+
+    contextCtrlRef.current?.abort();
+    const ctrl = new AbortController();
+    contextCtrlRef.current = ctrl;
+    Promise.all([
+      apiGet(
+        `/pitwall/briefing?season=${season}&round_number=${roundNumber}&lap_number=${parsedFromLap}&driver_code=${encodeURIComponent(driver)}`,
+        ctrl.signal
+      ),
+      apiGet(
+        `/strategy/pareto?season=${season}&round_number=${roundNumber}&driver_code=${encodeURIComponent(driver)}&from_lap=${parsedFromLap}`,
+        ctrl.signal
+      ),
+    ])
+      .then(([pwRes, parRes]) => {
+        if (ctrl.signal.aborted) return;
+        setPitWall(pwRes);
+        setPareto(parRes);
+      })
+      .catch((e) => {
+        if (e?.name !== "AbortError") {
+          setPitWall(null);
+          setPareto(null);
+          setError(e?.message || "Failed to load pit wall briefing");
+        }
+      });
+    return () => ctrl.abort();
+  }, [season, roundNumber, driver, drivers, parsedFromLap]);
 
   useEffect(() => {
     if (season == null || roundNumber == null || !driver) return;
@@ -143,7 +256,7 @@ export const StrategyPitWall: React.FC = () => {
         <div className="flex items-center gap-2">
           <StatusBadge status="SIMULATED" />
           <button
-            onClick={runSimulation}
+            onClick={() => runSimulation()}
             disabled={loading || season == null || roundNumber == null || drivers.length === 0}
             className="px-3 py-1.5 rounded bg-[#00D2BE]/15 border border-[#00D2BE]/50 text-[#00D2BE] text-xs font-mono-num font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
           >
@@ -168,11 +281,11 @@ export const StrategyPitWall: React.FC = () => {
         </div>
         <div>
           <label className="apex-label block mb-1">Decision Lap</label>
-          <input type="number" min={1} max={70} value={fromLap} onChange={(e) => setFromLap(Number(e.target.value))} className="w-full bg-[#080A0D] border border-[#1E2631] rounded px-2 py-1 font-mono-num" />
+          <input type="number" min={1} max={70} step={1} value={fromLapDraft} onChange={(e) => setFromLapDraft(e.target.value)} className="w-full bg-[#080A0D] border border-[#1E2631] rounded px-2 py-1 font-mono-num" />
         </div>
         <div>
           <label className="apex-label block mb-1">Stop 1 Lap</label>
-          <input type="number" min={1} max={70} value={pitLap1} onChange={(e) => setPitLap1(Number(e.target.value))} className="w-full bg-[#080A0D] border border-[#1E2631] rounded px-2 py-1 font-mono-num" />
+          <input type="number" min={1} max={70} step={1} value={pitLap1Draft} onChange={(e) => setPitLap1Draft(e.target.value)} className="w-full bg-[#080A0D] border border-[#1E2631] rounded px-2 py-1 font-mono-num" />
         </div>
         <div>
           <label className="apex-label block mb-1">Stop 1 Tyre</label>
@@ -184,7 +297,7 @@ export const StrategyPitWall: React.FC = () => {
         </div>
         <div>
           <label className="apex-label block mb-1">Stop 2 Lap (opt)</label>
-          <input type="number" placeholder="1-stop" value={pitLap2} onChange={(e) => setPitLap2(e.target.value)} className="w-full bg-[#080A0D] border border-[#1E2631] rounded px-2 py-1 font-mono-num" />
+          <input type="number" min={1} max={100} step={1} placeholder="1-stop" value={pitLap2Draft} onChange={(e) => setPitLap2Draft(e.target.value)} className="w-full bg-[#080A0D] border border-[#1E2631] rounded px-2 py-1 font-mono-num" />
         </div>
         <div>
           <label className="apex-label block mb-1">Stop 2 Tyre</label>
@@ -196,15 +309,15 @@ export const StrategyPitWall: React.FC = () => {
         </div>
         <div>
           <label className="apex-label block mb-1">Pit Loss (s)</label>
-          <input type="number" step={0.5} value={pitLoss} onChange={(e) => setPitLoss(Number(e.target.value))} className="w-full bg-[#080A0D] border border-[#1E2631] rounded px-2 py-1 font-mono-num" />
+          <input type="number" step={0.5} value={pitLossDraft} onChange={(e) => setPitLossDraft(e.target.value)} className="w-full bg-[#080A0D] border border-[#1E2631] rounded px-2 py-1 font-mono-num" />
         </div>
         <div>
           <label className="apex-label block mb-1">SC Prob / Lap</label>
-          <input type="number" step={0.005} min={0} max={0.25} value={scProb} onChange={(e) => setScProb(Number(e.target.value))} className="w-full bg-[#080A0D] border border-[#1E2631] rounded px-2 py-1 font-mono-num" />
+          <input type="number" step={0.005} min={0} max={0.25} value={scProbDraft} onChange={(e) => setScProbDraft(e.target.value)} className="w-full bg-[#080A0D] border border-[#1E2631] rounded px-2 py-1 font-mono-num" />
         </div>
         <div>
           <label className="apex-label block mb-1">Deg Mult (x)</label>
-          <input type="number" step={0.1} min={0.3} max={3.0} value={degMult} onChange={(e) => setDegMult(Number(e.target.value))} className="w-full bg-[#080A0D] border border-[#1E2631] rounded px-2 py-1 font-mono-num" />
+          <input type="number" step={0.1} min={0.3} max={3.0} value={degMultDraft} onChange={(e) => setDegMultDraft(e.target.value)} className="w-full bg-[#080A0D] border border-[#1E2631] rounded px-2 py-1 font-mono-num" />
         </div>
       </div>
 
@@ -265,7 +378,7 @@ export const StrategyPitWall: React.FC = () => {
         {/* Virtual Pit Wall Decision Briefing */}
         <div className="xl:col-span-6 apex-panel p-4 space-y-3">
           <div className="flex items-center justify-between">
-            <span className="apex-label">VIRTUAL PIT WALL BRIEFING @ LAP {fromLap}</span>
+            <span className="apex-label">VIRTUAL PIT WALL BRIEFING @ LAP {parsedFromLap ?? "--"}</span>
             {pitWall?.supported && (
               <div className="flex items-center gap-2">
                 <span className="font-mono-num text-xs">P{pitWall.situation.position}</span>
@@ -318,7 +431,7 @@ export const StrategyPitWall: React.FC = () => {
                     </div>
                   ))}
                   {[...(pitWall.opportunities || []), ...(pitWall.threats || [])].length === 0 && (
-                    <div className="text-[11px] text-[#64748B] mt-1">No immediate &lt;3.5s battle pair at Lap {fromLap}.</div>
+                    <div className="text-[11px] text-[#64748B] mt-1">No immediate &lt;3.5s battle pair at Lap {parsedFromLap ?? "--"}.</div>
                   )}
                 </div>
               </div>
@@ -346,15 +459,16 @@ export const StrategyPitWall: React.FC = () => {
                 key={c.label}
                 onClick={() => {
                   if (c.pit_stops?.[0]) {
-                    setPitLap1(c.pit_stops[0].pit_lap);
+                    setPitLap1Draft(String(Math.round(c.pit_stops[0].pit_lap)));
                     setComp1(c.pit_stops[0].next_compound);
                   }
                   if (c.pit_stops?.[1]) {
-                    setPitLap2(String(c.pit_stops[1].pit_lap));
+                    setPitLap2Draft(String(Math.round(c.pit_stops[1].pit_lap)));
                     setComp2(c.pit_stops[1].next_compound);
                   } else {
-                    setPitLap2("");
+                    setPitLap2Draft("");
                   }
+                  runSimulation(c.pit_stops);
                 }}
                 className="apex-well p-2.5 text-left hover:border-[#00D2BE]/60 transition-colors"
               >

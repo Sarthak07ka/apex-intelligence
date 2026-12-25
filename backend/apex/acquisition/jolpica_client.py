@@ -43,9 +43,9 @@ class JolpicaClient:
                 time.sleep(0.35 - elapsed)
             self._last_req_ts = time.monotonic()
             resp = self.client.get(f"{self.base_url}/{path.lstrip('/')}", params=params)
-            if resp.status_code == 204 or not getattr(resp, "content", b"x"):
-                return {}
             resp.raise_for_status()
+            if resp.status_code == 204:
+                return {}
             return resp.json()
 
         return self.retry.execute(_call)

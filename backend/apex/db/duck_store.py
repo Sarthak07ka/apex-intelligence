@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import threading
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -9,6 +10,60 @@ import pandas as pd
 import polars as pl
 
 from apex.config import settings
+
+SESSION_CODE_RE = re.compile(r"^[A-Z0-9]{1,4}$")
+
+_VALID_TABLES = frozenset(
+    {
+        "races",
+        "sessions",
+        "session_results",
+        "laps",
+        "race_control",
+        "weather",
+        "competitive_encounters",
+        "overtakes",
+        "incidents",
+        "corner_metrics",
+        "driver_profiles",
+    }
+)
+
+_PK_COLS: Dict[str, List[str]] = {
+    "races": ["season", "round_number"],
+    "sessions": ["season", "round_number", "session_code"],
+    "session_results": ["season", "round_number", "session_code", "driver_code"],
+    "competitive_encounters": ["encounter_id"],
+    "overtakes": ["overtake_id"],
+    "incidents": ["incident_id"],
+    "corner_metrics": ["season", "round_number", "circuit_id", "corner_number"],
+    "driver_profiles": ["season", "driver_code"],
+}
+
+_DEDUP_COLS: Dict[str, List[str]] = {
+    **_PK_COLS,
+    "laps": ["season", "round_number", "session_code", "driver_code", "lap_number"],
+    "race_control": [
+        "season",
+        "round_number",
+        "session_code",
+        "event_time_s",
+        "lap_number",
+        "category",
+        "flag",
+        "sector",
+        "driver_number",
+        "message",
+    ],
+    "weather": ["season", "round_number", "session_code", "event_time_s"],
+}
+
+
+def validate_session_code(session_code: str) -> str:
+    """Validate session_code against an allowlist of uppercase alphanumeric codes (1-4 chars)."""
+    if not isinstance(session_code, str) or not SESSION_CODE_RE.fullmatch(session_code):
+        raise ValueError(f"Invalid session_code: {session_code!r}")
+    return session_code
 
 
 class DuckStore:
@@ -280,31 +335,38 @@ class DuckStore:
     def upsert_df(
         self, table: str, df: pd.DataFrame | pl.DataFrame, delete_where: Optional[str] = None, params: Optional[List[Any]] = None
     ) -> int:
+        if table not in _VALID_TABLES:
+            raise ValueError(f"Invalid table name: {table!r}")
         if isinstance(df, pl.DataFrame):
             pdf = df.to_pandas()
         else:
             pdf = df
         if pdf.empty:
             return 0
+        dedup_cols = _DEDUP_COLS.get(table)
+        if dedup_cols and all(c in pdf.columns for c in dedup_cols):
+            pdf = pdf.drop_duplicates(subset=dedup_cols, keep="last")
+        elif table not in _PK_COLS:
+            pdf = pdf.drop_duplicates(keep="last")
         with self._lock, self._connect() as conn:
-            if delete_where:
-                conn.execute(f"DELETE FROM {table} WHERE {delete_where}", params or [])
-            conn.register("_tmp_df", pdf)
-            cols = ", ".join(f'"{c}"' for c in pdf.columns)
-            pk_tables = {
-                "races",
-                "sessions",
-                "session_results",
-                "competitive_encounters",
-                "overtakes",
-                "incidents",
-                "corner_metrics",
-                "driver_profiles",
-            }
-            verb = "INSERT OR REPLACE" if table in pk_tables else "INSERT"
-            conn.execute(f"{verb} INTO {table} ({cols}) SELECT {cols} FROM _tmp_df")
-            conn.unregister("_tmp_df")
-        return len(pdf)
+            conn.execute("BEGIN TRANSACTION")
+            try:
+                if delete_where:
+                    conn.execute(f"DELETE FROM {table} WHERE {delete_where}", params or [])
+                conn.register("_tmp_df", pdf)
+                cols = ", ".join(f'"{c}"' for c in pdf.columns)
+                verb = "INSERT OR REPLACE" if table in _PK_COLS else "INSERT"
+                cur = conn.execute(f"{verb} INTO {table} ({cols}) SELECT {cols} FROM _tmp_df")
+                row = cur.fetchone()
+                conn.unregister("_tmp_df")
+                conn.execute("COMMIT")
+            except Exception:
+                try:
+                    conn.execute("ROLLBACK")
+                except Exception:
+                    pass
+                raise
+        return int(row[0]) if row and row[0] is not None else len(pdf)
 
     def write_telemetry_parquet(
         self, season: int, round_number: int, session_code: str, df: pl.DataFrame | pd.DataFrame
@@ -313,22 +375,26 @@ class DuckStore:
             pl_df = pl.from_pandas(df)
         else:
             pl_df = df
-        out_dir = self.parquet_dir / "telemetry" / f"season={season}" / f"round={round_number:02d}"
+        out_path = self.telemetry_path(season, round_number, session_code)
+        out_dir = out_path.parent
         out_dir.mkdir(parents=True, exist_ok=True)
-        out_path = out_dir / f"{session_code}.parquet"
-        tmp_path = out_dir / f".{session_code}.parquet.tmp"
+        tmp_path = out_dir / f".{out_path.name}.tmp"
         pl_df.write_parquet(tmp_path, compression="zstd")
         tmp_path.replace(out_path)
         return out_path
 
     def telemetry_path(self, season: int, round_number: int, session_code: str) -> Path:
-        return (
-            self.parquet_dir
-            / "telemetry"
-            / f"season={season}"
-            / f"round={round_number:02d}"
-            / f"{session_code}.parquet"
-        )
+        code = validate_session_code(session_code)
+        telemetry_root = (self.parquet_dir / "telemetry").resolve()
+        candidate = (
+            telemetry_root
+            / f"season={int(season)}"
+            / f"round={int(round_number):02d}"
+            / f"{code}.parquet"
+        ).resolve()
+        if not candidate.is_relative_to(telemetry_root):
+            raise ValueError(f"Telemetry path escapes telemetry root for session_code={session_code!r}")
+        return candidate
 
     def query(self, sql: str, params: Optional[List[Any]] = None) -> List[Dict[str, Any]]:
         with self._lock, self._connect() as conn:

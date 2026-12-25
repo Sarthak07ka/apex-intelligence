@@ -35,7 +35,22 @@ def get_live_processor() -> Optional[LiveStreamProcessor]:
     return _live_processor
 
 
+def close_live_processor(proc: Optional[object]) -> None:
+    if proc is None:
+        return
+    prov = getattr(proc, "provider", None)
+    close = getattr(prov, "close", None)
+    if callable(close):
+        try:
+            close()
+        except Exception:
+            pass
+
+
 def set_live_processor(proc: Optional[LiveStreamProcessor]) -> None:
     global _live_processor
     with _lock:
+        prev = _live_processor
         _live_processor = proc
+    if prev is not None and prev is not proc:
+        close_live_processor(prev)

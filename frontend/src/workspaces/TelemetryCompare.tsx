@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { apiGet } from "../api/client";
 import { TelemetryTraces } from "../components/TelemetryTraces";
 import { useApex } from "../state/ApexContext";
@@ -9,6 +9,10 @@ export const TelemetryCompare: React.FC = () => {
   const [rosterKey, setRosterKey] = useState<string | null>(null);
   const [driverA, setDriverA] = useState("VER");
   const [driverB, setDriverB] = useState("NOR");
+  const driverARef = useRef(driverA);
+  const driverBRef = useRef(driverB);
+  driverARef.current = driverA;
+  driverBRef.current = driverB;
   const [lapNum, setLapNum] = useState<string>("");
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(false);
@@ -36,8 +40,14 @@ export const TelemetryCompare: React.FC = () => {
         setAvailableDrivers(drvs);
         setRosterKey(raceKey);
         if (drvs.length >= 2) {
-          setDriverA((prev) => (drvs.includes(prev) ? prev : drvs[0]));
-          setDriverB((prev) => (drvs.includes(prev) && prev !== drvs[0] ? prev : drvs[1]));
+          const nextA = drvs.includes(driverARef.current) ? driverARef.current : drvs[0];
+          const curB = driverBRef.current;
+          const nextB =
+            drvs.includes(curB) && curB !== nextA
+              ? curB
+              : drvs.find((d: string) => d !== nextA) ?? drvs[1];
+          setDriverA(nextA);
+          setDriverB(nextB);
         } else if (drvs.length === 1) {
           setDriverA(drvs[0]);
           setDriverB(drvs[0]);

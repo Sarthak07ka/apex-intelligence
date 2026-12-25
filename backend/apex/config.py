@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import List
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -21,6 +21,12 @@ class Settings(BaseSettings):
     apex_port: int = Field(default=8000)
     apex_data_dir: Path = Field(default=ROOT_DIR / "data")
     apex_registry_dir: Path = Field(default=ROOT_DIR / "registry")
+
+    @field_validator("apex_data_dir", "apex_registry_dir", mode="after")
+    @classmethod
+    def resolve_relative_to_root(cls, value: Path) -> Path:
+        p = Path(value)
+        return p if p.is_absolute() else (ROOT_DIR / p).resolve()
     apex_cors_origins: str = Field(
         default="http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173"
     )

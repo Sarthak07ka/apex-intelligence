@@ -12,8 +12,29 @@ frontend_pid=
 
 cleanup() {
   for pid in "$frontend_pid" "$backend_pid"; do
+    if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then
+      # Signal child process group if available, then fall back to direct PID.
+      pkill -TERM -P "$pid" 2>/dev/null || true
+      kill -TERM "$pid" 2>/dev/null || true
+    fi
+  done
+  # Brief grace period so open SSE/WebSocket streams cannot hang shutdown indefinitely.
+  for _ in 1 2 3 4 5; do
+    alive=false
+    for pid in "$frontend_pid" "$backend_pid"; do
+      if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then
+        alive=true
+      fi
+    done
+    [[ "$alive" == false ]] && break
+    sleep 0.3
+  done
+  for pid in "$frontend_pid" "$backend_pid"; do
+    if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then
+      pkill -KILL -P "$pid" 2>/dev/null || true
+      kill -KILL "$pid" 2>/dev/null || true
+    fi
     if [[ -n "$pid" ]]; then
-      kill "$pid" 2>/dev/null || true
       wait "$pid" 2>/dev/null || true
     fi
   done

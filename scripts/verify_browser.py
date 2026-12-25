@@ -38,7 +38,8 @@ def audit_routes(
 
     try:
         for name, route in ROUTES:
-            page.goto(f"{url}{route}", wait_until="networkidle", timeout=20_000)
+            page.goto(f"{url}{route}", wait_until="domcontentloaded", timeout=20_000)
+            page.wait_for_load_state("networkidle", timeout=5_000) if route != "/live" else page.wait_for_timeout(800)
             if not page.locator("#root").inner_text().strip():
                 failures.append(f"{route}: empty app")
             if page.evaluate("document.documentElement.scrollWidth > innerWidth + 2"):

@@ -17,6 +17,7 @@ class OpenF1Client:
         base_url: Optional[str] = None,
         api_key: Optional[str] = None,
         timeout_s: float = 20.0,
+        retry_policy: Optional[RetryPolicy] = None,
     ) -> None:
         self.base_url = (base_url or settings.openf1_base_url).rstrip("/")
         self.api_key = api_key if api_key is not None else settings.openf1_api_key
@@ -24,7 +25,7 @@ class OpenF1Client:
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
         self.client = httpx.Client(timeout=timeout_s, headers=headers)
-        self.retry = RetryPolicy(max_attempts=6, base_delay_s=2.0, max_delay_s=25.0)
+        self.retry = retry_policy or RetryPolicy(max_attempts=6, base_delay_s=2.0, max_delay_s=25.0)
         self._last_req_ts = 0.0
 
     def _get_json(self, endpoint: str, params: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
@@ -43,7 +44,7 @@ class OpenF1Client:
             if resp.status_code == 429:
                 ra = resp.headers.get("Retry-After")
                 if ra and str(ra).strip().isdigit():
-                    time.sleep(float(str(ra).strip()))
+                    time.sleep(min(self.retry.max_delay_s, float(str(ra).strip())))
             resp.raise_for_status()
             if not getattr(resp, "content", b"x"):
                 return []

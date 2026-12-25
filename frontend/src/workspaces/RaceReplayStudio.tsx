@@ -5,6 +5,7 @@ import { CircuitMapCanvas } from "../components/CircuitMapCanvas";
 import { StatusBadge, TyrePill } from "../components/StatusBadge";
 import { useApex } from "../state/ApexContext";
 import {
+  clampInitialReplayStart,
   filterMoments,
   formatDelta,
   formatEventTime,
@@ -111,9 +112,15 @@ export const RaceReplayStudio: React.FC = () => {
   const [momentFilter, setMomentFilter] = useState<MomentFilter>("all");
   const [activeMomentId, setActiveMomentId] = useState<string | null>(null);
   const frameIndexRef = useRef(frameIdx);
-  frameIndexRef.current = frameIdx;
+  const playbackAnchorRef = useRef<{ index: number; time: number }>({ index: 0, time: 0 });
   const windowCtrlRef = useRef<AbortController | null>(null);
   const replaySeqRef = useRef(0);
+
+  const setFrameWithAnchor = (nextIdx: number) => {
+    frameIndexRef.current = nextIdx;
+    playbackAnchorRef.current = { index: nextIdx, time: performance.now() };
+    setFrameIdx(nextIdx);
+  };
 
   useEffect(() => {
     windowCtrlRef.current?.abort();
@@ -121,7 +128,7 @@ export const RaceReplayStudio: React.FC = () => {
     setTimeline(null);
     setKeyMoments(null);
     setFrames([]);
-    setFrameIdx(0);
+    setFrameWithAnchor(0);
     setChunkStart(0);
     setActiveMomentId(null);
     setMomentFilter("all");
@@ -158,9 +165,16 @@ export const RaceReplayStudio: React.FC = () => {
         setTimeline(res);
         // Start directly at active green-flag racing (before the first genuine pass, or ~3.5 min in).
         const firstOv = (res.overtakes || []).find(
-          (o: any) => o.is_genuine_on_track && o.event_time_s !== null && o.event_time_s > 120
+          (o: any) =>
+            o.is_genuine_on_track &&
+            o.event_time_s !== null &&
+            o.event_time_s !== undefined &&
+            Number.isFinite(Number(o.event_time_s)) &&
+            Number(o.event_time_s) > 120
         );
-        const startAt = firstOv ? Math.max(0, firstOv.event_time_s - 25) : Math.max(0, (res.min_time_s || 0) + 210);
+        const minT = res.min_time_s != null && Number.isFinite(Number(res.min_time_s)) ? Number(res.min_time_s) : 0;
+        const rawStartAt = firstOv ? Number(firstOv.event_time_s) - 25 : minT + 210;
+        const startAt = clampInitialReplayStart(res.min_time_s, res.max_time_s, rawStartAt);
         return apiGet(
           `/races/${season}/${roundNumber}/replay?start_s=${startAt}&end_s=${startAt + 420}&step_s=1.0`,
           ctrl.signal
@@ -168,7 +182,7 @@ export const RaceReplayStudio: React.FC = () => {
           if (ctrl.signal.aborted || replaySeqRef.current !== initialSeq) return;
           setChunkStart(startAt);
           setFrames(rep.frames || []);
-          setFrameIdx(0);
+          setFrameWithAnchor(0);
         });
       })
       .catch((e) => {
@@ -202,7 +216,7 @@ export const RaceReplayStudio: React.FC = () => {
     if (opts?.momentId) setActiveMomentId(opts.momentId);
     setPlaying(false);
     setFrames([]);
-    setFrameIdx(0);
+    setFrameWithAnchor(0);
     setLoading(true);
     setError(null);
     apiGet(`/races/${season}/${roundNumber}/replay?start_s=${clamped}&end_s=${clamped + 420}&step_s=1.0`, ctrl.signal)
@@ -212,7 +226,7 @@ export const RaceReplayStudio: React.FC = () => {
         setChunkStart(clamped);
         setFrames(nextFrames);
         if (nextFrames.length === 0) {
-          setFrameIdx(0);
+          setFrameWithAnchor(0);
           setError("No replay frames are available for this window.");
           return;
         }
@@ -227,7 +241,7 @@ export const RaceReplayStudio: React.FC = () => {
             }
           });
         }
-        setFrameIdx(Math.max(0, Math.min(nextFrames.length - 1, nextIdx)));
+        setFrameWithAnchor(Math.max(0, Math.min(nextFrames.length - 1, nextIdx)));
       })
       .catch((e) => {
         if (e?.name !== "AbortError" && !ctrl.signal.aborted && replaySeqRef.current === seq) {
@@ -256,15 +270,24 @@ export const RaceReplayStudio: React.FC = () => {
 
   useEffect(() => {
     if (!playing || frames.length === 0) return;
-    const startIndex = frameIndexRef.current;
-    const startTime = performance.now();
-    const timer = window.setInterval(() => {
-      const elapsedFrames = Math.floor((performance.now() - startTime) * speed / 1000);
-      const index = Math.min(startIndex + elapsedFrames, frames.length - 1);
-      setFrameIdx(index);
-      if (index === frames.length - 1) setPlaying(false);
-    }, Math.max(60, Math.min(150, 1000 / speed)));
-    return () => window.clearInterval(timer);
+    playbackAnchorRef.current = { index: frameIndexRef.current, time: performance.now() };
+    let rafId = 0;
+    const tick = (now: number) => {
+      const anchor = playbackAnchorRef.current;
+      const elapsedFrames = Math.floor(((now - anchor.time) * speed) / 1000);
+      const nextIdx = Math.max(0, Math.min(frames.length - 1, anchor.index + elapsedFrames));
+      if (nextIdx !== frameIndexRef.current) {
+        frameIndexRef.current = nextIdx;
+        setFrameIdx(nextIdx);
+      }
+      if (nextIdx >= frames.length - 1) {
+        setPlaying(false);
+        return;
+      }
+      rafId = window.requestAnimationFrame(tick);
+    };
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
   }, [playing, speed, frames.length]);
 
   const moments = keyMoments?.moments || [];
@@ -276,7 +299,21 @@ export const RaceReplayStudio: React.FC = () => {
   const countFor = (filter: MomentFilter) => (filter === "all" ? moments.length : filterMoments(moments, filter).length);
 
   const curFrame = frames[frameIdx] || { t: chunkStart, cars: [] };
-  const cars = curFrame.cars || [];
+  const cars = useMemo(() => curFrame.cars || [], [curFrame.cars]);
+  const mapCars = useMemo(
+    () =>
+      cars.map((c: any) => ({
+        driver_code: c.d,
+        x: c.x,
+        y: c.y,
+        position: c.p,
+        compound: c.comp,
+        speed_kmh: c.spd,
+        provenance: c.prov,
+      })),
+    [cars]
+  );
+  const highlightDrivers = useMemo(() => (selectedDriver ? [selectedDriver] : []), [selectedDriver]);
 
   const rcTimeline = useMemo(() => {
     const rows: any[] = timeline?.race_control || [];
@@ -294,7 +331,10 @@ export const RaceReplayStudio: React.FC = () => {
     focusedMoment?.context?.window_s ?? keyMoments?.context_window_s ?? 60
   );
   const focusedOmitted = focusedMoment?.context?.omitted_count ?? 0;
-  const frameTime = curFrame.t !== undefined && curFrame.t !== null ? Number(curFrame.t) : null;
+  const frameTime =
+    curFrame.t !== undefined && curFrame.t !== null && Number.isFinite(Number(curFrame.t))
+      ? Number(curFrame.t)
+      : null;
 
   return (
     <div className="space-y-4">
@@ -576,7 +616,10 @@ export const RaceReplayStudio: React.FC = () => {
           min={0}
           max={Math.max(0, frames.length - 1)}
           value={frameIdx}
-          onChange={(e) => setFrameIdx(Number(e.target.value))}
+          onChange={(e) => {
+            const next = Math.max(0, Math.min(Math.max(0, frames.length - 1), Number(e.target.value)));
+            setFrameWithAnchor(next);
+          }}
           className="w-full accent-[#00D2BE]"
           aria-label="Replay frame scrubber"
         />
@@ -586,8 +629,16 @@ export const RaceReplayStudio: React.FC = () => {
             {frames.length}
           </span>
           <span>
-            {keyMoments?.replay_available ? "Replay timeline recorded" : "No replay timeline recorded"}
-            {keyMoments?.has_telemetry === false ? " · positions from lap timing (no telemetry)" : ""}
+            {momentsLoading
+              ? "Loading replay timeline metadata..."
+              : momentsError
+                ? "Replay timeline metadata unavailable"
+                : keyMoments?.replay_available
+                  ? "Replay timeline recorded"
+                  : keyMoments
+                    ? "No replay timeline recorded"
+                    : "Replay timeline metadata pending..."}
+            {!momentsLoading && keyMoments?.has_telemetry === false ? " · positions from lap timing (no telemetry)" : ""}
           </span>
         </div>
       </div>
@@ -625,13 +676,17 @@ export const RaceReplayStudio: React.FC = () => {
                     <td className="px-2.5 py-1.5 font-semibold text-[#EDF2F7]">{c.d}</td>
                     <td className="px-2.5 py-1.5 text-right text-[#94A3B8]">{c.l ?? "--"}</td>
                     <td className="px-2.5 py-1.5 text-right text-[#94A3B8]">
-                      {c.int !== null && c.int !== undefined ? `+${c.int.toFixed(2)}` : "--"}
+                      {c.int !== null && c.int !== undefined && Number.isFinite(Number(c.int))
+                        ? `+${Number(c.int).toFixed(2)}`
+                        : "--"}
                     </td>
                     <td className="px-2.5 py-1.5">
                       <TyrePill compound={c.comp} age={c.age} />
                     </td>
                     <td className="px-2.5 py-1.5 text-right text-[#00D2BE]">
-                      {c.spd !== null && c.spd !== undefined ? `${c.spd.toFixed(0)}` : "--"}
+                      {c.spd !== null && c.spd !== undefined && Number.isFinite(Number(c.spd))
+                        ? `${Number(c.spd).toFixed(0)}`
+                        : "--"}
                     </td>
                     <td className="px-2.5 py-1.5 text-right">
                       <StatusBadge
@@ -652,16 +707,8 @@ export const RaceReplayStudio: React.FC = () => {
             <CircuitMapCanvas
               carMotionMs={playing ? Math.round(Math.min(220, 650 / speed)) : 0}
               circuit={timeline?.circuit || null}
-              cars={cars.map((c: any) => ({
-                driver_code: c.d,
-                x: c.x,
-                y: c.y,
-                position: c.p,
-                compound: c.comp,
-                speed_kmh: c.spd,
-                provenance: c.prov,
-              }))}
-              highlightDrivers={[selectedDriver]}
+              cars={mapCars}
+              highlightDrivers={highlightDrivers}
               showSpeedHeat={false}
               showNetwork={false}
               height={360}

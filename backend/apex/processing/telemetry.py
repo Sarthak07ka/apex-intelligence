@@ -5,7 +5,7 @@ from typing import Any, Dict, List, Optional
 import numpy as np
 import pandas as pd
 
-from apex.db.duck_store import DuckStore
+from apex.db.duck_store import DuckStore, validate_session_code
 from apex.db.sqlite_store import SQLiteStore
 from apex.processing.interpolation import bounded_interp
 
@@ -28,6 +28,8 @@ class TelemetryEngine:
     ) -> Dict[str, Any]:
         if not drivers:
             return {"supported": False, "reason": "No drivers specified", "series": {}}
+
+        session_code = validate_session_code(session_code)
 
         if not self.duck.telemetry_path(season, round_number, session_code).exists():
             return {

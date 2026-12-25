@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import List, Optional
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Path, Query
 from pydantic import BaseModel, Field
 
 from apex.api.deps import get_duck
@@ -26,15 +26,18 @@ class SimulationRequest(BaseModel):
     driver_code: str = Field(min_length=2, max_length=5)
     pit_stops: List[PitStopInput] = Field(default_factory=list)
     from_lap: int = Field(default=1, ge=1, le=100)
-    pit_loss_s: Optional[float] = Field(default=None, ge=10.0, le=45.0)
-    sc_probability_per_lap: float = Field(default=0.018, ge=0.0, le=0.25)
-    traffic_penalty_s: float = Field(default=0.45, ge=0.0, le=3.0)
-    deg_multiplier: float = Field(default=1.0, ge=0.3, le=3.0)
+    pit_loss_s: Optional[float] = Field(default=None, ge=10.0, le=45.0, allow_inf_nan=False)
+    sc_probability_per_lap: float = Field(default=0.018, ge=0.0, le=0.25, allow_inf_nan=False)
+    traffic_penalty_s: float = Field(default=0.45, ge=0.0, le=3.0, allow_inf_nan=False)
+    deg_multiplier: float = Field(default=1.0, ge=0.3, le=3.0, allow_inf_nan=False)
     n_monte_carlo: int = Field(default=200, ge=20, le=1000)
 
 
 @router.get("/drivers")
-def list_driver_profiles(season: Optional[int] = None, driver: Optional[str] = None) -> dict:
+def list_driver_profiles(
+    season: Optional[int] = Query(None, ge=1950, le=2100),
+    driver: Optional[str] = None,
+) -> dict:
     duck = get_duck()
     where = ["1=1"]
     params = []
@@ -78,13 +81,16 @@ def get_driver_history(driver_code: str) -> dict:
 
 
 @router.get("/constructors")
-def list_constructors(season: Optional[int] = None) -> dict:
+def list_constructors(season: Optional[int] = Query(None, ge=1950, le=2100)) -> dict:
     eng = DriverConstructorIntelligence(get_duck())
     return {"constructors": eng.get_constructor_weaknesses(season)}
 
 
 @router.get("/tyres/race/{season}/{round_number}")
-def get_race_tyre_stints(season: int, round_number: int) -> dict:
+def get_race_tyre_stints(
+    season: int = Path(..., ge=1950, le=2100),
+    round_number: int = Path(..., ge=1, le=30),
+) -> dict:
     eng = TyreIntelligenceEngine(get_duck())
     return {"season": season, "round_number": round_number, "stints": eng.analyze_race_stints(season, round_number)}
 
@@ -99,7 +105,7 @@ def get_tyre_benchmarks(circuit_id: Optional[str] = None) -> dict:
 def forecast_tyre_stint(
     compound: str = Query("MEDIUM"),
     current_tyre_age: int = Query(10, ge=0, le=70),
-    base_lap_ms: float = Query(90000.0, ge=50000.0, le=180000.0),
+    base_lap_ms: float = Query(90000.0, ge=50000.0, le=180000.0, allow_inf_nan=False),
     horizon_laps: int = Query(15, ge=1, le=50),
     circuit_id: Optional[str] = None,
 ) -> dict:
@@ -126,8 +132,8 @@ def simulate_strategy(req: SimulationRequest) -> dict:
 
 @router.get("/pitwall/briefing")
 def get_pit_wall_briefing(
-    season: int,
-    round_number: int,
+    season: int = Query(..., ge=1950, le=2100),
+    round_number: int = Query(..., ge=1, le=30),
     lap_number: int = Query(20, ge=1, le=90),
     driver_code: str = Query("VER"),
 ) -> dict:
@@ -137,8 +143,8 @@ def get_pit_wall_briefing(
 
 @router.get("/strategy/pareto")
 def get_pareto_strategies(
-    season: int,
-    round_number: int,
+    season: int = Query(..., ge=1950, le=2100),
+    round_number: int = Query(..., ge=1, le=30),
     driver_code: str = Query("VER"),
     from_lap: int = Query(1, ge=1, le=90),
 ) -> dict:
@@ -147,7 +153,7 @@ def get_pareto_strategies(
 
 
 @router.get("/constructors/reliability")
-def get_constructor_reliability(season: Optional[int] = None) -> dict:
+def get_constructor_reliability(season: Optional[int] = Query(None, ge=1950, le=2100)) -> dict:
     eng = ReliabilityIntelligenceEngine(get_duck())
     return {
         "season": season,
@@ -161,7 +167,7 @@ def optimize_pu_replacement(
     constructor_id: str = Query("red_bull"),
     current_unit_races: int = Query(5, ge=1, le=24),
     remaining_races: int = Query(5, ge=1, le=24),
-    expected_base_points_per_race: float = Query(12.0, ge=0.0, le=26.0),
+    expected_base_points_per_race: float = Query(12.0, ge=0.0, le=26.0, allow_inf_nan=False),
     grid_penalty_spots: int = Query(10, ge=5, le=20),
     season: int = Query(2026, ge=2022, le=2030),
     component_type: str = Query("ICE"),
@@ -189,13 +195,13 @@ def forecast_championship(
 
 @router.get("/strategy/adaptive-tree")
 def get_adaptive_decision_tree(
-    season: int,
-    round_number: int,
+    season: int = Query(..., ge=1950, le=2100),
+    round_number: int = Query(..., ge=1, le=30),
     driver_code: str = Query("VER"),
     nominal_pit_lap: int = Query(24, ge=2, le=85),
     nominal_compound: str = Query("HARD"),
     from_lap: int = Query(1, ge=1, le=85),
-    sc_opportunity_prob: float = Query(0.22, ge=0.0, le=1.0),
+    sc_opportunity_prob: float = Query(0.22, ge=0.0, le=1.0, allow_inf_nan=False),
 ) -> dict:
     sim = StrategySimulator(get_duck())
     return sim.simulate_adaptive_decision_tree(

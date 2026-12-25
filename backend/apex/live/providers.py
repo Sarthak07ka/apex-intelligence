@@ -7,6 +7,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import httpx
 
+from apex.acquisition.manifest import RetryPolicy
 from apex.acquisition.openf1_client import OpenF1Client
 
 # Session lifecycle states reported by the live provider.
@@ -114,7 +115,10 @@ class OpenF1LiveProvider(LiveStreamProvider):
         token_refresh_fn: Optional[Callable[[], Optional[str]]] = None,
         client: Optional[OpenF1Client] = None,
     ) -> None:
-        self.client = client or OpenF1Client()
+        self.client = client or OpenF1Client(
+            timeout_s=4.0,
+            retry_policy=RetryPolicy(max_attempts=2, base_delay_s=0.5, max_delay_s=2.0),
+        )
         self.session_key = session_key
         self.include_telemetry = include_telemetry
         self.token_refresh_fn = token_refresh_fn
@@ -124,6 +128,10 @@ class OpenF1LiveProvider(LiveStreamProvider):
         self._session_meta: Optional[Dict[str, Any]] = None
         self._needs_metadata_refresh: bool = False
         self._metadata_failed: bool = False
+        self._metadata_fetched_at_wall: Optional[float] = None
+        self._metadata_fetched_at_utc: Optional[datetime] = None
+        self._metadata_refresh_ttl_s: float = 30.0
+        self._meta_just_fetched: bool = False
         self._active_session_key: Optional[str] = None
         self._last_ok_ts: Optional[float] = None
         self._last_error: Optional[str] = None
@@ -258,7 +266,18 @@ class OpenF1LiveProvider(LiveStreamProvider):
             provider._error_kind = ERROR_PROVIDER
         return provider._error_kind
 
+    def _metadata_is_stale(self) -> bool:
+        if self._metadata_fetched_at_wall is None:
+            return True
+        if (time.monotonic() - self._metadata_fetched_at_wall) >= self._metadata_refresh_ttl_s:
+            return True
+        if self._metadata_fetched_at_utc is not None:
+            if abs((_utc_now() - self._metadata_fetched_at_utc).total_seconds()) >= self._metadata_refresh_ttl_s:
+                return True
+        return False
+
     def get_session_metadata(self, force_refresh: bool = False, _auth_retry: bool = True) -> Dict[str, Any]:
+        self._meta_just_fetched = False
         if (
             self._needs_metadata_refresh
             and not force_refresh
@@ -268,7 +287,15 @@ class OpenF1LiveProvider(LiveStreamProvider):
             # Still inside the reconnect backoff window; do not hammer the provider from status reads.
             self._refresh_session_phase()
             return self._session_meta or {}
-        if self._session_meta is None or force_refresh or self._needs_metadata_refresh:
+        should_fetch = (
+            self._session_meta is None
+            or not self._session_meta
+            or force_refresh
+            or self._needs_metadata_refresh
+            or self._metadata_is_stale()
+        )
+        if should_fetch:
+            self._meta_just_fetched = True
             self._metadata_failed = False
             try:
                 if self.session_key == "latest":
@@ -284,14 +311,22 @@ class OpenF1LiveProvider(LiveStreamProvider):
                             (s for s in sessions if str(s.get("session_key")) == str(self.session_key)), {}
                         )
                 self._session_meta = meta
-                self._needs_metadata_refresh = False
                 self._http_status = None
                 if meta:
+                    self._needs_metadata_refresh = False
+                    self._metadata_fetched_at_wall = time.monotonic()
+                    self._metadata_fetched_at_utc = _utc_now()
                     self._last_ok_ts = time.time()
                     self._last_error = None
                     self._error_kind = None
                     self._auth_expired = False
                 else:
+                    # Never cache an empty metadata lookup as successful; retry with backoff.
+                    self._needs_metadata_refresh = True
+                    self._metadata_fetched_at_wall = None
+                    self._metadata_fetched_at_utc = None
+                    self._consecutive_failures += 1
+                    self._next_retry_wall = time.monotonic() + min(60.0, 2.0 ** min(5, self._consecutive_failures))
                     self._last_error = None
                     self._error_kind = None
                     self._auth_expired = False
@@ -417,9 +452,9 @@ class OpenF1LiveProvider(LiveStreamProvider):
             return []
 
         events: List[Dict[str, Any]] = []
-        # Check for session transitions when polling 'latest'
+        # Reuse cached session metadata within TTL instead of hitting /sessions?session_key=latest every tick.
         prev_sk = self._active_session_key
-        meta = self.get_session_metadata(force_refresh=(self.session_key == "latest" and prev_sk is not None))
+        meta = self.get_session_metadata(force_refresh=False)
 
         # A metadata/auth/provider failure must never be masked by polling channels anyway.
         if self._metadata_failed:
@@ -428,6 +463,16 @@ class OpenF1LiveProvider(LiveStreamProvider):
             return events
         if not meta:
             return events
+
+        # Before suppressing channels on ENDED, re-verify metadata once (e.g., if date_end was extended).
+        if self._session_phase == SESSION_ENDED and not self._meta_just_fetched:
+            meta = self.get_session_metadata(force_refresh=True)
+            if self._metadata_failed:
+                self._consecutive_failures += 1
+                self._next_retry_wall = now + min(60.0, 2.0 ** min(5, self._consecutive_failures))
+                return events
+            if not meta:
+                return events
 
         sk = str(meta.get("session_key") or self.session_key)
         if prev_sk is not None and sk != prev_sk:

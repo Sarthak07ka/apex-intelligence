@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Path, Query
 
 from apex.api.deps import get_duck, get_sqlite
 from apex.processing.circuits import CircuitIntelligenceEngine
@@ -94,7 +94,10 @@ def get_circuit_intelligence(circuit_id: str) -> dict:
 
 
 @router.get("/circuits/{circuit_id}/overtake-study")
-def get_circuit_overtake_study(circuit_id: str, season: Optional[int] = None) -> dict:
+def get_circuit_overtake_study(
+    circuit_id: str,
+    season: Optional[int] = Query(None, ge=1950, le=2100),
+) -> dict:
     circuit = get_sqlite().get_circuit(circuit_id)
     if not circuit:
         raise HTTPException(status_code=404, detail="Circuit not found")
@@ -102,7 +105,10 @@ def get_circuit_overtake_study(circuit_id: str, season: Optional[int] = None) ->
 
 
 @router.get("/circuits/{circuit_id}/corners/{corner_number}")
-def get_corner_investigation(circuit_id: str, corner_number: int) -> dict:
+def get_corner_investigation(
+    circuit_id: str,
+    corner_number: int = Path(..., ge=1, le=50),
+) -> dict:
     sqlite = get_sqlite()
     duck = get_duck()
     circ = sqlite.get_circuit(circuit_id)
@@ -155,8 +161,8 @@ def get_corner_investigation(circuit_id: str, corner_number: int) -> dict:
 
 @router.get("/overtakes")
 def list_overtakes(
-    season: Optional[int] = None,
-    round_number: Optional[int] = None,
+    season: Optional[int] = Query(None, ge=1950, le=2100),
+    round_number: Optional[int] = Query(None, ge=1, le=30),
     circuit_id: Optional[str] = None,
     driver: Optional[str] = None,
     genuine_only: bool = True,
@@ -205,8 +211,8 @@ def get_overtake_autopsy(overtake_id: str) -> dict:
 
 @router.get("/encounters")
 def list_encounters(
-    season: Optional[int] = None,
-    round_number: Optional[int] = None,
+    season: Optional[int] = Query(None, ge=1950, le=2100),
+    round_number: Optional[int] = Query(None, ge=1, le=30),
     circuit_id: Optional[str] = None,
     driver: Optional[str] = None,
     limit: int = Query(100, ge=1, le=500),
@@ -243,7 +249,7 @@ def list_encounters(
 
 @router.get("/incidents")
 def list_incidents(
-    season: Optional[int] = None,
+    season: Optional[int] = Query(None, ge=1950, le=2100),
     circuit_id: Optional[str] = None,
     driver: Optional[str] = None,
     incident_type: Optional[str] = None,

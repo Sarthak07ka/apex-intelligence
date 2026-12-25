@@ -48,7 +48,13 @@ class ReliabilityIntelligenceEngine:
     """
 
     def __init__(self, duck: Optional[DuckStore] = None) -> None:
-        self.duck = duck or DuckStore()
+        self._duck = duck
+
+    @property
+    def duck(self) -> DuckStore:
+        if self._duck is None:
+            self._duck = DuckStore()
+        return self._duck
 
     def get_constructor_reliability(self, season: Optional[int] = None) -> List[Dict[str, Any]]:
         where = "WHERE session_code='R'" + (" AND season = ?" if season is not None else "")

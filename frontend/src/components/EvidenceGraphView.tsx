@@ -68,7 +68,8 @@ export const EvidenceGraphView: React.FC<{ nodes: GraphNode[]; edges: GraphEdge[
           const p = pos.get(n.id);
           if (!p) return null;
           const col = NODE_COLORS[n.type] || "#94A3B8";
-          const shortLbl = n.label.length > 20 ? `${n.label.slice(0, 18)}…` : n.label;
+          const safeLabel = String(n.label ?? "");
+          const shortLbl = safeLabel.length > 20 ? `${safeLabel.slice(0, 18)}…` : safeLabel;
           return (
             <g key={n.id}>
               <rect

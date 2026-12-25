@@ -75,16 +75,17 @@ const TrackLayer = React.memo(function TrackLayer({ points, zoom, showHeat }: {
   );
 });
 
-const CarMarker = React.memo(function CarMarker({ car, x, y, zoom, highlighted, motionMs }: {
-  car: MapCarMarker; x: number; y: number; zoom: number; highlighted: boolean; motionMs: number;
+const CarMarker = React.memo(function CarMarker({ car, x, y, zoom, highlighted, motionMs, teleportThreshold }: {
+  car: MapCarMarker; x: number; y: number; zoom: number; highlighted: boolean; motionMs: number; teleportThreshold: number;
 }) {
   const previous = useRef({ x, y });
   const distance = Math.hypot(x - previous.current.x, y - previous.current.y);
   useLayoutEffect(() => { previous.current = { x, y }; }, [x, y]);
   const scale = Math.sqrt(zoom);
   const color = highlighted ? "#00D2BE" : COMPOUND_COLORS[(car.compound || "UNKNOWN").toUpperCase()] || "#00D2BE";
+  const shouldAnimate = motionMs > 0 && Number.isFinite(distance) && distance <= teleportThreshold;
   return (
-    <g className={distance <= 18 && motionMs > 0 ? "apex-car-motion" : undefined}
+    <g className={shouldAnimate ? "apex-car-motion" : undefined}
       style={{ transform: `translate(${x}px, ${y}px)`, transitionDuration: `${motionMs}ms` }}>
       <circle r={(highlighted ? 8 : 5.5) / scale} fill={color} stroke="#080A0D"
         strokeWidth={1.5 / scale} strokeDasharray={car.provenance === "interpolated" ? "2 1.5" : undefined} />
@@ -112,13 +113,52 @@ export const CircuitMapCanvas: React.FC<CircuitMapCanvasProps> = ({
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const svgRef = useRef<SVGSVGElement | null>(null);
   const markerId = `apexArrow-${useId().replace(/:/g, "")}`;
-  const dragRef = useRef<{ active: boolean; sx: number; sy: number; px: number; py: number }>({
+  const panRafRef = useRef<number | null>(null);
+  const dragRef = useRef<{
+    active: boolean;
+    sx: number;
+    sy: number;
+    px: number;
+    py: number;
+    scaleX: number;
+    scaleY: number;
+    lastX: number;
+    lastY: number;
+  }>({
     active: false,
     sx: 0,
     sy: 0,
     px: 0,
     py: 0,
+    scaleX: 1,
+    scaleY: 1,
+    lastX: 0,
+    lastY: 0,
   });
+
+  useEffect(() => {
+    return () => {
+      if (panRafRef.current !== null) {
+        window.cancelAnimationFrame(panRafRef.current);
+        panRafRef.current = null;
+      }
+    };
+  }, []);
+
+  const highlightKey = highlightDrivers.filter(Boolean).join("\0");
+  const highlightSet = useMemo(
+    () => new Set(highlightKey ? highlightKey.split("\0") : []),
+    [highlightKey],
+  );
+
+  const circuitRef = useRef(circuit);
+  circuitRef.current = circuit;
+  const geomLen = circuit?.geometry?.length ?? 0;
+  const firstPt = geomLen > 0 ? circuit!.geometry![0] : null;
+  const lastPt = geomLen > 0 ? circuit!.geometry![geomLen - 1] : null;
+  const circuitKey = circuit
+    ? `${circuit.circuit_id ?? ""}|${circuit.layout_version ?? ""}|${circuit.rotation_deg ?? 0}|${geomLen}|${firstPt?.x ?? ""},${firstPt?.y ?? ""}|${lastPt?.x ?? ""},${lastPt?.y ?? ""}|${circuit.corners?.length ?? 0}`
+    : "";
 
   useEffect(() => {
     const el = svgRef.current;
@@ -129,14 +169,17 @@ export const CircuitMapCanvas: React.FC<CircuitMapCanvasProps> = ({
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
-  }, [circuit?.circuit_id, circuit?.geometry?.length]);
+  }, [circuit?.circuit_id, geomLen]);
 
   const proj = useMemo(() => {
-    if (!circuit || !circuit.geometry || circuit.geometry.length === 0) return null;
-    const rot = circuit.rotation_deg || 0;
-    const pts = circuit.geometry.map((g) => {
+    const cur = circuitRef.current;
+    if (!cur || !cur.geometry || cur.geometry.length === 0) return null;
+    const rot = cur.rotation_deg || 0;
+    const validGeom = cur.geometry.filter((g) => g != null && Number.isFinite(g.x) && Number.isFinite(g.y));
+    if (validGeom.length === 0) return null;
+    const pts = validGeom.map((g) => {
       const [rx, ry] = rotatePoint(g.x, g.y, rot);
-      return { rx, ry: -ry, d: g.d, speed: g.speed };
+      return { rx, ry: -ry, d: g.d, speed: Number.isFinite(g.speed) ? g.speed : 0 };
     });
     const xs = pts.map((p) => p.rx);
     const ys = pts.map((p) => p.ry);
@@ -164,13 +207,16 @@ export const CircuitMapCanvas: React.FC<CircuitMapCanvasProps> = ({
       d: p.d,
     }));
 
-    const cornersSvg = (circuit.corners || []).map((c) => {
-      const [sx, sy] = toSvg(c.x, c.y);
-      return { ...c, sx, sy };
-    });
+    const cornersSvg = (cur.corners || [])
+      .filter((c) => c != null && Number.isFinite(c.x) && Number.isFinite(c.y))
+      .map((c) => {
+        const [sx, sy] = toSvg(c.x, c.y);
+        return { ...c, sx, sy };
+      });
 
-    return { vbW, vbH, trackPts, cornersSvg, toSvg, span };
-  }, [circuit]);
+    const teleportThreshold = Math.max(vbW, vbH) * 0.25;
+    return { vbW, vbH, trackPts, cornersSvg, toSvg, span, teleportThreshold };
+  }, [circuitKey]);
 
   if (!circuit || !proj) {
     return (
@@ -196,8 +242,11 @@ export const CircuitMapCanvas: React.FC<CircuitMapCanvasProps> = ({
       {/* Provenance & Controls Overlay */}
       <div className="absolute top-2.5 left-3 z-10 flex items-center gap-2 pointer-events-none">
         <span className="px-2 py-0.5 rounded bg-[#080A0D]/85 border border-[#1E2631] text-[10px] font-mono-num text-[#94A3B8]">
-          {circuit.circuit_name} · {circuit.length_m ? `${(circuit.length_m / 1000).toFixed(3)} km` : "Length N/A"} ·{" "}
-          {circuit.overtaking_assistance_type}
+          {circuit.circuit_name} ·{" "}
+          {circuit.length_m != null && Number.isFinite(circuit.length_m)
+            ? `${(circuit.length_m / 1000).toFixed(3)} km`
+            : "Length N/A"}{" "}
+          · {circuit.overtaking_assistance_type}
         </span>
         {circuit.registration_uncertainty_m && (
           <span className="px-2 py-0.5 rounded bg-[#080A0D]/85 border border-[#1E2631] text-[10px] font-mono-num text-[#64748B]">
@@ -255,20 +304,47 @@ export const CircuitMapCanvas: React.FC<CircuitMapCanvasProps> = ({
         viewBox={`0 0 ${proj.vbW} ${proj.vbH}`}
         className="w-full h-full cursor-grab active:cursor-grabbing"
         onMouseDown={(e) => {
-          dragRef.current = { active: true, sx: e.clientX, sy: e.clientY, px: pan.x, py: pan.y };
+          const rect = e.currentTarget.getBoundingClientRect();
+          dragRef.current = {
+            active: true,
+            sx: e.clientX,
+            sy: e.clientY,
+            px: pan.x,
+            py: pan.y,
+            scaleX: rect.width > 0 ? proj.vbW / rect.width : 1,
+            scaleY: rect.height > 0 ? proj.vbH / rect.height : 1,
+            lastX: e.clientX,
+            lastY: e.clientY,
+          };
         }}
         onMouseMove={(e) => {
           if (!dragRef.current.active) return;
-          setPan({
-            x: dragRef.current.px + (e.clientX - dragRef.current.sx),
-            y: dragRef.current.py + (e.clientY - dragRef.current.sy),
+          dragRef.current.lastX = e.clientX;
+          dragRef.current.lastY = e.clientY;
+          if (panRafRef.current !== null) return;
+          panRafRef.current = window.requestAnimationFrame(() => {
+            panRafRef.current = null;
+            if (!dragRef.current.active) return;
+            const d = dragRef.current;
+            setPan({
+              x: d.px + (d.lastX - d.sx) * d.scaleX,
+              y: d.py + (d.lastY - d.sy) * d.scaleY,
+            });
           });
         }}
         onMouseUp={() => {
           dragRef.current.active = false;
+          if (panRafRef.current !== null) {
+            window.cancelAnimationFrame(panRafRef.current);
+            panRafRef.current = null;
+          }
         }}
         onMouseLeave={() => {
           dragRef.current.active = false;
+          if (panRafRef.current !== null) {
+            window.cancelAnimationFrame(panRafRef.current);
+            panRafRef.current = null;
+          }
         }}
       >
         <defs>
@@ -344,7 +420,8 @@ export const CircuitMapCanvas: React.FC<CircuitMapCanvasProps> = ({
             const [x, y] = proj.toSvg(car.x, car.y);
             return (
               <CarMarker key={car.driver_code} car={car} x={x} y={y} zoom={zoom}
-                highlighted={highlightDrivers.includes(car.driver_code)} motionMs={carMotionMs} />
+                highlighted={highlightSet.has(car.driver_code)} motionMs={carMotionMs}
+                teleportThreshold={proj.teleportThreshold} />
             );
           })}
         </g>

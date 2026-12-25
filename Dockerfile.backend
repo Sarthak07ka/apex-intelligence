@@ -1,12 +1,18 @@
 FROM python:3.12-slim
 
+RUN groupadd --gid 1000 apex && useradd --uid 1000 --gid 1000 --create-home --shell /bin/sh apex
+
 WORKDIR /app
 COPY backend/requirements.txt /app/backend/requirements.txt
 RUN pip install --no-cache-dir -r /app/backend/requirements.txt
 
 COPY backend /app/backend
 COPY registry /app/registry
-COPY .env.example /app/.env
+RUN mkdir -p /app/data/engineering && chown -R apex:apex /app
+
+USER apex
 
 EXPOSE 8000
-CMD ["uvicorn", "apex.api.main:app", "--app-dir", "backend", "--host", "0.0.0.0", "--port", "8000"]
+HEALTHCHECK --interval=10s --timeout=5s --start-period=15s --retries=6 \
+    CMD python -c "import os, urllib.request; port = os.environ.get('APEX_PORT', '8000'); urllib.request.urlopen(f'http://127.0.0.1:{port}/api/v1/health', timeout=3).read()"
+CMD ["sh", "-c", "exec uvicorn apex.api.main:app --app-dir backend --host 0.0.0.0 --port ${APEX_PORT:-8000}"]

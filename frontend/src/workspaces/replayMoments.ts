@@ -114,3 +114,18 @@ export function momentKindLabel(kind: string): string {
 export function isFilteredEmpty(moments: ReplayMoment[], filtered: ReplayMoment[]): boolean {
   return moments.length > 0 && filtered.length === 0;
 }
+
+export function clampInitialReplayStart(
+  minTimeS: number | null | undefined,
+  maxTimeS: number | null | undefined,
+  rawStartAt: number
+): number {
+  const minT = minTimeS != null && Number.isFinite(Number(minTimeS)) ? Number(minTimeS) : 0;
+  const candidate = Number.isFinite(rawStartAt) ? rawStartAt : minT;
+  if (maxTimeS != null && Number.isFinite(Number(maxTimeS))) {
+    const maxT = Number(maxTimeS);
+    const upper = Math.max(minT, maxT - 60);
+    return Math.min(upper, Math.max(minT, candidate));
+  }
+  return Math.max(minT, candidate);
+}

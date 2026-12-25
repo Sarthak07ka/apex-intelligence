@@ -14,22 +14,29 @@ export interface TelemetryTraceSeries {
 const DRIVER_COLORS = ["#00D2BE", "#F59E0B", "#38BDF8", "#10B981"];
 
 export function buildSegmentedPath(
-  distances: number[],
-  values: Array<number | null>,
+  distances: number[] | null | undefined,
+  values: Array<number | null> | null | undefined,
   xOf: (d: number) => number,
   yOf: (v: number) => number
 ): string {
+  if (!Array.isArray(distances) || !Array.isArray(values)) return "";
   const parts: string[] = [];
   let inSeg = false;
   for (let i = 0; i < Math.min(distances.length, values.length); i++) {
     const v = values[i];
     const d = distances[i];
-    if (v === null || v === undefined || !Number.isFinite(v) || !Number.isFinite(d)) {
+    if (v === null || v === undefined || !Number.isFinite(v) || d === null || d === undefined || !Number.isFinite(d)) {
+      inSeg = false;
+      continue;
+    }
+    const x = xOf(d);
+    const y = yOf(v);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) {
       inSeg = false;
       continue;
     }
     const cmd = inSeg ? "L" : "M";
-    parts.push(`${cmd}${xOf(d).toFixed(1)},${yOf(v).toFixed(1)}`);
+    parts.push(`${cmd}${x.toFixed(1)},${y.toFixed(1)}`);
     inSeg = true;
   }
   return parts.join(" ");
@@ -53,7 +60,8 @@ export const TelemetryTraces: React.FC<{
 
   const refSeries = series[drivers[0]];
   const n = refSeries.distance_m.length;
-  const maxD = refSeries.distance_m[n - 1] || 5000;
+  const lastD = refSeries.distance_m[n - 1];
+  const maxD = Number.isFinite(lastD) && lastD > 0 ? lastD : 5000;
   const W = 820;
 
   const renderChannel = (
@@ -82,8 +90,12 @@ export const TelemetryTraces: React.FC<{
           {hoverIdx !== null && (
             <div className="flex items-center gap-3 font-mono-num text-[11px]">
               {drivers.map((drv, di) => {
-                const arr = accessor(series[drv]);
-                const val = arr[Math.min(hoverIdx, arr.length - 1)];
+                const drvSeries = series[drv];
+                const arr = drvSeries ? accessor(drvSeries) : null;
+                const val =
+                  Array.isArray(arr) && arr.length > 0
+                    ? arr[Math.min(hoverIdx, arr.length - 1)]
+                    : null;
                 const formatted =
                   val !== null && val !== undefined && Number.isFinite(val)
                     ? `${val.toFixed(unit === "s" ? 3 : unit === "" ? 0 : 1)}${unit}`
@@ -102,6 +114,7 @@ export const TelemetryTraces: React.FC<{
           className="w-full h-auto block cursor-crosshair"
           onMouseMove={(e) => {
             const rect = e.currentTarget.getBoundingClientRect();
+            if (rect.width <= 0) return;
             const relX = ((e.clientX - rect.left) / rect.width) * W - padL;
             const idx = Math.max(0, Math.min(n - 1, Math.round((relX / pw) * Math.max(1, n - 1))));
             setHoverIdx(idx);
@@ -124,7 +137,7 @@ export const TelemetryTraces: React.FC<{
 
           {/* Corner vertical markers */}
           {corners.map((c) => {
-            if (c.distance_m > maxD) return null;
+            if (c.distance_m == null || !Number.isFinite(c.distance_m) || c.distance_m > maxD) return null;
             const cx = xOf(c.distance_m);
             return (
               <g key={`${c.number}${c.letter || ""}`} onClick={() => onSelectCorner?.(c.number)} className="cursor-pointer">
@@ -141,6 +154,7 @@ export const TelemetryTraces: React.FC<{
           {/* Driver traces (broken across null samples to avoid false zero spikes) */}
           {drivers.map((drv, di) => {
             const s = series[drv];
+            if (!s) return null;
             const dPath = buildSegmentedPath(s.distance_m, accessor(s), xOf, yOf);
             if (!dPath) return null;
             return (
@@ -182,7 +196,7 @@ export const TelemetryTraces: React.FC<{
           ))}
         </div>
         <span className="text-[11px] font-mono-num text-[#94A3B8]">
-          {hoverIdx !== null && refSeries.distance_m[hoverIdx] != null
+          {hoverIdx !== null && refSeries.distance_m[hoverIdx] != null && Number.isFinite(refSeries.distance_m[hoverIdx])
             ? `Dist: ${refSeries.distance_m[hoverIdx].toFixed(0)} m`
             : "Hover traces to inspect"}
         </span>

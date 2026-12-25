@@ -279,5 +279,5 @@ def test_key_moments_without_laps_are_listed_but_not_seekable(tmp_path, monkeypa
 def test_key_moments_unknown_race_returns_404(seeded_duck):
     deps._duck = seeded_duck
     with TestClient(app) as client:
-        resp = client.get("/api/v1/races/2025/99/key-moments")
+        resp = client.get("/api/v1/races/2025/30/key-moments")
     assert resp.status_code == 404

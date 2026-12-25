@@ -122,7 +122,7 @@ export const TyreIntelligence: React.FC = () => {
                             opacity: 0.88,
                           }}
                         >
-                          {st.stint_length >= 5 ? `${st.compound[0]}${st.stint_length}` : ""}
+                          {st.stint_length >= 5 && st.compound ? `${st.compound[0]}${st.stint_length}` : ""}
                         </div>
                       );
                     })}
@@ -194,8 +194,8 @@ export const TyreIntelligence: React.FC = () => {
                       <polyline fill="none" stroke="#00D2BE" strokeWidth="2" points={linePts} />
                       <text x="6" y="28" fontSize="9" fill="#64748B" fontFamily="JetBrains Mono">{(maxY / 1000).toFixed(1)}s</text>
                       <text x="6" y="148" fontSize="9" fill="#64748B" fontFamily="JetBrains Mono">{(minY / 1000).toFixed(1)}s</text>
-                      <text x="36" y="166" fontSize="8.5" fill="#64748B" fontFamily="JetBrains Mono">+{traj[0].lap_offset ?? 1}L</text>
-                      <text x="404" y="166" textAnchor="end" fontSize="8.5" fill="#64748B" fontFamily="JetBrains Mono">+{traj[traj.length - 1].lap_offset ?? traj.length}L</text>
+                      <text x="36" y="166" fontSize="8.5" fill="#64748B" fontFamily="JetBrains Mono">+{traj[0].offset_lap ?? traj[0].lap_offset ?? 1}L</text>
+                      <text x="404" y="166" textAnchor="end" fontSize="8.5" fill="#64748B" fontFamily="JetBrains Mono">+{traj[traj.length - 1].offset_lap ?? traj[traj.length - 1].lap_offset ?? traj.length}L</text>
                     </>
                   );
                 })()}

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { apiGet } from "../api/client";
 import { StatusBadge } from "../components/StatusBadge";
@@ -16,6 +16,7 @@ export const PredictiveBacktestLab: React.FC<{ defaultView?: "backtest" | "tourn
   const [codexHoldout, setCodexHoldout] = useState<any>(null);
   const [hashChain, setHashChain] = useState<any>(null);
   const [btError, setBtError] = useState<string | null>(null);
+  const skipNextFetchKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
     setView(defaultView);
@@ -45,11 +46,32 @@ export const PredictiveBacktestLab: React.FC<{ defaultView?: "backtest" | "tourn
       if (season == null || roundNumber == null) setBt(null);
       return;
     }
+    const reqKey = `${season}:${roundNumber}:${lap}`;
+    if (skipNextFetchKeyRef.current === reqKey) {
+      skipNextFetchKeyRef.current = null;
+      return;
+    }
     const ctrl = new AbortController();
     setBt(null);
     setBtError(null);
     apiGet(`/predictive/backtest?season=${season}&round_number=${roundNumber}&lap_number=${lap}`, ctrl.signal)
-      .then(setBt)
+      .then((res) => {
+        if (ctrl.signal.aborted) return;
+        setBt(res);
+        const maxLapNum = res?.max_lap != null && Number.isFinite(Number(res.max_lap)) ? Number(res.max_lap) : null;
+        const maxValid = maxLapNum != null ? Math.max(3, Math.floor(maxLapNum) - 1) : null;
+        const resLapNum = res?.lap_number != null && Number.isFinite(Number(res.lap_number)) ? Math.round(Number(res.lap_number)) : null;
+        const targetLap =
+          resLapNum != null
+            ? Math.max(3, maxValid != null ? Math.min(maxValid, resLapNum) : resLapNum)
+            : maxValid != null
+              ? Math.max(3, Math.min(maxValid, lap))
+              : lap;
+        if (targetLap !== lap) {
+          skipNextFetchKeyRef.current = `${season}:${roundNumber}:${targetLap}`;
+          setLap(targetLap);
+        }
+      })
       .catch((e) => {
         if (e?.name !== "AbortError") {
           setBt(null);
@@ -106,7 +128,7 @@ export const PredictiveBacktestLab: React.FC<{ defaultView?: "backtest" | "tourn
               <button
                 type="button"
                 aria-label="Next lap"
-                onClick={() => setLap((l) => Math.min((bt?.max_lap || 65) - 1, l + 1))}
+                onClick={() => setLap((l) => Math.min(Math.max(3, (bt?.max_lap || 65) - 1), l + 1))}
                 className="p-1.5 rounded bg-[#141920] border border-[#1E2631] hover:border-[#00D2BE]"
               >
                 <ChevronRight className="w-4 h-4" />
@@ -117,7 +139,7 @@ export const PredictiveBacktestLab: React.FC<{ defaultView?: "backtest" | "tourn
               aria-label="Select backtest lap"
               min={3}
               max={Math.max(4, (bt?.max_lap || 55) - 1)}
-              value={lap}
+              value={Math.max(3, Math.min(Math.max(4, (bt?.max_lap || 55) - 1), lap))}
               onChange={(e) => setLap(Number(e.target.value))}
               className="w-64 accent-[#00D2BE]"
             />
@@ -254,7 +276,9 @@ export const PredictiveBacktestLab: React.FC<{ defaultView?: "backtest" | "tourn
                       <td className="px-3 py-2 text-right text-[#94A3B8]">
                         {m.metrics?.ece != null ? m.metrics.ece.toFixed(4) : `${((m.metrics?.pi80_coverage || 0) * 100).toFixed(1)}%`}
                       </td>
-                      <td className="px-3 py-2 text-right text-[#64748B]">{m.metrics.latency_ms} ms</td>
+                      <td className="px-3 py-2 text-right text-[#64748B]">
+                        {m.metrics?.latency_ms != null ? `${m.metrics.latency_ms} ms` : "--"}
+                      </td>
                       <td className="px-3 py-2 text-center">
                         <StatusBadge status={m.leakage_audit_passed ? "VALIDATED" : "UNAVAILABLE"} label={m.leakage_audit_passed ? "PASS" : "FAIL"} />
                       </td>

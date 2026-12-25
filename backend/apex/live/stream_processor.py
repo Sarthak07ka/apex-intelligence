@@ -17,15 +17,28 @@ from apex.models.backtester import _predict_overtake_artifact
 from apex.v2_interfaces import CausalOnlineHMMMapMatcher
 
 
+CRITICAL_CHANNELS = frozenset({"lap", "race_control", "pit", "session_transition", "session_status"})
+
+
 class LiveStreamProcessor:
     """
     Stateful real-time stream reducer with deduplication, out-of-order handling,
     live encounter/overtake forecasting, prospective logging, and evidence-based alerts.
     """
 
-    def __init__(self, provider: LiveStreamProvider, sqlite: Optional[SQLiteStore] = None) -> None:
+    def __init__(
+        self,
+        provider: LiveStreamProvider,
+        sqlite: Optional[SQLiteStore] = None,
+        min_poll_interval_s: float = 0.0,
+    ) -> None:
         self.provider = provider
         self._poll_lock = Lock()
+        self._snapshot_lock = Lock()
+        self._cached_snapshot: Optional[Dict[str, Any]] = None
+        self._last_poll_wall: float = 0.0
+        self._has_polled: bool = False
+        self._min_poll_interval_s: float = max(0.0, float(min_poll_interval_s))
         self.sqlite = sqlite or SQLiteStore()
 
         self.drivers: Dict[str, Dict[str, Any]] = {}
@@ -110,9 +123,30 @@ class LiveStreamProcessor:
         return None, None
 
     def tick(self) -> Dict[str, Any]:
-        with self._poll_lock:
+        # Coalesce concurrent polls: if another thread is actively polling upstream,
+        # return the latest cached snapshot instead of queuing up duplicate polls.
+        if not self._poll_lock.acquire(blocking=False):
+            with self._snapshot_lock:
+                if self._cached_snapshot is not None:
+                    return dict(self._cached_snapshot)
+            return self.get_state_snapshot()
+        try:
+            now = time.monotonic()
+            if (
+                self._min_poll_interval_s > 0.0
+                and self._has_polled
+                and (now - self._last_poll_wall) < self._min_poll_interval_s
+            ):
+                with self._snapshot_lock:
+                    if self._cached_snapshot is not None:
+                        return dict(self._cached_snapshot)
+                return self.get_state_snapshot()
             events = self.provider.poll_events()
+            self._last_poll_wall = time.monotonic()
+            self._has_polled = True
             return self.process_events(events)
+        finally:
+            self._poll_lock.release()
 
     def process_events(self, events: List[Dict[str, Any]]) -> Dict[str, Any]:
         t0 = time.perf_counter()
@@ -124,14 +158,14 @@ class LiveStreamProcessor:
         fresh_data_seen = False
         if events:
             if len(events) > self._max_events_per_tick:
-                # Preserve ALL critical Race Control / Pit / Session Transition events under backpressure!
+                # Preserve ALL critical Lap / Race Control / Pit / Session Transition / Status events under backpressure!
                 critical = [
                     ev for ev in events
-                    if str(ev.get("channel")) in ("race_control", "pit", "session_transition", "session_status")
+                    if str(ev.get("channel")) in CRITICAL_CHANNELS
                 ]
                 non_crit = [
                     ev for ev in events
-                    if str(ev.get("channel")) not in ("race_control", "pit", "session_transition", "session_status")
+                    if str(ev.get("channel")) not in CRITICAL_CHANNELS
                 ]
                 keep_n = max(0, self._max_events_per_tick - len(critical))
                 dropped = max(0, len(non_crit) - keep_n)
@@ -209,7 +243,10 @@ class LiveStreamProcessor:
 
         lat_ms = round((time.perf_counter() - t0) * 1000.0, 2)
         self._stats["last_process_latency_ms"] = lat_ms
-        return self.get_state_snapshot()
+        snap = self.get_state_snapshot()
+        with self._snapshot_lock:
+            self._cached_snapshot = snap
+        return snap
 
     def _apply_lap(self, p: Dict[str, Any], session_key: str) -> None:
         drv = str(p["driver_code"])

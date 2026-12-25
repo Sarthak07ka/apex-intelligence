@@ -16,6 +16,11 @@ class RaceDataUnavailable(ValueError):
     """No race laps are available for historical playback."""
 
 
+MAX_SIM_ADVANCE_PER_POLL_S = 60.0
+MAX_EVENTS_PER_POLL = 2500
+CRITICAL_EMULATOR_CHANNELS = frozenset({"lap", "pit", "race_control", "session_transition", "session_status"})
+
+
 class HistoricalStreamEmulator(LiveStreamProvider):
     """
     Replays genuine historical F1 sessions chronologically through the LiveStreamProvider contract.
@@ -201,21 +206,26 @@ class HistoricalStreamEmulator(LiveStreamProvider):
 
     def poll_events(self) -> List[Dict[str, Any]]:
         now = time.monotonic()
-        dt = now - self._last_wall_ts
+        dt = max(0.0, now - self._last_wall_ts)
         self._last_wall_ts = now
         if self.paused or self.outage_active:
             return []
-        self._sim_t_s += dt * self.speed_multiplier
-        return self._emit_until_sim_t()
+        self._sim_t_s += min(MAX_SIM_ADVANCE_PER_POLL_S, dt * self.speed_multiplier)
+        return self._emit_until_sim_t(max_events=MAX_EVENTS_PER_POLL)
 
-    def _emit_until_sim_t(self) -> List[Dict[str, Any]]:
+    def _emit_until_sim_t(self, max_events: Optional[int] = None) -> List[Dict[str, Any]]:
         batch: List[Dict[str, Any]] = []
         ingest_ts = datetime.now(timezone.utc).isoformat()
         while self._cursor_idx < len(self._timeline) and self._timeline[self._cursor_idx]["sim_t_s"] <= self._sim_t_s:
+            if max_events is not None and len(batch) >= max_events:
+                # Leave _cursor_idx pointing at this event so no events (especially critical ones)
+                # are ever skipped or lost under a burst.
+                break
             raw = self._timeline[self._cursor_idx]
             self._cursor_idx += 1
 
-            if self.inject_drop_rate > 0 and self._rng.random() < self.inject_drop_rate:
+            is_critical = raw["channel"] in CRITICAL_EMULATOR_CHANNELS
+            if not is_critical and self.inject_drop_rate > 0 and self._rng.random() < self.inject_drop_rate:
                 continue
 
             ev_ts = (self._base_utc + timedelta(seconds=raw["sim_t_s"])).isoformat()

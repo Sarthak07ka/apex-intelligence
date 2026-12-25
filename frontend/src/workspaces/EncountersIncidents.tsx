@@ -23,6 +23,8 @@ export const EncountersIncidents: React.FC<{ defaultTab?: "encounters" | "incide
     setLoading(true);
     setError(null);
     if (tab === "encounters") {
+      setIncidents([]);
+      setExposure(null);
       if (season == null || roundNumber == null) {
         setEncounters([]);
         setLoading(false);
@@ -43,6 +45,9 @@ export const EncountersIncidents: React.FC<{ defaultTab?: "encounters" | "incide
           if (!ctrl.signal.aborted) setLoading(false);
         });
     } else {
+      setEncounters([]);
+      setIncidents([]);
+      setExposure(null);
       const q = new URLSearchParams({ limit: "150" });
       if (season != null) q.set("season", String(season));
       apiGet(`/incidents?${q.toString()}`, ctrl.signal)
@@ -166,25 +171,30 @@ export const EncountersIncidents: React.FC<{ defaultTab?: "encounters" | "incide
       ) : (
         <div className="space-y-4">
           {exposure && (
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-              <div className="apex-panel p-3">
-                <div className="apex-label">CLASSIFIED INCIDENTS</div>
-                <div className="text-xl font-mono-num font-bold mt-1">{exposure.total_incidents}</div>
+            <div className="space-y-1.5">
+              <div className="text-[10px] font-mono-num text-[#64748B] px-1">
+                Exposure summary reflects global archive totals across all indexed seasons (table below is filtered by selected season{season != null ? ` ${season}` : ""}).
               </div>
-              <div className="apex-panel p-3">
-                <div className="apex-label">CORNER PASSAGES DENOMINATOR</div>
-                <div className="text-xl font-mono-num font-bold mt-1">{(exposure.exposure?.total_corner_passages || 0).toLocaleString()}</div>
-              </div>
-              <div className="apex-panel p-3">
-                <div className="apex-label">PER 1,000 PASSAGES</div>
-                <div className="text-xl font-mono-num font-bold text-[#F59E0B] mt-1">
-                  {exposure.exposure?.incidents_per_1000_passages ?? "N/A"}
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                <div className="apex-panel p-3">
+                  <div className="apex-label">CLASSIFIED INCIDENTS</div>
+                  <div className="text-xl font-mono-num font-bold mt-1">{exposure.total_incidents}</div>
                 </div>
-              </div>
-              <div className="apex-panel p-3">
-                <div className="apex-label">PER 100 ENCOUNTERS</div>
-                <div className="text-xl font-mono-num font-bold text-[#EF4444] mt-1">
-                  {exposure.exposure?.incidents_per_100_encounters ?? "N/A"}
+                <div className="apex-panel p-3">
+                  <div className="apex-label">CORNER PASSAGES DENOMINATOR</div>
+                  <div className="text-xl font-mono-num font-bold mt-1">{(exposure.exposure?.total_corner_passages || 0).toLocaleString()}</div>
+                </div>
+                <div className="apex-panel p-3">
+                  <div className="apex-label">PER 1,000 PASSAGES</div>
+                  <div className="text-xl font-mono-num font-bold text-[#F59E0B] mt-1">
+                    {exposure.exposure?.incidents_per_1000_passages ?? "N/A"}
+                  </div>
+                </div>
+                <div className="apex-panel p-3">
+                  <div className="apex-label">PER 100 ENCOUNTERS</div>
+                  <div className="text-xl font-mono-num font-bold text-[#EF4444] mt-1">
+                    {exposure.exposure?.incidents_per_100_encounters ?? "N/A"}
+                  </div>
                 </div>
               </div>
             </div>
@@ -221,6 +231,13 @@ export const EncountersIncidents: React.FC<{ defaultTab?: "encounters" | "incide
                       <td className="px-3 py-2 text-[#CBD5E1]">{inc.evidence_text}</td>
                     </tr>
                   ))}
+                  {incidents.length === 0 && (
+                    <tr>
+                      <td colSpan={5} className="px-4 py-6 text-center text-[#94A3B8]">
+                        No classified incidents match this selection.
+                      </td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
             </div>

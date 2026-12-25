@@ -19,7 +19,16 @@ import { StatusBadge, TyrePill } from "../components/StatusBadge";
 import { useApex } from "../state/ApexContext";
 import "./LivePitWall.css";
 
-type WsStatus = "DISCONNECTED" | "CONNECTED" | "ERROR";
+type WsStatus = "DISCONNECTED" | "RECONNECTING" | "CONNECTED" | "ERROR";
+
+export function getReconnectDelayMs(attempt: number): number {
+  const safeAttempt = Number.isFinite(attempt) ? Math.max(0, Math.floor(attempt)) : 0;
+  return Math.min(8000, 1000 * Math.pow(2, safeAttempt));
+}
+
+export function isStreamActive(s: any): boolean {
+  return Boolean(s && (s.active || (s.mode && s.mode !== "IDLE")));
+}
 
 interface ParsedError {
   message: string;
@@ -478,6 +487,21 @@ export const LivePitWall: React.FC = () => {
 
   const wsRef = useRef<WebSocket | null>(null);
   const connectionRequestRef = useRef<AbortController | null>(null);
+  const controlAbortRef = useRef<AbortController | null>(null);
+  const controlReqIdRef = useRef(0);
+  const detectAbortRef = useRef<AbortController | null>(null);
+  const detectReqIdRef = useRef(0);
+  const reconnectTimerRef = useRef<number | null>(null);
+  const reconnectAttemptRef = useRef(0);
+  const unmountedRef = useRef(false);
+  const hasActiveStreamRef = useRef(false);
+
+  const clearReconnectTimer = useCallback(() => {
+    if (reconnectTimerRef.current !== null) {
+      window.clearTimeout(reconnectTimerRef.current);
+      reconnectTimerRef.current = null;
+    }
+  }, []);
 
   const syncFaultsFromState = useCallback((s: any) => {
     const fi = s?.provider_health?.fault_injection;
@@ -487,21 +511,109 @@ export const LivePitWall: React.FC = () => {
     if (fi) {
       setFaultDup((fi.duplicate_rate || 0) > 0 || (fi.out_of_order_rate || 0) > 0);
     }
+    const serverSpeed = s?.provider_health?.speed_multiplier ?? s?.session?.speed_multiplier;
+    if (typeof serverSpeed === "number" && Number.isFinite(serverSpeed)) {
+      setSpeedMult(serverSpeed);
+    }
   }, []);
 
+  const closeCurrentWs = useCallback(() => {
+    clearReconnectTimer();
+    const previous = wsRef.current;
+    wsRef.current = null;
+    previous?.close();
+  }, [clearReconnectTimer]);
+
+  const connectWs = useCallback(() => {
+    if (unmountedRef.current) return;
+    closeCurrentWs();
+    setWsStatus((prev) => (prev === "RECONNECTING" ? prev : "DISCONNECTED"));
+    try {
+      const ws = new WebSocket(getLiveWsUrl());
+      wsRef.current = ws;
+      ws.onopen = () => {
+        if (wsRef.current !== ws || unmountedRef.current) return;
+        reconnectAttemptRef.current = 0;
+        clearReconnectTimer();
+        setWsStatus("CONNECTED");
+        setError(null);
+      };
+      ws.onmessage = (ev) => {
+        if (wsRef.current !== ws || unmountedRef.current) return;
+        try {
+          const msg = JSON.parse(ev.data);
+          if (isStreamActive(msg)) {
+            hasActiveStreamRef.current = true;
+            setLiveState(msg);
+            syncFaultsFromState(msg);
+          } else if (msg?.mode === "IDLE") {
+            hasActiveStreamRef.current = false;
+            clearReconnectTimer();
+            setLiveState(null);
+          }
+        } catch {
+          // Ignore malformed frame
+        }
+      };
+      ws.onerror = () => {
+        if (wsRef.current !== ws || unmountedRef.current) return;
+        setWsStatus("ERROR");
+        setError({ message: "Live WebSocket connection error. Stream updates paused.", code: "ws_error", status: null });
+      };
+      ws.onclose = () => {
+        if (wsRef.current !== ws) return;
+        wsRef.current = null;
+        if (unmountedRef.current || !hasActiveStreamRef.current) {
+          setWsStatus((prev) => (prev === "ERROR" ? prev : "DISCONNECTED"));
+          return;
+        }
+        const delay = getReconnectDelayMs(reconnectAttemptRef.current);
+        reconnectAttemptRef.current += 1;
+        setWsStatus("RECONNECTING");
+        clearReconnectTimer();
+        reconnectTimerRef.current = window.setTimeout(() => {
+          reconnectTimerRef.current = null;
+          if (!unmountedRef.current && hasActiveStreamRef.current) {
+            connectWs();
+          }
+        }, delay);
+      };
+    } catch (e: any) {
+      setWsStatus("ERROR");
+      setError({ message: e?.message || "Unable to open WebSocket stream", code: "ws_init", status: null });
+    }
+  }, [clearReconnectTimer, closeCurrentWs, syncFaultsFromState]);
+
+  const handleManualReconnect = useCallback(() => {
+    reconnectAttemptRef.current = 0;
+    setError(null);
+    connectWs();
+  }, [connectWs]);
+
   useEffect(() => {
+    unmountedRef.current = false;
     const ctrl = new AbortController();
     apiGet("/live/detect", ctrl.signal).then(setDetectInfo).catch(() => {});
     apiGet("/live/state?tick=false", ctrl.signal)
       .then((s) => {
-        if (s && s.mode !== "IDLE") {
+        if (ctrl.signal.aborted || unmountedRef.current) return;
+        if (isStreamActive(s)) {
+          hasActiveStreamRef.current = true;
           setLiveState(s);
           syncFaultsFromState(s);
+          connectWs();
         }
       })
       .catch(() => {});
-    return () => ctrl.abort();
-  }, [syncFaultsFromState]);
+    return () => {
+      unmountedRef.current = true;
+      ctrl.abort();
+      connectionRequestRef.current?.abort();
+      controlAbortRef.current?.abort();
+      detectAbortRef.current?.abort();
+      closeCurrentWs();
+    };
+  }, [closeCurrentWs, connectWs, syncFaultsFromState]);
 
   const candidates = useMemo(
     () => (telemetryRaces.length > 0 ? telemetryRaces : races.filter((r) => r.lap_rows > 0)),
@@ -514,89 +626,58 @@ export const LivePitWall: React.FC = () => {
     }
   }, [candidates, emulRace]);
 
-  const connectWs = useCallback(() => {
-    const previous = wsRef.current;
-    wsRef.current = null;
-    previous?.close();
-    setWsStatus("DISCONNECTED");
-    try {
-      const ws = new WebSocket(getLiveWsUrl());
-      wsRef.current = ws;
-      ws.onopen = () => {
-        if (wsRef.current !== ws) return;
-        setWsStatus("CONNECTED");
-        setError(null);
-      };
-      ws.onmessage = (ev) => {
-        if (wsRef.current !== ws) return;
-        try {
-          const msg = JSON.parse(ev.data);
-          if (msg.active) {
-            setLiveState(msg);
-            syncFaultsFromState(msg);
-          } else if (msg.mode === "IDLE") {
-            setLiveState(null);
-          }
-        } catch {
-          // Ignore malformed frame
-        }
-      };
-      ws.onerror = () => {
-        if (wsRef.current !== ws) return;
-        setWsStatus("ERROR");
-        setError({ message: "Live WebSocket connection error. Stream updates paused.", code: "ws_error", status: null });
-      };
-      ws.onclose = () => {
-        if (wsRef.current !== ws) return;
-        wsRef.current = null;
-        setWsStatus((prev) => (prev === "ERROR" ? prev : "DISCONNECTED"));
-      };
-    } catch (e: any) {
-      setWsStatus("ERROR");
-      setError({ message: e?.message || "Unable to open WebSocket stream", code: "ws_init", status: null });
-    }
-  }, [syncFaultsFromState]);
-
-  useEffect(() => {
-    return () => {
-      connectionRequestRef.current?.abort();
-      const socket = wsRef.current;
-      wsRef.current = null;
-      socket?.close();
-    };
-  }, []);
-
   const startStream = useCallback(
     (path: string, payload: unknown, failureMessage: string) => {
       connectionRequestRef.current?.abort();
+      controlAbortRef.current?.abort();
+      closeCurrentWs();
+      reconnectAttemptRef.current = 0;
+      setWsStatus("DISCONNECTED");
       const ctrl = new AbortController();
       connectionRequestRef.current = ctrl;
       setError(null);
       setConnecting(true);
       apiPost(path, payload, ctrl.signal)
         .then((st) => {
-          if (ctrl.signal.aborted) return;
+          if (ctrl.signal.aborted || unmountedRef.current) return;
+          hasActiveStreamRef.current = isStreamActive(st);
           setLiveState(st);
           syncFaultsFromState(st);
           connectWs();
         })
         .catch((e) => {
-          if (!ctrl.signal.aborted) setError(parseApiErrorMessage(e, failureMessage));
+          if (!ctrl.signal.aborted && !unmountedRef.current) {
+            setError(parseApiErrorMessage(e, failureMessage));
+          }
         })
         .finally(() => {
-          if (!ctrl.signal.aborted) setConnecting(false);
+          if (!ctrl.signal.aborted && !unmountedRef.current) setConnecting(false);
         });
     },
-    [connectWs, syncFaultsFromState],
+    [closeCurrentWs, connectWs, syncFaultsFromState],
   );
 
   const checkOnlineSessions = useCallback(() => {
+    detectAbortRef.current?.abort();
+    const ctrl = new AbortController();
+    detectAbortRef.current = ctrl;
+    const reqId = ++detectReqIdRef.current;
     setCheckingOnline(true);
     setError(null);
-    apiGet("/live/detect?check_online=true")
-      .then(setDetectInfo)
-      .catch((e) => setError(parseApiErrorMessage(e, "Failed to check OpenF1 session availability")))
-      .finally(() => setCheckingOnline(false));
+    apiGet("/live/detect?check_online=true", ctrl.signal)
+      .then((res) => {
+        if (ctrl.signal.aborted || reqId !== detectReqIdRef.current || unmountedRef.current) return;
+        setDetectInfo(res);
+      })
+      .catch((e) => {
+        if (ctrl.signal.aborted || reqId !== detectReqIdRef.current || unmountedRef.current || e?.name === "AbortError") {
+          return;
+        }
+        setError(parseApiErrorMessage(e, "Failed to check OpenF1 session availability"));
+      })
+      .finally(() => {
+        if (reqId === detectReqIdRef.current && !unmountedRef.current) setCheckingOnline(false);
+      });
   }, []);
 
   const startEmulator = useCallback(() => {
@@ -615,17 +696,28 @@ export const LivePitWall: React.FC = () => {
 
   const controlEmulator = useCallback(
     (payload: Record<string, unknown>) => {
+      controlAbortRef.current?.abort();
+      const ctrl = new AbortController();
+      controlAbortRef.current = ctrl;
+      const reqId = ++controlReqIdRef.current;
       setError(null);
-      apiPost("/live/emulator/control", payload)
+      apiPost("/live/emulator/control", payload, ctrl.signal)
         .then((st) => {
+          if (ctrl.signal.aborted || reqId !== controlReqIdRef.current || unmountedRef.current) return;
           if (st && st.active !== false) {
+            hasActiveStreamRef.current = isStreamActive(st);
             setLiveState(st);
             syncFaultsFromState(st);
           } else if (st?.reason) {
             setError({ message: st.reason, code: null, status: null });
           }
         })
-        .catch((e) => setError(parseApiErrorMessage(e, "Emulator control request failed")));
+        .catch((e) => {
+          if (ctrl.signal.aborted || reqId !== controlReqIdRef.current || unmountedRef.current || e?.name === "AbortError") {
+            return;
+          }
+          setError(parseApiErrorMessage(e, "Emulator control request failed"));
+        });
     },
     [syncFaultsFromState],
   );
@@ -705,7 +797,19 @@ export const LivePitWall: React.FC = () => {
             />
             {liveState && <StatusBadge status={streamStatus.healthBadge} label={streamStatus.healthLabel} />}
             {wsStatus === "CONNECTED" && <StatusBadge status="VALIDATED" label="WS" />}
+            {liveState && wsStatus === "RECONNECTING" && <StatusBadge status="INTERPOLATED" label="RECONNECTING" />}
+            {liveState && wsStatus === "DISCONNECTED" && <StatusBadge status="UNAVAILABLE" label="DISCONNECTED" />}
             {wsStatus === "ERROR" && <StatusBadge status="UNAVAILABLE" label="WS ERROR" />}
+            {liveState && wsStatus !== "CONNECTED" && (
+              <button
+                type="button"
+                onClick={handleManualReconnect}
+                className="lpw-btn px-2 py-0.5 rounded bg-[#141920] border border-[#2C3746] hover:border-[#00D2BE] text-[10px] font-mono-num text-[#00D2BE] inline-flex items-center gap-1"
+              >
+                <RefreshCw className="w-2.5 h-2.5" />
+                Reconnect
+              </button>
+            )}
           </div>
 
           <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#EDF2F7] mt-2">
@@ -751,8 +855,11 @@ export const LivePitWall: React.FC = () => {
             value={speedMult}
             onChange={(e) => {
               const sp = Number(e.target.value);
-              setSpeedMult(sp);
-              if (streamStatus.isEmulated) controlEmulator({ action: "set_speed", speed_multiplier: sp });
+              if (streamStatus.isEmulated) {
+                controlEmulator({ action: "set_speed", speed_multiplier: sp });
+              } else {
+                setSpeedMult(sp);
+              }
             }}
             className="bg-[#080A0D] border border-[#1E2631] rounded px-2 py-1.5 text-xs font-mono-num"
           >
@@ -877,7 +984,6 @@ export const LivePitWall: React.FC = () => {
                 type="button"
                 onClick={() => {
                   const next = !faultOutage;
-                  setFaultOutage(next);
                   controlEmulator({ action: "fault_inject", outage_active: next });
                 }}
                 className={`lpw-btn px-2.5 py-1 rounded border inline-flex items-center gap-1 ${
@@ -892,7 +998,6 @@ export const LivePitWall: React.FC = () => {
                 type="button"
                 onClick={() => {
                   const next = !faultDup;
-                  setFaultDup(next);
                   controlEmulator({
                     action: "fault_inject",
                     duplicate_rate: next ? 0.25 : 0.0,

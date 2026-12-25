@@ -132,7 +132,12 @@ export const OvertakeAutopsyStudio: React.FC = () => {
                 </div>
                 <div className="flex items-center justify-between mt-1 text-[11px] font-mono-num text-[#94A3B8]">
                   <span>Lap {o.lap_number} · Corner {o.completion_corner ?? "--"}</span>
-                  <span>Conf {(o.confidence * 100).toFixed(0)}%</span>
+                  <span>
+                    Conf{" "}
+                    {o.confidence != null && Number.isFinite(Number(o.confidence))
+                      ? `${(Number(o.confidence) * 100).toFixed(0)}%`
+                      : "--"}
+                  </span>
                 </div>
               </button>
             ))}
@@ -157,7 +162,14 @@ export const OvertakeAutopsyStudio: React.FC = () => {
                     </h2>
                   </div>
                   <div className="flex items-center gap-2">
-                    <StatusBadge status={ov.is_genuine_on_track ? "OBSERVED" : "INTERPOLATED"} label={`${ov.event_class} · ${(ov.confidence * 100).toFixed(0)}%`} />
+                    <StatusBadge
+                      status={ov.is_genuine_on_track ? "OBSERVED" : "INTERPOLATED"}
+                      label={`${ov.event_class} · ${
+                        ov.confidence != null && Number.isFinite(Number(ov.confidence))
+                          ? `${(Number(ov.confidence) * 100).toFixed(0)}%`
+                          : "--"
+                      }`}
+                    />
                     <button
                       onClick={() => nav("/replay")}
                       className="px-2 py-0.5 rounded bg-[#141920] border border-[#2C3746] hover:border-[#00D2BE] text-[11px] font-mono-num inline-flex items-center gap-1"

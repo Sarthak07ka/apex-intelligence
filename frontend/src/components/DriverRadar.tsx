@@ -2,14 +2,14 @@ import React from "react";
 import type { DriverProfile } from "../types/apex";
 
 const AXES: Array<{ key: keyof DriverProfile; label: string; transform?: (v: any) => number }> = [
-  { key: "race_pace_z", label: "Race Pace", transform: (v) => Math.max(0.05, Math.min(0.98, 0.5 + (v || 0) * 0.25)) },
-  { key: "qualifying_pace_z", label: "Quali Pace", transform: (v) => Math.max(0.05, Math.min(0.98, 0.5 + (v || 0) * 0.25)) },
+  { key: "race_pace_z", label: "Race Pace", transform: (v) => (v != null && Number.isFinite(Number(v)) ? Math.max(0.05, Math.min(0.98, 0.5 + Number(v) * 0.25)) : 0.5) },
+  { key: "qualifying_pace_z", label: "Quali Pace", transform: (v) => (v != null && Number.isFinite(Number(v)) ? Math.max(0.05, Math.min(0.98, 0.5 + Number(v) * 0.25)) : 0.5) },
   { key: "consistency_score", label: "Consistency" },
   { key: "braking_score", label: "Braking" },
   { key: "high_speed_corner_score", label: "High-Spd" },
   { key: "traction_exit_score", label: "Traction/Exit" },
   { key: "tyre_management_score", label: "Tyre Mgmt" },
-  { key: "defensive_retention_rate", label: "Defence", transform: (v) => (v === null || v === undefined ? 0.5 : v) },
+  { key: "defensive_retention_rate", label: "Defence", transform: (v) => (v != null && Number.isFinite(Number(v)) ? Number(v) : 0.5) },
 ];
 
 const COLORS = ["#00D2BE", "#F59E0B", "#38BDF8"];
@@ -62,7 +62,8 @@ export const DriverRadar: React.FC<{ drivers: DriverProfile[] }> = ({ drivers })
           const col = COLORS[di % COLORS.length];
           const polyPts = AXES.map((ax, i) => {
             const raw = drv[ax.key];
-            const val = ax.transform ? ax.transform(raw) : Number(raw ?? 0.5);
+            const rawVal = ax.transform ? ax.transform(raw) : Number(raw ?? 0.5);
+            const val = Number.isFinite(rawVal) ? rawVal : 0.5;
             return pt(i, Math.max(0.05, Math.min(1, val))).join(",");
           }).join(" ");
           return (
@@ -74,11 +75,11 @@ export const DriverRadar: React.FC<{ drivers: DriverProfile[] }> = ({ drivers })
       </svg>
       <div className="flex flex-wrap justify-center gap-3 mt-1 text-[11px] font-mono-num">
         {drivers.slice(0, 3).map((d, di) => (
-          <span key={d.driver_code} className="inline-flex items-center gap-1.5">
+          <span key={`${d.season}-${d.driver_code}`} className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: COLORS[di % COLORS.length] }} />
             <span className="text-[#EDF2F7] font-semibold">{d.driver_code}</span>
             <span className="text-[#64748B]">
-              ±{d.uncertainty_radius != null ? Number(d.uncertainty_radius).toFixed(2) : "--"}
+              ±{d.uncertainty_radius != null && Number.isFinite(Number(d.uncertainty_radius)) ? Number(d.uncertainty_radius).toFixed(2) : "--"}
             </span>
           </span>
         ))}

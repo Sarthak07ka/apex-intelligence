@@ -1,11 +1,12 @@
 from __future__ import annotations
 
+import math
 from typing import Any, Dict, List, Optional
 
 import numpy as np
 import pandas as pd
 
-from apex.db.duck_store import DuckStore
+from apex.db.duck_store import DuckStore, validate_session_code
 from apex.db.sqlite_store import SQLiteStore
 from apex.processing.interpolation import bounded_interp
 
@@ -18,6 +19,7 @@ class RaceReconstructionEngine:
         self.duck = duck or DuckStore()
 
     def get_race_timeline_summary(self, season: int, round_number: int, session_code: str = "R") -> Dict[str, Any]:
+        session_code = validate_session_code(session_code)
         races = self.duck.query(
             "SELECT * FROM races WHERE season=? AND round_number=?", [season, round_number]
         )
@@ -81,6 +83,9 @@ class RaceReconstructionEngine:
         self, season: int, round_number: int, t_s: float, session_code: str = "R"
     ) -> Dict[str, Any]:
         """Reconstructs exact multi-driver race state at arbitrary timestamp t_s."""
+        session_code = validate_session_code(session_code)
+        if not math.isfinite(t_s) or t_s < 0.0:
+            raise ValueError("t_s must be a finite non-negative number.")
         # Find active lap row for each driver at t_s
         laps_df = self.duck.query_df(
             """
@@ -215,6 +220,11 @@ class RaceReconstructionEngine:
         session_code: str = "R",
     ) -> Dict[str, Any]:
         """Returns windowed, downsampled replay frames for smooth frontend playback without full DB transfer."""
+        session_code = validate_session_code(session_code)
+        if not all(math.isfinite(v) for v in (start_s, end_s, step_s)):
+            raise ValueError("start_s, end_s, and step_s must be finite numbers.")
+        if start_s < 0.0 or end_s < start_s or step_s <= 0.0:
+            raise ValueError("Replay parameters must satisfy 0 <= start_s <= end_s and step_s > 0.")
         end_s = min(end_s, start_s + 600.0)  # Cap single chunk to 10 minutes of race time
         step_s = max(0.25, min(5.0, step_s))
 

@@ -16,7 +16,7 @@ these contracts reserve clean drop-in slots for independently verified Gemini V4
 """
 
 from typing import Any, Dict, List, Literal, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 CONTRACT_SCHEMA_VERSION = "2026.12.v3-prep"
 
@@ -54,6 +54,12 @@ class PredictionEnvelope(BaseModel):
     abstained: bool = False
     abstention_reason: Optional[str] = None
 
+    @model_validator(mode="after")
+    def validate_abstention_reason(self) -> "PredictionEnvelope":
+        if self.abstained and not (self.abstention_reason and self.abstention_reason.strip()):
+            raise ValueError("abstained=True requires a non-empty abstention_reason")
+        return self
+
 
 class PredictiveIntelligenceContract(BaseModel):
     envelope: PredictionEnvelope
@@ -66,6 +72,18 @@ class PredictiveIntelligenceContract(BaseModel):
     probability: Optional[float] = None
     horizon: str
     feature_completeness: float = Field(ge=0.0, le=1.0)
+
+    @model_validator(mode="after")
+    def validate_abstention_consistency(self) -> "PredictiveIntelligenceContract":
+        if self.envelope.abstained:
+            if not (self.envelope.abstention_reason and self.envelope.abstention_reason.strip()):
+                raise ValueError("abstained=True requires a non-empty envelope.abstention_reason")
+            if self.point_estimate is not None or self.probability is not None:
+                raise ValueError("abstained=True forbids point_estimate and probability")
+        else:
+            if self.point_estimate is None and self.probability is None:
+                raise ValueError("abstained=False requires at least one of point_estimate or probability")
+        return self
 
 
 class OvertakeAutopsyContract(BaseModel):

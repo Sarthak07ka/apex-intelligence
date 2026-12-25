@@ -4,7 +4,10 @@ services:
       context: .
       dockerfile: Dockerfile.backend
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
+    environment:
+      APEX_DATA_DIR: ${APEX_DATA_DIR:-/app/data/engineering}
+      APEX_REGISTRY_DIR: ${APEX_REGISTRY_DIR:-/app/registry}
     volumes:
       - ./data:/app/data
       - ./registry:/app/registry
@@ -12,12 +15,19 @@ services:
       - path: .env.example
       - path: .env
         required: false
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3).read()"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
 
   frontend:
     build:
       context: .
       dockerfile: Dockerfile.frontend
     ports:
-      - "5173:80"
+      - "127.0.0.1:5173:80"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy

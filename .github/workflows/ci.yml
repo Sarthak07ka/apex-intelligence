@@ -26,13 +26,18 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: pip install -r backend/requirements.txt
       - run: pytest backend/tests -q
+      - run: python backend/scripts/conformance_runner.py
       - run: npm ci
         working-directory: frontend
       - run: npm test
         working-directory: frontend
       - run: npm run build
         working-directory: frontend
-      - run: docker compose up --build -d
+      - name: Prepare non-root data directories for Docker stack
+        run: |
+          mkdir -p data/engineering registry
+          sudo chown -R 1000:1000 data registry
+      - run: docker compose up --build -d --wait
       - name: Check the deployed API and direct route
         run: |
           curl -fsS --retry 15 --retry-all-errors --retry-delay 2 http://localhost:5173/api/v1/health

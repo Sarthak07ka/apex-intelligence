@@ -22,6 +22,7 @@ import pandas as pd
 from fastapi import APIRouter, HTTPException, Query
 
 from apex.config import settings
+from apex.db.duck_store import validate_session_code
 
 router = APIRouter(prefix="/api/v1/telemetry/counterfactual", tags=["telemetry-counterfactual"])
 
@@ -96,8 +97,11 @@ def _rounded(value: Optional[float], digits: int = 3) -> Optional[float]:
 
 def _resolve_telemetry_path(season: int, round_number: int, session_code: str) -> Optional[Path]:
     """Resolve only through settings.parquet_dir; never creates files or directories."""
-    rel = Path(f"telemetry/season={season}/round={round_number}/{session_code}.parquet")
-    path = settings.parquet_dir / rel
+    code = validate_session_code(session_code)
+    telemetry_root = (settings.parquet_dir / "telemetry").resolve()
+    path = (telemetry_root / f"season={int(season)}" / f"round={int(round_number)}" / f"{code}.parquet").resolve()
+    if not path.is_relative_to(telemetry_root):
+        raise ValueError(f"Telemetry path escapes telemetry root for session_code={session_code!r}")
     return path if path.is_file() else None
 
 
@@ -738,11 +742,11 @@ def build_counterfactual(
 def get_telemetry_counterfactual(
     driver: str = Query("LEC", min_length=3, max_length=3, pattern=r"^[A-Za-z]{3}$", description="Three-letter driver code; default is LEC."),
     baseline_lap: Optional[int] = Query(None, ge=1, le=100, description="Clean baseline lap; omit to use the driver's fastest eligible lap."),
-    start_fraction: Optional[float] = Query(None, ge=0.0, le=1.0, description="Start of the bounded window as a fraction of each lap's recorded distance span. Supply together with end_fraction."),
-    end_fraction: Optional[float] = Query(None, gt=0.0, le=1.0, description="End of the bounded window as a fraction of each lap's recorded distance span. Supply together with start_fraction; must exceed start_fraction."),
-    corner_number: Optional[int] = Query(None, ge=1, le=30, description="Optional selected-corner number used only for labels and provenance when explicit bounds are supplied."),
+    start_fraction: Optional[float] = Query(None, ge=0.0, le=1.0, allow_inf_nan=False, description="Start of the bounded window as a fraction of each lap's recorded distance span. Supply together with end_fraction."),
+    end_fraction: Optional[float] = Query(None, gt=0.0, le=1.0, allow_inf_nan=False, description="End of the bounded window as a fraction of each lap's recorded distance span. Supply together with start_fraction; must exceed start_fraction."),
+    corner_number: Optional[int] = Query(None, ge=1, le=50, description="Optional selected-corner number used only for labels and provenance when explicit bounds are supplied."),
     sector: Optional[str] = Query(None, pattern=r"^sector_[123]$", description="Legacy distance-third preset, used only when start_fraction/end_fraction are omitted. Default with no bounds is the bounded Turn 3 corner window."),
-    match_tolerance_kmh: float = Query(DEFAULT_MATCH_TOLERANCE_KMH, ge=0.5, le=15.0, description="Maximum absolute boundary-speed mismatch at both window ends."),
+    match_tolerance_kmh: float = Query(DEFAULT_MATCH_TOLERANCE_KMH, ge=0.5, le=15.0, allow_inf_nan=False, description="Maximum absolute boundary-speed mismatch at both window ends."),
 ) -> Dict[str, Any]:
     """Observed 2022 Silverstone window-transplant counterfactual with explicit uncertainty.
 

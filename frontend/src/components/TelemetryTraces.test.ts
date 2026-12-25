@@ -21,4 +21,16 @@ describe("TelemetryTraces buildSegmentedPath", () => {
     );
     expect(path).toBe("");
   });
+
+  it("safely returns empty string for nullish trace arrays and breaks on non-finite coordinates", () => {
+    expect(buildSegmentedPath(null, [1, 2], (d) => d, (v) => v)).toBe("");
+    expect(buildSegmentedPath([0, 100], null, (d) => d, (v) => v)).toBe("");
+    const path = buildSegmentedPath(
+      [0, 100, 200],
+      [10, 20, 30],
+      (d) => (d === 100 ? Number.NaN : d),
+      (v) => v
+    );
+    expect(path).toBe("M0.0,10.0 M200.0,30.0");
+  });
 });

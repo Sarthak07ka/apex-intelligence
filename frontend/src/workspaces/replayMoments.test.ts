@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  clampInitialReplayStart,
   filterMoments,
   formatDelta,
   formatEventTime,
@@ -72,5 +73,14 @@ describe("replayMoments helpers", () => {
       "Motive: Recorded penalty (recorded)"
     );
     expect(motiveLabel(null)).toBe("Motive: Unknown (not inferred)");
+  });
+
+  it("clamps initial replay start inside [min_time_s, max(min_time_s, max_time_s - 60)]", () => {
+    expect(clampInitialReplayStart(100, 5000, 420)).toBe(420);
+    expect(clampInitialReplayStart(100, 5000, 10)).toBe(100);
+    expect(clampInitialReplayStart(100, 140, 310)).toBe(100);
+    expect(clampInitialReplayStart(100, 220, 310)).toBe(160);
+    expect(clampInitialReplayStart(null, 100, 210)).toBe(40);
+    expect(clampInitialReplayStart(50, null, Number.NaN)).toBe(50);
   });
 });

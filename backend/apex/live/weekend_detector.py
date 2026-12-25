@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 
+from apex.acquisition.manifest import RetryPolicy
 from apex.acquisition.openf1_client import OpenF1Client
 from apex.db.duck_store import DuckStore
 from apex.live.providers import SESSION_LIVE, evaluate_session_phase
@@ -41,7 +42,10 @@ class WeekendDetector:
         live_session = None
         online_error = None
         if check_online:
-            client = OpenF1Client(timeout_s=5.0)
+            client = OpenF1Client(
+                timeout_s=4.0,
+                retry_policy=RetryPolicy(max_attempts=2, base_delay_s=0.5, max_delay_s=2.0),
+            )
             try:
                 latest = client.fetch_latest_session()
                 if latest:
