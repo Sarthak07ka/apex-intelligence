@@ -71,7 +71,7 @@ class ResearchPublicationEngine:
         enc = self.duck.query_df(
             """
             SELECT encounter_id, season, round_number, attacker, defender,
-                   tyre_age_delta, entry_gap_s, converted, defended
+                   tyre_age_delta, entry_gap_s, converted, defended, event_class
             FROM competitive_encounters
             """
         )
@@ -82,8 +82,22 @@ class ResearchPublicationEngine:
                 len(enc),
             )
 
-        fresh = enc[enc["tyre_age_delta"] >= 5]
-        even = enc[(enc["tyre_age_delta"] > -5) & (enc["tyre_age_delta"] < 5)]
+        # Separate resolved on-track battles from censored outcomes (INTERRUPTED_PIT / RACE_END_OR_DNF)
+        is_censored = enc["event_class"].isin(["INTERRUPTED_PIT", "RACE_END_OR_DNF"]) | (
+            (~enc["converted"].fillna(False).astype(bool)) & (~enc["defended"].fillna(False).astype(bool))
+        )
+        censored_counts = enc.loc[is_censored, "event_class"].fillna("CENSORED").value_counts().to_dict()
+        enc_res = enc[~is_censored].copy()
+        n_censored = int(is_censored.sum())
+        if len(enc_res) < 10:
+            return self._insufficient_finding(
+                "RES-001", "Tyre Freshness vs Opportunity Conversion", "OVERTAKING",
+                "Does a >=5-lap tyre freshness advantage significantly increase encounter conversion rate?",
+                len(enc_res),
+            )
+
+        fresh = enc_res[enc_res["tyre_age_delta"] >= 5]
+        even = enc_res[(enc_res["tyre_age_delta"] > -5) & (enc_res["tyre_age_delta"] < 5)]
         n_f, k_f = len(fresh), int(fresh["converted"].sum()) if not fresh.empty else 0
         n_e, k_e = len(even), int(even["converted"].sum()) if not even.empty else 0
 
@@ -94,7 +108,7 @@ class ResearchPublicationEngine:
 
         # Race-clustered blocked permutation test (accounts for within-race dependence!)
         race_diffs = []
-        for _, grp in enc.groupby(["season", "round_number"]):
+        for _, grp in enc_res.groupby(["season", "round_number"]):
             gf = grp[grp["tyre_age_delta"] >= 5]
             ge = grp[(grp["tyre_age_delta"] > -5) & (grp["tyre_age_delta"] < 5)]
             if len(gf) >= 2 and len(ge) >= 2:
@@ -120,10 +134,15 @@ class ResearchPublicationEngine:
 
         sig = pval is not None and pval < 0.05 and n_f >= 10
         status = "VALIDATED" if sig else "INCONCLUSIVE_OR_NEGATIVE"
+        censored_label = ", ".join(
+            f"{int(v):,} { {'INTERRUPTED_PIT': 'pit-interrupted', 'RACE_END_OR_DNF': 'race-end/DNF'}.get(str(k), str(k).lower().replace('_', ' ')) }"
+            for k, v in censored_counts.items()
+        )
         summary = (
-            f"Across {len(enc)} discrete competitive encounters, attackers with >=5 laps fresher tyres converted "
-            f"{r_f*100:.1f}% (n={n_f}, 95% CI [{ci_f[0]*100:.1f}%, {ci_f[1]*100:.1f}%]) vs "
-            f"{r_e*100:.1f}% on comparable-age tyres (n={n_e}, 95% CI [{ci_e[0]*100:.1f}%, {ci_e[1]*100:.1f}%]). "
+            f"Across {len(enc_res):,} resolved on-track battles ({n_censored:,} excluded: {censored_label}), "
+            f"attackers with >=5 laps fresher tyres converted "
+            f"{r_f*100:.1f}% (n={n_f:,}, 95% CI [{ci_f[0]*100:.1f}%, {ci_f[1]*100:.1f}%]) vs "
+            f"{r_e*100:.1f}% on comparable-age tyres (n={n_e:,}, 95% CI [{ci_e[0]*100:.1f}%, {ci_e[1]*100:.1f}%]). "
             f"Race-clustered permutation p={pval} (within-race mean lift {mean_race_lift or round((r_f-r_e)*100,1):+.1f} pp)."
         )
         return {
@@ -132,9 +151,9 @@ class ResearchPublicationEngine:
             "category": "OVERTAKING",
             "question": "Does a >=5-lap tyre freshness advantage significantly increase encounter conversion probability after race-clustering adjustment?",
             "executive_summary": summary,
-            "methodology": "Two-proportion stratification of non-pit encounters (<=2.2s gap) with Wilson 95% CIs and race-blocked paired sign-flip permutation testing (B=1999) controlling within-race correlation.",
-            "dataset_scope": f"{int(enc['season'].nunique())} seasons, {len(enc[['season','round_number']].drop_duplicates())} races",
-            "sample_size": int(len(enc)),
+            "methodology": "Two-proportion stratification of resolved non-pit encounters (<=2.2s gap; censored pit/race-end rows reported separately) with Wilson 95% CIs and race-blocked paired sign-flip permutation testing (B=1999) controlling within-race correlation.",
+            "dataset_scope": f"{int(enc_res['season'].nunique())} seasons, {len(enc_res[['season','round_number']].drop_duplicates())} races",
+            "sample_size": int(len(enc_res)),
             "statistical_assumptions": "Race-level cluster pairing controls shared SC/weather/track correlation across encounters within the same GP; residual confounding with fast car pace remains.",
             "results": {
                 "fresh_tyre_conversion": r_f,
@@ -145,9 +164,12 @@ class ResearchPublicationEngine:
                 "p_value": pval,
                 "n_fresh": n_f,
                 "n_even": n_e,
+                "resolved_encounters": int(len(enc_res)),
+                "censored_encounters": n_censored,
+                "censored_breakdown": {str(k): int(v) for k, v in censored_counts.items()},
             },
             "uncertainty": {"fresh_ci95": ci_f, "even_ci95": ci_e, "cluster_permutation_p": cluster_p},
-            "supporting_evidence": enc.head(8)[["encounter_id", "season", "round_number", "attacker", "defender", "tyre_age_delta", "converted"]].to_dict(orient="records"),
+            "supporting_evidence": enc_res.head(8)[["encounter_id", "season", "round_number", "attacker", "defender", "tyre_age_delta", "converted"]].to_dict(orient="records"),
             "alternative_explanations": "Faster cars often pit onto fresh tyres cleanly, confounding pure tyre freshness with intrinsic chassis pace.",
             "limitations": "Does not separately stratify compound hardness steps (e.g. fresh Hard vs used Medium).",
             "practical_implications": "Strategy offsets >=5 laps significantly improve encounter conversion after controlling for race-level clustering.",
@@ -168,7 +190,7 @@ class ResearchPublicationEngine:
         if ov.empty or len(ov) < 12:
             return self._insufficient_finding(
                 "RES-002", "Cross-Corner Overtaking Opportunity Attribution", "CIRCUITS",
-                "From observed gap-evolution telemetry (non-circular), how often do genuine passes originate upstream vs at the completion corner?",
+                "From observed gap-evolution telemetry (non-circular), how often do genuine passes originate at a different corner versus the completion corner?",
                 len(ov),
             )
 
@@ -182,14 +204,13 @@ class ResearchPublicationEngine:
         race_shares = ov.groupby(["season", "round_number"])["is_indirect"].mean().to_numpy(dtype=float)
         if len(race_shares) >= 4:
             _, cluster_p = stats.ttest_1samp(race_shares, 0.5)
-            cluster_p = max(1e-6, round(float(cluster_p), 6))
+            cluster_p = max(1e-6, round(float(cluster_p), 6)) if np.isfinite(cluster_p) else None
             cluster_se = round(float(np.std(race_shares, ddof=1) / math.sqrt(len(race_shares))), 4)
         else:
             cluster_p = None
             cluster_se = None
         # Test against null H0: equal 50/50 split between same-corner vs upstream origin
         binom_p = max(1e-6, round(float(stats.binomtest(diff_corner, len(ov), p=0.5).pvalue), 6))
-        p_report = cluster_p if cluster_p is not None else binom_p
         top_pairs = (
             ov[ov["origin_corner"] != ov["completion_corner"]]
             .groupby(["circuit_id", "origin_corner", "completion_corner"])
@@ -199,30 +220,32 @@ class ResearchPublicationEngine:
             .head(8)
             .to_dict(orient="records")
         )
-        status = "VALIDATED" if (len(ov) >= 20 and p_report < 0.05) else "PRELIMINARY"
+        status = "VALIDATED" if len(ov) >= 20 and cluster_p is not None and cluster_p < 0.05 else "PRELIMINARY"
         return {
             "finding_id": "RES-002",
             "title": "Non-Circular Cross-Corner Opportunity Origination vs Pass Completion",
             "category": "CIRCUITS",
-            "question": "When closing onset is detected directly from gap-evolution telemetry, how often do passes originate upstream vs at the completion corner?",
+            "question": "When closing onset is detected directly from gap-evolution telemetry, how often do passes originate at a different corner versus the completion corner?",
             "executive_summary": (
                 f"Across {len(ov)} passes with telemetry-detected closing onset ({unresolved_origin} excluded due to short lookback), "
-                f"{diff_corner} ({share_indirect*100:.1f}%, Wilson 95% CI [{ci[0]*100:.1f}%, {ci[1]*100:.1f}%]) originated at an upstream corner while "
-                f"{same_corner} ({(1-share_indirect)*100:.1f}%) originated directly into the completion braking zone "
-                f"(race-clustered p={cluster_p}, binomial p={binom_p})."
+                f"{diff_corner} ({share_indirect*100:.1f}%) had closing onset assigned to a different corner and "
+                f"{same_corner} to the same corner, across {len(race_shares)} races. "
+                + (f"Race-level test p={cluster_p}." if cluster_p is not None
+                   else "The sample is too small for a race-level test.")
             ),
             "methodology": "Non-circular telemetry gap-closing onset detector (d(gap_m)/dt >= 0.8 m/s or speed_delta >= 3 km/h) mapped to track geometry independently of completion_corner, with race-clustered one-sample t-test.",
             "dataset_scope": f"{int(ov['circuit_id'].nunique())} telemetry-mapped circuits, {len(race_shares)} races",
             "sample_size": int(len(ov)),
-            "statistical_assumptions": "Requires continuous telemetry lookback window; race-cluster SE accounts for intra-race correlation.",
+            "statistical_assumptions": "Requires continuous telemetry lookback. Wilson interval and binomial test are descriptive diagnostics that treat events as independent. Inference requires at least four race clusters.",
             "results": {
                 "indirect_origin_share": share_indirect,
                 "indirect_count": diff_corner,
                 "same_corner_count": same_corner,
                 "unresolved_origin_count": unresolved_origin,
-                "p_value": p_report,
+                "p_value": cluster_p,
                 "cluster_p_value": cluster_p,
                 "binomial_p_value": binom_p,
+                "binomial_test_ignores_clustering": True,
                 "race_clusters": int(len(race_shares)),
                 "top_origin_completion_pairs": top_pairs,
             },
@@ -230,7 +253,7 @@ class ResearchPublicationEngine:
             "supporting_evidence": ov.head(8)[["overtake_id", "circuit_id", "origin_corner", "completion_corner", "speed_delta_kmh"]].to_dict(orient="records"),
             "alternative_explanations": "Straight length and DRS activation follow slow exit corners, coupling aerodynamic tow with traction gain.",
             "limitations": "Telemetry lookback is bounded to single-lap window prior to crossover; multi-lap setups may originate earlier.",
-            "practical_implications": "Separates true exit-generated passes from late-braking dives into heavy braking zones.",
+            "practical_implications": "Compare where the detected closing effort started with where the pass was assigned. The assignment alone does not determine the driver’s intent or cause.",
             "validation_status": status,
             "repro_command": "python backend/scripts/run_research.py --study RES-002",
         }
@@ -239,7 +262,7 @@ class ResearchPublicationEngine:
         enc = self.duck.query_df(
             """
             SELECT encounter_id, season, round_number, defender, defender_constructor,
-                   defended, tyre_age_delta, min_gap_s
+                   converted, defended, event_class, tyre_age_delta, min_gap_s
             FROM competitive_encounters
             """
         )
@@ -250,14 +273,27 @@ class ResearchPublicationEngine:
                 len(enc),
             )
 
-        grp = enc.groupby("defender").agg(
+        is_censored = enc["event_class"].isin(["INTERRUPTED_PIT", "RACE_END_OR_DNF"]) | (
+            (~enc["converted"].fillna(False).astype(bool)) & (~enc["defended"].fillna(False).astype(bool))
+        )
+        censored_counts = enc.loc[is_censored, "event_class"].fillna("CENSORED").value_counts().to_dict()
+        enc_res = enc[~is_censored].copy()
+        n_censored = int(is_censored.sum())
+        if len(enc_res) < 15:
+            return self._insufficient_finding(
+                "RES-003", "Defensive Retention Under Competitive Pressure", "DRIVERS",
+                "Which drivers demonstrate consistently high defensive encounter retention?",
+                len(enc_res),
+            )
+
+        grp = enc_res.groupby("defender").agg(
             encounters=("defended", "count"),
             defended_count=("defended", "sum"),
             avg_tyre_disadv=("tyre_age_delta", "mean"),
         ).reset_index()
         grp = grp[grp["encounters"] >= 4].copy()
         if grp.empty:
-            grp = enc.groupby("defender").agg(
+            grp = enc_res.groupby("defender").agg(
                 encounters=("defended", "count"),
                 defended_count=("defended", "sum"),
                 avg_tyre_disadv=("tyre_age_delta", "mean"),
@@ -268,6 +304,7 @@ class ResearchPublicationEngine:
         top = []
         for _, r in grp.head(10).iterrows():
             ci = wilson_ci(int(r["defended_count"]), int(r["encounters"]))
+            adv_val = float(r["avg_tyre_disadv"]) if pd.notna(r["avg_tyre_disadv"]) else None
             top.append(
                 {
                     "driver": str(r["defender"]),
@@ -275,27 +312,37 @@ class ResearchPublicationEngine:
                     "defended": int(r["defended_count"]),
                     "retention_rate": round(float(r["retention_rate"]), 3),
                     "ci95": ci,
-                    "avg_tyre_age_disadvantage": round(float(r["avg_tyre_disadv"]), 1),
+                    "avg_tyre_age_disadvantage": round(adv_val, 1) if adv_val is not None else None,
                 }
             )
-        overall_rate = round(float(enc["defended"].mean()), 4)
+        overall_rate = round(float(enc_res["defended"].mean()), 4)
+        censored_label = ", ".join(
+            f"{int(v):,} { {'INTERRUPTED_PIT': 'pit-interrupted', 'RACE_END_OR_DNF': 'race-end/DNF'}.get(str(k), str(k).lower().replace('_', ' ')) }"
+            for k, v in censored_counts.items()
+        )
         return {
             "finding_id": "RES-003",
             "title": "Driver Defensive Retention Under Competitive Encounters",
             "category": "DRIVERS",
             "question": "Which drivers retain position most reliably across sustained defensive encounters (<2.2s gap)?",
-            "executive_summary": f"Overall defensive retention across {len(enc)} encounters is {overall_rate*100:.1f}%. Top defenders with >=4 encounters reach {top[0]['retention_rate']*100:.1f}% ({top[0]['driver']}) though small-sample Wilson intervals remain wide.",
-            "methodology": "Encounter-level survival aggregation (defended=True when attacker fails to convert before encounter ends or pits), ranked with Wilson 95% intervals.",
-            "dataset_scope": f"{int(enc['season'].nunique())} seasons",
-            "sample_size": int(len(enc)),
+            "executive_summary": f"Overall defensive retention across {len(enc_res):,} resolved encounters ({n_censored:,} excluded: {censored_label}) is {overall_rate*100:.1f}%. Top defenders with >=4 encounters reach {top[0]['retention_rate']*100:.1f}% ({top[0]['driver']}) though small-sample Wilson intervals remain wide.",
+            "methodology": "Encounter-level survival aggregation on resolved battles (CONVERTED_PASS vs SUCCESSFUL_DEFENCE; censored pit/race-end rows excluded from denominator and reported separately), ranked with Wilson 95% intervals.",
+            "dataset_scope": f"{int(enc_res['season'].nunique())} seasons",
+            "sample_size": int(len(enc_res)),
             "statistical_assumptions": "Car straight-line speed and ERS deployment confound individual driver defensive skill.",
-            "results": {"overall_retention_rate": overall_rate, "leaderboard": top},
+            "results": {
+                "overall_retention_rate": overall_rate,
+                "resolved_encounters": int(len(enc_res)),
+                "censored_encounters": n_censored,
+                "censored_breakdown": {str(k): int(v) for k, v in censored_counts.items()},
+                "leaderboard": top,
+            },
             "uncertainty": {"note": "Wilson 95% intervals reported per driver; small-n drivers flagged."},
-            "supporting_evidence": enc.head(8)[["encounter_id", "defender", "defended", "min_gap_s", "tyre_age_delta"]].to_dict(orient="records"),
+            "supporting_evidence": enc_res.head(8)[["encounter_id", "defender", "defended", "min_gap_s", "tyre_age_delta"]].to_dict(orient="records"),
             "alternative_explanations": "Top constructors rarely face sustained attacks except from equally fast cars or late tyre offsets.",
             "limitations": "Requires minimum >=15 encounters per driver for narrow (<15pp) confidence intervals.",
             "practical_implications": "Strategic vulnerability models should condition on specific defender survival rates alongside tyre delta.",
-            "validation_status": "VALIDATED" if len(enc) >= 40 else "PRELIMINARY",
+            "validation_status": "VALIDATED" if len(enc_res) >= 40 else "PRELIMINARY",
             "repro_command": "python backend/scripts/run_research.py --study RES-003",
         }
 
@@ -305,7 +352,8 @@ class ResearchPublicationEngine:
             SELECT season, round_number, driver_code, constructor_id, grid_position, position, status
             FROM session_results
             WHERE session_code='R' AND grid_position IS NOT NULL AND grid_position > 0 AND position IS NOT NULL
-              AND (status LIKE '%Finished%' OR status LIKE '%Lap%')
+              AND (LOWER(status) LIKE '%finished%' OR LOWER(status) LIKE '%lap%')
+              AND LOWER(status) NOT LIKE '%formation%'
             """
         )
         if res.empty or len(res) < 30:
@@ -367,8 +415,10 @@ class ResearchPublicationEngine:
                 "Which circuits generate many competitive encounters yet low pass conversion?",
                 len(enc),
             )
+        enc = enc.copy()
+        enc["race_pair"] = list(zip(enc["season"].astype(int), enc["round_number"].astype(int)))
         grp = enc.groupby("circuit_id").agg(
-            races=("round_number", "nunique"),
+            races=("race_pair", "nunique"),
             encounters=("converted", "count"),
             conversions=("converted", "sum"),
         ).reset_index()
@@ -399,14 +449,15 @@ class ResearchPublicationEngine:
         df = self.duck.query_df(
             """
             SELECT l.season, l.round_number, l.driver_code, AVG(l.pit_duration_ms) AS avg_pit_ms,
-                   sr.grid_position - sr.position AS net_pos_gain
+                   sr.grid_position - sr.position AS net_pos_gain,
+                   sr.status
             FROM laps l
             JOIN session_results sr
               ON l.season = sr.season AND l.round_number = sr.round_number
              AND l.driver_code = sr.driver_code AND sr.session_code = 'R'
             WHERE l.session_code = 'R' AND l.pit_duration_ms BETWEEN 14000 AND 40000
               AND sr.grid_position > 0 AND sr.position IS NOT NULL
-            GROUP BY l.season, l.round_number, l.driver_code, sr.grid_position, sr.position
+            GROUP BY l.season, l.round_number, l.driver_code, sr.grid_position, sr.position, sr.status
             """
         )
         if df.empty or len(df) < 20:
@@ -415,24 +466,80 @@ class ResearchPublicationEngine:
                 "Does total pit-lane time linearly predict net race position gain across the field?",
                 len(df),
             )
-        r_val, p_val = stats.pearsonr(df["avg_pit_ms"], df["net_pos_gain"])
+        # Demean pit duration within (season, round_number) to remove circuit pit-lane length differences
+        df = df.copy()
+        df["race_key"] = df["season"].astype(int).astype(str) + "-" + df["round_number"].astype(int).astype(str).str.zfill(2)
+        df["pit_demeaned_ms"] = df["avg_pit_ms"] - df.groupby("race_key")["avg_pit_ms"].transform("mean")
+        st_low = df["status"].fillna("").astype(str).str.lower()
+        df["is_finisher"] = (st_low.str.contains("finished|lap", regex=True)) & (~st_low.str.contains("formation", regex=False))
+        finishers = df[df["is_finisher"]].copy()
+        dnfs = df[~df["is_finisher"]].copy()
+        analysis_df = finishers if len(finishers) >= 20 else df
+
+        x = analysis_df["pit_demeaned_ms"].to_numpy(dtype=float) / 1000.0  # seconds relative to race mean
+        y = analysis_df["net_pos_gain"].to_numpy(dtype=float)
+        r_val, p_naive = stats.pearsonr(x, y)
+
+        # Race-cluster-robust SE, t-stat, and p-value for OLS slope (y ~ 1 + x)
+        x_mean = float(np.mean(x))
+        xc = x - x_mean
+        denom = float(np.sum(xc * xc)) + 1e-12
+        beta = float(np.sum(xc * (y - float(np.mean(y)))) / denom)
+        alpha = float(np.mean(y)) - beta * x_mean
+        resid = y - (alpha + beta * x)
+        clusters = analysis_df["race_key"].to_numpy()
+        uniq_c = np.unique(clusters)
+        G = len(uniq_c)
+        meat = 0.0
+        for g in uniq_c:
+            m = clusters == g
+            score_g = float(np.sum(xc[m] * resid[m]))
+            meat += score_g * score_g
+        if G > 1:
+            dof_adj = (G / (G - 1.0)) * ((len(x) - 1.0) / max(1.0, len(x) - 2.0))
+            se_cluster = math.sqrt(dof_adj * meat / (denom * denom))
+            t_stat = beta / se_cluster if se_cluster > 0 else 0.0
+            p_val = float(2.0 * stats.t.sf(abs(t_stat), df=G - 1))
+        else:
+            se_cluster = None
+            t_stat = None
+            p_val = float(p_naive)
+
         is_sig = p_val < 0.05
         return {
             "finding_id": "RES-006",
             "title": "Pit-Lane Time vs Net Race Position Gain (Null/Weakness Check)",
             "category": "STRATEGY",
-            "question": "Does faster pit-lane execution significantly correlate with net race positions gained across all entries?",
-            "executive_summary": f"Across {len(df)} driver-race pit observations, correlation between average pit-lane duration and net positions gained is r={r_val:.3f} (p={p_val:.4f}) — {'statistically significant' if is_sig else 'statistically inconclusive / null'}.",
-            "methodology": "Pearson correlation of per-driver race mean pit-lane duration (14s–40s, excluding red-flag stops) against (grid_position - final_position).",
-            "dataset_scope": f"{int(df['season'].nunique())} seasons, {len(df)} driver-race observations",
-            "sample_size": int(len(df)),
-            "statistical_assumptions": "Circuit pit-lane length differences add cross-circuit variance (~18s vs ~25s).",
-            "results": {"pearson_r": round(float(r_val), 4), "p_value": round(float(p_val), 5)},
-            "uncertainty": {"note": "Honest reporting of weak/negative/confounded linear association."},
-            "supporting_evidence": df.head(8).round(1).to_dict(orient="records"),
-            "alternative_explanations": "Circuit pit-lane length differences and strategic timing (undercuts/SC stops) dominate raw 0.3s stationary stop variance.",
-            "limitations": "Needs circuit-demeaned stationary pit time rather than full pit-in-to-pit-out duration.",
-            "practical_implications": "Avoid attributing race outcomes solely to marginal pit-stop time without controlling for circuit pit-lane delta and track position window.",
+            "question": "Does faster race-demeaned pit-lane execution significantly correlate with net race positions gained?",
+            "executive_summary": (
+                f"Across {len(analysis_df)} finisher observations ({len(dnfs)} DNFs separated) in {G} races, "
+                f"race-demeaned pit duration slope is {beta:+.3f} pos/s (cluster-robust SE={round(se_cluster, 3) if se_cluster is not None else 'n/a'}, "
+                f"r={r_val:.3f}, cluster p={p_val:.4f}) — {'statistically significant' if is_sig else 'statistically inconclusive / null'}."
+            ),
+            "methodology": "OLS & Pearson correlation of race-demeaned pit-lane duration (14s–40s, excluding red-flag stops) against (grid_position - final_position), separating finishers vs DNFs, with race-cluster-robust SE and Student-t inference (df=G-1).",
+            "dataset_scope": f"{int(df['season'].nunique())} seasons, {G} races, {len(finishers)} finishers / {len(dnfs)} DNFs",
+            "sample_size": int(len(analysis_df)),
+            "statistical_assumptions": "Demeaning within (season, round_number) controls circuit pit-lane length; cluster-robust SE accounts for within-race correlation.",
+            "results": {
+                "pearson_r": round(float(r_val), 4),
+                "slope_pos_per_s": round(float(beta), 4),
+                "cluster_robust_se": round(float(se_cluster), 4) if se_cluster is not None else None,
+                "cluster_t_stat": round(float(t_stat), 4) if t_stat is not None else None,
+                "race_clusters": G,
+                "p_value": round(float(p_val), 5),
+                "p_value_naive": round(float(p_naive), 5),
+                "n_finishers": int(len(finishers)),
+                "n_dnfs": int(len(dnfs)),
+            },
+            "uncertainty": {
+                "cluster_robust_se": round(float(se_cluster), 4) if se_cluster is not None else None,
+                "df": G - 1 if G > 1 else None,
+                "note": "Honest reporting of weak/negative/confounded linear association.",
+            },
+            "supporting_evidence": analysis_df.head(8)[["season", "round_number", "driver_code", "avg_pit_ms", "pit_demeaned_ms", "net_pos_gain"]].round(1).to_dict(orient="records"),
+            "alternative_explanations": "Strategic timing (undercuts/SC stops) dominates raw stationary stop variance.",
+            "limitations": "Total pit-lane duration still blends pit entry/exit speed with stationary wheel-change time.",
+            "practical_implications": "Avoid attributing race outcomes solely to marginal pit-stop time without controlling for race pit-lane delta and track position window.",
             "validation_status": "VALIDATED" if is_sig else "INCONCLUSIVE_OR_NEGATIVE",
             "repro_command": "python backend/scripts/run_research.py --study RES-006",
         }

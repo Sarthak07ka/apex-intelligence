@@ -76,36 +76,123 @@ class CircuitIntelligenceEngine:
         else:
             tel = tel_df.assign(lap_dist_m=tel_df["distance_m"] % max(length_m, 1.0))
 
+        # Exclude Lap 1, stopped/red-flag samples (<20 km/h), and pit-in/out / non-green laps
+        tel_clean = tel.copy()
+        if "lap_number" in tel_clean.columns:
+            tel_clean = tel_clean[tel_clean["lap_number"] > 1]
+        if "speed_kmh" in tel_clean.columns:
+            spd_num = pd.to_numeric(tel_clean["speed_kmh"], errors="coerce")
+            tel_clean = tel_clean[spd_num.notna() & (spd_num >= 20.0)]
+            tel_clean["speed_kmh"] = spd_num.loc[tel_clean.index]
+        laps_meta = self.duck.query_df(
+            """
+            SELECT driver_code, lap_number, is_pit_in_lap, is_pit_out_lap, track_status
+            FROM laps
+            WHERE season=? AND round_number=? AND session_code='R'
+            """,
+            [season, round_number],
+        )
+        if not laps_meta.empty and not tel_clean.empty:
+            ts_clean = laps_meta["track_status"].fillna("1").astype(str).str.strip()
+            ts_clean = ts_clean.where(~ts_clean.str.endswith(".0"), ts_clean.str[:-2])
+            ok_mask = (
+                (~laps_meta["is_pit_in_lap"].fillna(False).astype(bool))
+                & (~laps_meta["is_pit_out_lap"].fillna(False).astype(bool))
+                & (~ts_clean.str.contains("[24567]", regex=True))
+            )
+            ok_pairs = set(
+                zip(
+                    laps_meta.loc[ok_mask, "driver_code"].astype(str),
+                    laps_meta.loc[ok_mask, "lap_number"].astype(int),
+                )
+            )
+            if ok_pairs:
+                keep = [
+                    (str(d), int(l)) in ok_pairs
+                    for d, l in zip(tel_clean["driver_code"], tel_clean["lap_number"])
+                ]
+                tel_clean = tel_clean.loc[keep]
+
+        # Wrap lap_dist_m modulo length_m for corners near start/finish
+        track_len = max(float(length_m), 1.0)
+        d_mod = tel_clean["lap_dist_m"].to_numpy(dtype=float) % track_len if not tel_clean.empty else np.empty(0)
+        half_len = track_len / 2.0
+        n_corners = len(corners)
+
         rows: List[Dict[str, Any]] = []
-        for c in corners:
+        for idx_c, c in enumerate(corners):
             cnum = int(c["number"])
-            cdist = float(c["distance_m"])
-            entry_lo, entry_hi = cdist - 120.0, cdist - 25.0
-            apex_lo, apex_hi = cdist - 25.0, cdist + 25.0
-            exit_lo, exit_hi = cdist + 25.0, cdist + 130.0
+            cdist = float(c["distance_m"]) % track_len
+            prev_cdist = float(corners[(idx_c - 1) % n_corners]["distance_m"]) % track_len
+            next_cdist = float(corners[(idx_c + 1) % n_corners]["distance_m"]) % track_len
 
-            entry_sub = tel[(tel["lap_dist_m"] >= entry_lo) & (tel["lap_dist_m"] < entry_hi)]
-            apex_sub = tel[(tel["lap_dist_m"] >= apex_lo) & (tel["lap_dist_m"] <= apex_hi)]
-            exit_sub = tel[(tel["lap_dist_m"] > exit_lo) & (tel["lap_dist_m"] <= exit_hi)]
+            prev_gap = ((cdist - prev_cdist) % track_len) if n_corners > 1 else track_len
+            next_gap = ((next_cdist - cdist) % track_len) if n_corners > 1 else track_len
 
-            passages = int(apex_sub[["driver_code", "lap_number"]].drop_duplicates().shape[0]) if not apex_sub.empty else 0
+            # Bound overlapping entry/exit windows by circular midpoints between adjacent corners
+            apex_lo = -min(25.0, max(5.0, prev_gap * 0.25))
+            apex_hi = min(25.0, max(5.0, next_gap * 0.25))
+            entry_lo = -min(120.0, max(abs(apex_lo) + 5.0, prev_gap / 2.0))
+            exit_hi = min(130.0, max(apex_hi + 5.0, next_gap / 2.0))
 
-            entry_p50 = float(entry_sub["speed_kmh"].median()) if not entry_sub.empty else None
-            entry_p90 = float(entry_sub["speed_kmh"].quantile(0.9)) if not entry_sub.empty else None
-            min_p50 = float(apex_sub.groupby(["driver_code", "lap_number"])["speed_kmh"].min().median()) if not apex_sub.empty else None
-            exit_p50 = float(exit_sub["speed_kmh"].median()) if not exit_sub.empty else None
-            exit_p90 = float(exit_sub["speed_kmh"].quantile(0.9)) if not exit_sub.empty else None
+            if len(d_mod) > 0:
+                signed_d = ((d_mod - cdist + half_len) % track_len) - half_len
+                entry_sub = tel_clean.loc[(signed_d >= entry_lo) & (signed_d < apex_lo)]
+                apex_sub = tel_clean.loc[(signed_d >= apex_lo) & (signed_d <= apex_hi)]
+                exit_sub = tel_clean.loc[(signed_d > apex_hi) & (signed_d <= exit_hi)]
+            else:
+                entry_sub = tel_clean
+                apex_sub = tel_clean
+                exit_sub = tel_clean
+
+            # Aggregate per (driver_code, lap_number) passage FIRST before taking median across passages
+            apex_by_p = apex_sub.groupby(["driver_code", "lap_number"])["speed_kmh"].min() if not apex_sub.empty else pd.Series(dtype=float)
+            entry_by_p = entry_sub.groupby(["driver_code", "lap_number"])["speed_kmh"].max() if not entry_sub.empty else pd.Series(dtype=float)
+            exit_by_p = exit_sub.groupby(["driver_code", "lap_number"])["speed_kmh"].max() if not exit_sub.empty else pd.Series(dtype=float)
+
+            passages = int(len(apex_by_p))
+            entry_p50 = None
+            entry_p90 = None
+            min_p50 = None
+            exit_p50 = None
+            exit_p90 = None
+
+            if not apex_by_p.empty:
+                min_p50 = float(apex_by_p.median())
+                # Keep physically consistent per-passage metrics when passages intersect
+                common_e = apex_by_p.index.intersection(entry_by_p.index)
+                if len(common_e) > 0:
+                    e_vals = np.maximum(entry_by_p.loc[common_e].to_numpy(dtype=float), apex_by_p.loc[common_e].to_numpy(dtype=float))
+                    entry_p50 = float(np.median(e_vals))
+                    entry_p90 = float(np.quantile(e_vals, 0.9))
+                elif not entry_by_p.empty:
+                    entry_p50 = float(entry_by_p.median())
+                    entry_p90 = float(entry_by_p.quantile(0.9))
+
+                common_x = apex_by_p.index.intersection(exit_by_p.index)
+                if len(common_x) > 0:
+                    x_vals = np.maximum(exit_by_p.loc[common_x].to_numpy(dtype=float), apex_by_p.loc[common_x].to_numpy(dtype=float))
+                    exit_p50 = float(np.median(x_vals))
+                    exit_p90 = float(np.quantile(x_vals, 0.9))
+                elif not exit_by_p.empty:
+                    exit_p50 = float(exit_by_p.median())
+                    exit_p90 = float(exit_by_p.quantile(0.9))
+            else:
+                if not entry_by_p.empty:
+                    entry_p50 = float(entry_by_p.median())
+                    entry_p90 = float(entry_by_p.quantile(0.9))
+                if not exit_by_p.empty:
+                    exit_p50 = float(exit_by_p.median())
+                    exit_p90 = float(exit_by_p.quantile(0.9))
 
             # Estimate peak braking deceleration (g) in entry zone
             braking_g = None
-            if not entry_sub.empty and len(entry_sub) > 5:
-                brake_pct = float(entry_sub["brake"].mean()) if "brake" in entry_sub.columns else 0.0
-                if entry_p50 and min_p50 and entry_p50 > min_p50:
-                    # v^2 - u^2 = 2 a s over ~80m braking zone
-                    v1 = entry_p50 / 3.6
-                    v2 = min_p50 / 3.6
-                    a_ms2 = (v1 * v1 - v2 * v2) / (2.0 * 75.0)
-                    braking_g = round(max(0.0, min(6.5, a_ms2 / 9.81)), 2) if brake_pct > 0.05 else round(max(0.0, a_ms2 / 9.81), 2)
+            if not entry_sub.empty and len(entry_sub) > 5 and entry_p50 is not None and min_p50 is not None and entry_p50 > min_p50:
+                zone_len = max(15.0, float(apex_lo - entry_lo))
+                v1 = entry_p50 / 3.6
+                v2 = min_p50 / 3.6
+                a_ms2 = (v1 * v1 - v2 * v2) / (2.0 * zone_len)
+                braking_g = round(max(0.0, min(6.5, a_ms2 / 9.81)), 2)
 
             enc_here = [e for e in encounters if e.get("conversion_corner") == cnum or e.get("origin_corner") == cnum]
             enc_origin = [e for e in encounters if e.get("origin_corner") == cnum]

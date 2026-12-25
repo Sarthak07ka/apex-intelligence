@@ -236,8 +236,9 @@ def test_p0_07_live_provider_auth_recovery_and_session_transition_backpressure(t
     snap = prov.checkpoint_cursors()
     assert snap["cursors"]["position"] == "2026-03-01T14:01:00Z"
 
-    # Session transition resets cursors cleanly
+    # Session transition resets cursors cleanly once metadata TTL expires
     fc.session_key = "1002"
+    prov._metadata_fetched_at_wall = None
     evs2 = prov.poll_events()
     assert any(e["channel"] == "session_transition" for e in evs2)
     assert prov.health()["session_transitions"] == 1

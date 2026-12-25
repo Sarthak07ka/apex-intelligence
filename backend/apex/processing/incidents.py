@@ -76,7 +76,11 @@ class IncidentIntelligenceEngine:
             return "MID_RACE"
 
         incidents: List[Dict[str, Any]] = []
-        seen_keys = set()
+        seen_keys: set[tuple[Any, ...]] = set()
+        seen_no_lap_ts: Dict[tuple[str, str], List[float]] = {}
+
+        def _is_chequered(up_msg: str, flg: str) -> bool:
+            return "CHEQUERED" in up_msg or "CHECKERED" in up_msg or flg in ("CHEQUERED", "CHECKERED")
 
         # 1. Classify Race Control incident messages
         if not rc.empty:
@@ -86,6 +90,10 @@ class IncidentIntelligenceEngine:
                 flag = str(r.get("flag") or "").upper()
                 cat = str(r.get("category") or "").upper()
 
+                # Routine end-of-race chequered flag must NEVER be classified as RED_FLAG_INCIDENT
+                if _is_chequered(up, flag):
+                    continue
+
                 # Skip routine DRS / green / track-limits info unless collision/spin/stopped/sc/red
                 inc_type = None
                 severity = "LOW"
@@ -93,18 +101,35 @@ class IncidentIntelligenceEngine:
                 trig_vsc = False
                 trig_red = False
 
+                is_sc_routine = any(
+                    phrase in up
+                    for phrase in (
+                        "ALL CARS MAY OVERTAKE",
+                        "OVERTAKE THE SAFETY CAR",
+                        "SAFETY CAR IN THIS LAP",
+                        "SAFETY CAR ENDING",
+                        "WILL BE DEPLOYED",
+                        "SAFETY CAR WITHDRAWN",
+                        "THROUGH THE PIT LANE",
+                    )
+                )
+
                 if "RED FLAG" in up or flag == "RED":
                     inc_type = "RED_FLAG_INCIDENT"
                     severity = "CRITICAL"
                     trig_red = True
-                elif "SAFETY CAR DEPLOYED" in up or ("SAFETY CAR" in up and "VIRTUAL" not in up and "ENDING" not in up and "IN THIS LAP" not in up):
-                    inc_type = "SAFETY_CAR_TRIGGER"
-                    severity = "HIGH"
-                    trig_sc = True
-                elif "VIRTUAL SAFETY CAR DEPLOYED" in up or ("VSC" in up and "DEPLOYED" in up):
+                elif "VIRTUAL SAFETY CAR DEPLOYED" in up or (
+                    "VIRTUAL SAFETY CAR" in up and "ENDING" not in up and "FINISH" not in up
+                ) or ("VSC" in up and "DEPLOYED" in up):
                     inc_type = "VSC_TRIGGER"
                     severity = "MEDIUM"
                     trig_vsc = True
+                elif "SAFETY CAR DEPLOYED" in up or (
+                    "SAFETY CAR" in up and "VIRTUAL" not in up and not is_sc_routine
+                ):
+                    inc_type = "SAFETY_CAR_TRIGGER"
+                    severity = "HIGH"
+                    trig_sc = True
                 elif "COLLISION" in up or "CAUSING A COLLISION" in up or "CONTACT" in up:
                     inc_type = "COLLISION"
                     severity = "HIGH"
@@ -146,11 +171,16 @@ class IncidentIntelligenceEngine:
                                     x=float(min_row["x"]) if pd.notna(min_row["x"]) else None,
                                     y=float(min_row["y"]) if pd.notna(min_row["y"]) else None,
                                 )
-                                corner_num = m.get("nearest_corner")
+                                corner_num = m.get("corner_number")
 
-                    dedup_key = (lap_n, drv_code, inc_type)
+                    dedup_key = (season, round_number, lap_n, inc_type, drv_code)
                     if dedup_key in seen_keys:
                         continue
+                    if lap_n is None and ts is not None:
+                        prev_ts = seen_no_lap_ts.get((inc_type, drv_code), [])
+                        if any(abs(ts - p) <= 30.0 for p in prev_ts):
+                            continue
+                        seen_no_lap_ts.setdefault((inc_type, drv_code), []).append(ts)
                     seen_keys.add(dedup_key)
 
                     iid = f"INC-{season}-{round_number:02d}-L{lap_n or 0:02d}-{drv_code}-{inc_type[:6]}"
@@ -179,22 +209,35 @@ class IncidentIntelligenceEngine:
                         }
                     )
 
-        # 2. Supplement from DNF statuses in session_results (for races without race_control or mechanical DNFs)
+        # 2. Supplement from DNF / DSQ / DNS statuses in session_results
         for _, r in results.iterrows():
-            st = str(r.get("status") or "")
+            st = str(r.get("status") or "").strip()
             up = st.upper()
-            if "FINISHED" in up or "LAP" in up or st == "Unknown":
+            if not st or st == "Unknown" or "FINISHED" in up:
+                continue
+            if re.search(r"\bLAPS?\b", up) and "FORMATION" not in up:
                 continue
             drv_code = str(r["driver_code"])
             lap_n = int(r["laps_completed"]) + 1 if pd.notna(r.get("laps_completed")) else None
-            if "ACCIDENT" in up or "COLLISION" in up or "SPUN" in up or "DAMAGE" in up:
+            if any(k in up for k in ("DISQUALIFIED", "ILLEGAL", "SKID BLOCK", "EXCLUDED", "DSQ", "UNDERWEIGHT")):
+                itype = "DISQUALIFICATION"
+                sev = "HIGH"
+            elif any(k in up for k in ("WITHDREW", "WITHDRAWN", "DID NOT START", "DNS", "NOT STARTED")):
+                itype = "WITHDRAWAL"
+                sev = "LOW"
+            elif "ACCIDENT" in up or "COLLISION" in up or "SPUN" in up or "DAMAGE" in up or "CRASH" in up:
                 itype = "COLLISION" if "COLLISION" in up else "CRASH_OR_BARRIER"
                 sev = "HIGH"
             else:
                 itype = "MECHANICAL_RETIREMENT"
                 sev = "MEDIUM"
-            if any((lap_n, drv_code, t) in seen_keys or (None, drv_code, t) in seen_keys for t in (itype, "COLLISION", "CRASH_OR_BARRIER")):
+            if any(
+                (season, round_number, lap_n, t, drv_code) in seen_keys
+                or (season, round_number, None, t, drv_code) in seen_keys
+                for t in (itype, "COLLISION", "CRASH_OR_BARRIER")
+            ):
                 continue
+            seen_keys.add((season, round_number, lap_n, itype, drv_code))
             iid = f"INC-{season}-{round_number:02d}-L{lap_n or 0:02d}-{drv_code}-{itype[:6]}"
             incidents.append(
                 {
@@ -222,6 +265,7 @@ class IncidentIntelligenceEngine:
             )
 
         if not incidents:
+            self.duck.delete_rows("incidents", "season=? AND round_number=?", [season, round_number])
             return 0
         df = pd.DataFrame(incidents)
         return self.duck.upsert_df(

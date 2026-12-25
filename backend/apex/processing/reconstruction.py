@@ -1,12 +1,14 @@
 from __future__ import annotations
 
+import math
 from typing import Any, Dict, List, Optional
 
 import numpy as np
 import pandas as pd
 
-from apex.db.duck_store import DuckStore
+from apex.db.duck_store import DuckStore, validate_session_code
 from apex.db.sqlite_store import SQLiteStore
+from apex.processing.interpolation import bounded_interp
 
 
 class RaceReconstructionEngine:
@@ -17,6 +19,7 @@ class RaceReconstructionEngine:
         self.duck = duck or DuckStore()
 
     def get_race_timeline_summary(self, season: int, round_number: int, session_code: str = "R") -> Dict[str, Any]:
+        session_code = validate_session_code(session_code)
         races = self.duck.query(
             "SELECT * FROM races WHERE season=? AND round_number=?", [season, round_number]
         )
@@ -80,6 +83,9 @@ class RaceReconstructionEngine:
         self, season: int, round_number: int, t_s: float, session_code: str = "R"
     ) -> Dict[str, Any]:
         """Reconstructs exact multi-driver race state at arbitrary timestamp t_s."""
+        session_code = validate_session_code(session_code)
+        if not math.isfinite(t_s) or t_s < 0.0:
+            raise ValueError("t_s must be a finite non-negative number.")
         # Find active lap row for each driver at t_s
         laps_df = self.duck.query_df(
             """
@@ -214,6 +220,11 @@ class RaceReconstructionEngine:
         session_code: str = "R",
     ) -> Dict[str, Any]:
         """Returns windowed, downsampled replay frames for smooth frontend playback without full DB transfer."""
+        session_code = validate_session_code(session_code)
+        if not all(math.isfinite(v) for v in (start_s, end_s, step_s)):
+            raise ValueError("start_s, end_s, and step_s must be finite numbers.")
+        if start_s < 0.0 or end_s < start_s or step_s <= 0.0:
+            raise ValueError("Replay parameters must satisfy 0 <= start_s <= end_s and step_s > 0.")
         end_s = min(end_s, start_s + 600.0)  # Cap single chunk to 10 minutes of race time
         step_s = max(0.25, min(5.0, step_s))
 
@@ -222,7 +233,7 @@ class RaceReconstructionEngine:
             round_number,
             session_code,
             sql_where="session_time_s BETWEEN ? AND ?",
-            params=[start_s - 1.0, end_s + 1.0],
+            params=[start_s - 2.5, end_s + 2.5],
         )
         laps_df = self.duck.query_df(
             """
@@ -259,35 +270,24 @@ class RaceReconstructionEngine:
             x_arr = g["x"].to_numpy(dtype=np.float64)
             y_arr = g["y"].to_numpy(dtype=np.float64)
             spd_arr = g["speed_kmh"].to_numpy(dtype=np.float64)
-            valid = ~np.isnan(x_arr) & ~np.isnan(y_arr)
-            if valid.sum() < 2:
+            valid = np.isfinite(x_arr) & np.isfinite(y_arr)
+            if not valid.any():
                 continue
             t_v, x_v, y_v, s_v = t_arr[valid], x_arr[valid], y_arr[valid], spd_arr[valid]
             idx_right = np.searchsorted(t_v, timestamps)
             idx_left = np.clip(idx_right - 1, 0, len(t_v) - 1)
             idx_r_c = np.clip(idx_right, 0, len(t_v) - 1)
             gap = np.minimum(np.abs(timestamps - t_v[idx_left]), np.abs(t_v[idx_r_c] - timestamps))
-            in_bounds = (timestamps >= t_v[0]) & (timestamps <= t_v[-1]) & (gap <= 2.5)
-            xi = np.interp(timestamps, t_v, x_v, left=np.nan, right=np.nan)
-            yi = np.interp(timestamps, t_v, y_v, left=np.nan, right=np.nan)
-
-            # Never replace missing speed with 0.0; interpolate ONLY across finite speed samples within 2.5s gaps
-            s_ok = np.isfinite(s_v) & np.isfinite(t_v)
-            if s_ok.sum() >= 2:
-                ts_v, ss_v = t_v[s_ok], s_v[s_ok]
-                ir_s = np.searchsorted(ts_v, timestamps)
-                il_s = np.clip(ir_s - 1, 0, len(ts_v) - 1)
-                irc_s = np.clip(ir_s, 0, len(ts_v) - 1)
-                sgap = np.minimum(np.abs(timestamps - ts_v[il_s]), np.abs(ts_v[irc_s] - timestamps))
-                si = np.where((timestamps >= ts_v[0]) & (timestamps <= ts_v[-1]) & (sgap <= 2.5), np.interp(timestamps, ts_v, ss_v, left=np.nan, right=np.nan), np.nan)
-            else:
-                si = np.full(len(timestamps), np.nan)
+            xi = bounded_interp(timestamps, t_v, x_v, max_gap=2.5)
+            yi = bounded_interp(timestamps, t_v, y_v, max_gap=2.5)
+            s_ok = np.isfinite(s_v)
+            si = bounded_interp(timestamps, t_v[s_ok], s_v[s_ok], max_gap=2.5)
 
             interp_cache[drv] = {
                 "x": xi,
                 "y": yi,
                 "s": si,
-                "ok": in_bounds,
+                "ok": np.isfinite(xi) & np.isfinite(yi),
                 "obs": gap <= 0.5,
             }
 

@@ -110,7 +110,7 @@ class ObservationBasedOriginDetector:
             gap_gain_here = float(seg.gap_start_s - seg.gap_end_s)
             downstream = ordered_segments[idx + 1 :]
             net_downstream_gain = sum(
-                max(-0.5, float(d.gap_start_s - d.gap_end_s))
+                float(d.gap_start_s - d.gap_end_s)
                 for d in downstream
                 if d.gap_start_s is not None and d.gap_end_s is not None
             )
@@ -148,7 +148,7 @@ class ObservationBasedOriginDetector:
                 origin_segment_id=orig_seg.segment_id,
                 attribution_class="UPSTREAM_CORNER_ORIGIN",
                 pass_segment_id=pass_seg,
-                corner_lag=max(1, corners_after),
+                corner_lag=corners_after,
                 decisive_exit_delta_kph=candidate_exit_delta,
                 cumulative_gap_reduction_s=total_gap_red,
                 confidence=round(heur, 4),

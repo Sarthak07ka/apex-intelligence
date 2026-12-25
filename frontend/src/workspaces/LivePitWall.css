@@ -1,0 +1,122 @@
+.lpw-root {
+  --lpw-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lpw-panel-enter {
+  animation: lpw-fade-slide 280ms var(--lpw-ease) both;
+}
+
+@keyframes lpw-fade-slide {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.lpw-live-dot {
+  position: relative;
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+}
+
+.lpw-live-dot--active {
+  background-color: #e10600;
+}
+
+.lpw-live-dot--active::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background-color: #e10600;
+  animation: lpw-live-ping 2s var(--lpw-ease) infinite;
+}
+
+.lpw-live-dot--replay {
+  background-color: #00d67d;
+}
+
+.lpw-live-dot--warn {
+  background-color: #f5c518;
+}
+
+.lpw-live-dot--down {
+  background-color: #ff3333;
+}
+
+.lpw-live-dot--idle {
+  background-color: #71717a;
+}
+
+@keyframes lpw-live-ping {
+  0% {
+    transform: scale(1);
+    opacity: 0.78;
+  }
+  75%,
+  100% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+
+.lpw-row {
+  cursor: pointer;
+  transition: background-color 140ms var(--lpw-ease);
+}
+
+.lpw-row:hover {
+  background-color: #1a1a20;
+}
+
+.lpw-row[data-selected="true"] {
+  background-color: rgba(225, 6, 0, 0.08);
+  box-shadow: inset 2px 0 0 #e10600;
+}
+
+.lpw-btn {
+  transition:
+    background-color 140ms var(--lpw-ease),
+    border-color 140ms var(--lpw-ease),
+    color 140ms var(--lpw-ease),
+    opacity 140ms var(--lpw-ease);
+}
+
+.lpw-telemetry-track {
+  position: relative;
+  height: 5px;
+  width: 100%;
+  border-radius: 9999px;
+  background-color: #09090b;
+  border: 1px solid #26262e;
+  overflow: hidden;
+}
+
+.lpw-telemetry-fill {
+  position: absolute;
+  inset: 0;
+  transform-origin: left center;
+  transition: transform 150ms var(--lpw-ease);
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lpw-panel-enter,
+  .lpw-live-dot--active::after {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+
+  .lpw-row,
+  .lpw-btn,
+  .lpw-telemetry-fill {
+    transition: none !important;
+    will-change: auto !important;
+  }
+}

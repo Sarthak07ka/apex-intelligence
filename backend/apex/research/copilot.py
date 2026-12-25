@@ -59,6 +59,19 @@ class ResearchCopilotEngine:
         if any(k in q_low for k in ("defend", "defensive", "overtake", "pass", "lose", "position", "autopsy")):
             if mentioned_drivers:
                 drv = mentioned_drivers[0]
+                ov_counts = self.duck.query(
+                    """
+                    SELECT COUNT(*) AS total,
+                           SUM(CASE WHEN is_genuine_on_track THEN 1 ELSE 0 END) AS genuine
+                    FROM overtakes
+                    WHERE (attacker = ? OR defender = ?)
+                      AND (? IS NULL OR season = ?)
+                      AND (? IS NULL OR round_number = ?)
+                    """,
+                    [drv, drv, season, season, round_number, round_number],
+                )
+                ov_total = int((ov_counts[0].get("total") or 0) if ov_counts else 0)
+                ov_genuine = int((ov_counts[0].get("genuine") or 0) if ov_counts else 0)
                 ov_rows = self.duck.query(
                     """
                     SELECT overtake_id, season, round_number, lap_number, attacker, defender,
@@ -89,19 +102,23 @@ class ResearchCopilotEngine:
                 es = enc_rows[0] if enc_rows else {}
                 answer_parts.append(
                     f"**{drv} Encounter & Overtake Evidence** ({f'Season {season}' if season else 'All acquired seasons'}): "
-                    f"Defended {es.get('def_ok', 0)}/{es.get('def_tot', 0)} encounters; converted {es.get('att_ok', 0)}/{es.get('att_tot', 0)} attacks."
+                    f"Defended {es.get('def_ok') or 0}/{es.get('def_tot') or 0} encounters; converted {es.get('att_ok') or 0}/{es.get('att_tot') or 0} attacks."
                 )
                 if ov_rows:
-                    genuine = [o for o in ov_rows if o["is_genuine_on_track"]]
+                    showing_note = f" (showing top {len(ov_rows)})" if ov_total > len(ov_rows) else ""
                     answer_parts.append(
-                        f"Found {len(ov_rows)} classified position-exchange events ({len(genuine)} genuine on-track)."
+                        f"Found {ov_total} classified position-exchange events ({ov_genuine} genuine on-track){showing_note}."
                     )
                     for o in ov_rows[:4]:
+                        tyre_delta_str = (
+                            f"{int(o['tyre_age_delta']):+d}L" if o.get("tyre_age_delta") is not None else "N/A"
+                        )
+                        conf_str = f"{float(o['confidence']):.2f}" if o.get("confidence") is not None else "N/A"
                         citations.append(
                             {
                                 "type": "OVERTAKE",
                                 "id": o["overtake_id"],
-                                "summary": f"{o['season']} R{o['round_number']:02d} L{o['lap_number']}: {o['attacker']} > {o['defender']} [{o['event_class']}] (Corner {o['completion_corner'] or 'N/A'}, Tyre delta {o['tyre_age_delta']:+d}L, conf {o['confidence']:.2f})",
+                                "summary": f"{o['season']} R{o['round_number']:02d} L{o['lap_number']}: {o['attacker']} > {o['defender']} [{o['event_class']}] (Corner {o['completion_corner'] or 'N/A'}, Tyre delta {tyre_delta_str}, conf {conf_str})",
                             }
                         )
                     actions.append({"label": f"Inspect {ov_rows[0]['overtake_id']} in Autopsy Studio", "route": f"/autopsy/{ov_rows[0]['overtake_id']}"})
@@ -124,8 +141,9 @@ class ResearchCopilotEngine:
             )
             if profs:
                 for p in profs[:4]:
+                    fmt = lambda val, spec: f"{val:{spec}}" if isinstance(val, (int, float)) else "N/A"
                     answer_parts.append(
-                        f"**{p['driver_code']} ({p['season']}, {p['constructor_id']})**: Race Pace Z={p['race_pace_z']:+.2f}, Quali Z={p['qualifying_pace_z']:+.2f}, Consistency={p['consistency_score']:.2f}, Tyre Mgmt={p['tyre_management_score']:.2f} (n={p['sample_laps']} clean laps, ±{p['uncertainty_radius']:.2f})."
+                        f"**{p['driver_code']} ({p['season']}, {p['constructor_id']})**: Race Pace Z={fmt(p.get('race_pace_z'), '+.2f')}, Quali Z={fmt(p.get('qualifying_pace_z'), '+.2f')}, Consistency={fmt(p.get('consistency_score'), '.2f')}, Tyre Mgmt={fmt(p.get('tyre_management_score'), '.2f')} (n={p.get('sample_laps', 0)} clean laps, ±{fmt(p.get('uncertainty_radius'), '.2f')})."
                     )
                     citations.append({"type": "DRIVER_PROFILE", "id": f"{p['season']}:{p['driver_code']}", "summary": f"{p['driver_code']} {p['season']} DNA profile"})
                 actions.append({"label": "Open Driver Intelligence", "route": "/drivers"})
@@ -133,7 +151,12 @@ class ResearchCopilotEngine:
         # Route 3: Constructor weaknesses
         if any(k in q_low for k in ("constructor", "team", "weakness", "strategy", "strateg")):
             weak_list = self.drv_con.get_constructor_weaknesses(season)
-            matched = [w for w in weak_list if w["constructor_id"].replace("_", " ") in q_low or w["constructor_name"].lower() in q_low]
+            matched = [
+                w
+                for w in weak_list
+                if re.search(rf"\b{re.escape(w['constructor_id'].replace('_', ' ').lower())}\b", q_low)
+                or re.search(rf"\b{re.escape(w['constructor_name'].lower())}\b", q_low)
+            ]
             target_list = matched if matched else weak_list[:3]
             for w in target_list:
                 w_desc = "; ".join(x["metric"] for x in w["identified_weaknesses"]) or "No statistically flagged recurring weakness above threshold."

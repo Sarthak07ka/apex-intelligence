@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import threading
+import time
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -22,6 +24,7 @@ class SQLiteStore:
     def __init__(self, db_path: Optional[Path] = None) -> None:
         self.db_path = Path(db_path or settings.sqlite_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self._write_lock = threading.RLock()
         self._init_db()
 
     @contextmanager
@@ -45,6 +48,24 @@ class SQLiteStore:
                 conn.execute("ALTER TABLE prospective_forecasts ADD COLUMN prev_hash TEXT")
             if "record_hash" not in cols:
                 conn.execute("ALTER TABLE prospective_forecasts ADD COLUMN record_hash TEXT")
+            # Enforce unique prev_hash idempotently when existing data has no forked links
+            dup = conn.execute(
+                """
+                SELECT 1 FROM prospective_forecasts
+                WHERE prev_hash IS NOT NULL
+                GROUP BY prev_hash
+                HAVING COUNT(*) > 1
+                LIMIT 1
+                """
+            ).fetchone()
+            if not dup:
+                conn.execute(
+                    """
+                    CREATE UNIQUE INDEX IF NOT EXISTS idx_prospective_forecasts_prev_hash
+                    ON prospective_forecasts(prev_hash)
+                    WHERE prev_hash IS NOT NULL
+                    """
+                )
             existing = conn.execute(
                 "SELECT version FROM schema_migrations WHERE version = ?",
                 (SCHEMA_VERSION,),
@@ -129,6 +150,42 @@ class SQLiteStore:
         with self.connection() as conn:
             rows = conn.execute(query, params).fetchall()
             return [dict(r) for r in rows]
+
+    def reclaim_stale_manifest_running(self, max_age_s: int = 1800) -> int:
+        """Expire stale RUNNING manifest leases back to FAILED/TRANSIENT so workers can retry."""
+        now_dt = datetime.now(timezone.utc)
+        reclaimed = 0
+        with self.connection() as conn:
+            rows = conn.execute(
+                "SELECT task_key, updated_at FROM acquisition_manifest WHERE status = 'RUNNING'"
+            ).fetchall()
+            stale_keys: List[str] = []
+            for r in rows:
+                raw_ts = str(r["updated_at"] or "")
+                try:
+                    ts = datetime.fromisoformat(raw_ts.replace("Z", "+00:00"))
+                    if ts.tzinfo is None:
+                        ts = ts.replace(tzinfo=timezone.utc)
+                except ValueError:
+                    stale_keys.append(str(r["task_key"]))
+                    continue
+                if (now_dt - ts).total_seconds() >= max_age_s:
+                    stale_keys.append(str(r["task_key"]))
+            if stale_keys:
+                now_iso = utc_now_iso()
+                conn.executemany(
+                    """
+                    UPDATE acquisition_manifest
+                    SET status = 'FAILED',
+                        failure_class = 'TRANSIENT',
+                        last_error = ?,
+                        updated_at = ?
+                    WHERE task_key = ? AND status = 'RUNNING'
+                    """,
+                    [(f"Stale RUNNING lease expired (>{max_age_s}s)", now_iso, k) for k in stale_keys],
+                )
+                reclaimed = len(stale_keys)
+        return reclaimed
 
     def record_heartbeat(
         self,
@@ -307,14 +364,45 @@ class SQLiteStore:
                 out.append(d)
             return out
 
-    def get_circuit(self, circuit_id: str) -> Optional[Dict[str, Any]]:
+    def get_circuit(self, circuit_id: str, season: Optional[int] = None) -> Optional[Dict[str, Any]]:
+        from apex.processing.canonical import normalize_circuit_id
+
         with self.connection() as conn:
-            row = conn.execute(
-                "SELECT * FROM circuits_registry WHERE circuit_id = ? ORDER BY season_to DESC LIMIT 1",
+            rows = conn.execute(
+                "SELECT * FROM circuits_registry WHERE circuit_id = ?",
                 (circuit_id,),
-            ).fetchone()
-            if not row:
+            ).fetchall()
+            if not rows:
+                norm_id = normalize_circuit_id(circuit_id)
+                if norm_id and norm_id != circuit_id:
+                    rows = conn.execute(
+                        "SELECT * FROM circuits_registry WHERE circuit_id = ?",
+                        (norm_id,),
+                    ).fetchall()
+            if not rows:
                 return None
+
+            def _score(r: sqlite3.Row) -> tuple:
+                geom_raw = r["geometry_json"] or "[]"
+                corners_raw = r["corners_json"] or "[]"
+                has_geom = 1 if len(geom_raw) > 2 else 0
+                has_corners = 1 if len(corners_raw) > 2 else 0
+                s_from = int(r["season_from"]) if r["season_from"] is not None else 0
+                s_to = int(r["season_to"]) if r["season_to"] is not None else 0
+                if season is not None:
+                    in_range = 1 if s_from <= season <= s_to else 0
+                    if in_range:
+                        dist = 0
+                    elif season < s_from:
+                        dist = s_from - season
+                    else:
+                        dist = season - s_to
+                    # Prefer valid geometry over empty geometry stubs (e.g. spa:2022.v1),
+                    # then prefer layouts covering the requested season.
+                    return (has_geom, in_range, has_corners, -dist, s_to)
+                return (has_geom, has_corners, s_to)
+
+            row = max(rows, key=_score)
             d = dict(row)
             for col, target in [
                 ("geometry_json", "geometry"),
@@ -380,48 +468,89 @@ class SQLiteStore:
 
     def record_prospective_forecast(self, forecast: Dict[str, Any]) -> None:
         """Append-only cryptographic hash-chained forecast registration prior to outcome observation."""
-        with self.connection() as conn:
-            exists = conn.execute(
-                "SELECT 1 FROM prospective_forecasts WHERE forecast_id = ?",
-                (forecast["forecast_id"],),
-            ).fetchone()
-            if exists:
-                return
-            last_row = conn.execute(
-                "SELECT record_hash FROM prospective_forecasts WHERE record_hash IS NOT NULL ORDER BY rowid DESC LIMIT 1"
-            ).fetchone()
-            prev_hash = str(last_row["record_hash"]) if last_row else HashChainedLedger.GENESIS_HASH
-            rec_hash = HashChainedLedger.compute_record_hash(prev_hash, forecast)
-            conn.execute(
-                """
-                INSERT INTO prospective_forecasts (
-                    forecast_id, mode, model_id, season, round_number, session_code,
-                    prediction_ts, lap_number, horizon, subject_key,
-                    predicted_prob, predicted_value, ci_low, ci_high,
-                    features_json, outcome_observed, prev_hash, record_hash, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)
-                """,
-                (
-                    forecast["forecast_id"],
-                    forecast["mode"],
-                    forecast["model_id"],
-                    forecast["season"],
-                    forecast["round_number"],
-                    forecast["session_code"],
-                    forecast["prediction_ts"],
-                    forecast.get("lap_number"),
-                    forecast["horizon"],
-                    forecast["subject_key"],
-                    forecast.get("predicted_prob"),
-                    forecast.get("predicted_value"),
-                    forecast.get("ci_low"),
-                    forecast.get("ci_high"),
-                    json.dumps(forecast.get("features", {})),
-                    prev_hash,
-                    rec_hash,
-                    utc_now_iso(),
-                ),
-            )
+        with self._write_lock:
+            max_attempts = 10
+            for attempt in range(max_attempts):
+                conn = sqlite3.connect(
+                    str(self.db_path),
+                    timeout=30.0,
+                    isolation_level=None,
+                    check_same_thread=False,
+                )
+                conn.row_factory = sqlite3.Row
+                try:
+                    conn.execute("BEGIN IMMEDIATE")
+                    exists = conn.execute(
+                        "SELECT 1 FROM prospective_forecasts WHERE forecast_id = ?",
+                        (forecast["forecast_id"],),
+                    ).fetchone()
+                    if exists:
+                        conn.execute("COMMIT")
+                        return
+                    last_row = conn.execute(
+                        "SELECT record_hash FROM prospective_forecasts WHERE record_hash IS NOT NULL ORDER BY rowid DESC LIMIT 1"
+                    ).fetchone()
+                    prev_hash = str(last_row["record_hash"]) if last_row else HashChainedLedger.GENESIS_HASH
+                    rec_hash = HashChainedLedger.compute_record_hash(prev_hash, forecast)
+                    conn.execute(
+                        """
+                        INSERT INTO prospective_forecasts (
+                            forecast_id, mode, model_id, season, round_number, session_code,
+                            prediction_ts, lap_number, horizon, subject_key,
+                            predicted_prob, predicted_value, ci_low, ci_high,
+                            features_json, outcome_observed, prev_hash, record_hash, created_at
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)
+                        """,
+                        (
+                            forecast["forecast_id"],
+                            forecast["mode"],
+                            forecast["model_id"],
+                            forecast["season"],
+                            forecast["round_number"],
+                            forecast["session_code"],
+                            forecast["prediction_ts"],
+                            forecast.get("lap_number"),
+                            forecast["horizon"],
+                            forecast["subject_key"],
+                            forecast.get("predicted_prob"),
+                            forecast.get("predicted_value"),
+                            forecast.get("ci_low"),
+                            forecast.get("ci_high"),
+                            json.dumps(forecast.get("features", {})),
+                            prev_hash,
+                            rec_hash,
+                            utc_now_iso(),
+                        ),
+                    )
+                    conn.execute("COMMIT")
+                    return
+                except sqlite3.OperationalError as exc:
+                    try:
+                        conn.execute("ROLLBACK")
+                    except sqlite3.Error:
+                        pass
+                    msg = str(exc).lower()
+                    if ("locked" in msg or "busy" in msg) and attempt + 1 < max_attempts:
+                        time.sleep(min(0.25, 0.01 * (2 ** min(attempt, 5))))
+                        continue
+                    raise
+                except sqlite3.IntegrityError:
+                    try:
+                        conn.execute("ROLLBACK")
+                    except sqlite3.Error:
+                        pass
+                    if attempt + 1 < max_attempts:
+                        time.sleep(min(0.1, 0.01 * (attempt + 1)))
+                        continue
+                    raise
+                except Exception:
+                    try:
+                        conn.execute("ROLLBACK")
+                    except sqlite3.Error:
+                        pass
+                    raise
+                finally:
+                    conn.close()
 
     def verify_forecast_hash_chain(self) -> Dict[str, Any]:
         with self.connection() as conn:

@@ -8,6 +8,12 @@ import numpy as np
 import pandas as pd
 
 from apex.config import settings
+from apex.processing.canonical import (
+    normalize_circuit_id,
+    normalize_constructor_id,
+    normalize_grid_position,
+    normalize_result_position,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -97,12 +103,18 @@ class FastF1Client:
         laps_df = self._extract_laps(session, season, round_number, session_code, results_df)
         rc_df = self._extract_race_control(session, season, round_number, session_code)
         weather_df = self._extract_weather(session, season, round_number, session_code)
-        telemetry_df = (
-            self._extract_telemetry(session, season, round_number, session_code)
-            if load_telemetry
-            else pd.DataFrame()
-        )
-        circuit_bundle = self._extract_circuit_geometry(session, season, circuit_id, laps_df)
+        telemetry_meta: Dict[str, Any] = {
+            "expected_drivers": 0,
+            "covered_drivers": 0,
+            "failed_drivers": 0,
+            "driver_errors": {},
+        }
+        if load_telemetry:
+            telemetry_df = self._extract_telemetry(session, season, round_number, session_code)
+            telemetry_meta = dict(getattr(self, "last_telemetry_meta", telemetry_meta))
+        else:
+            telemetry_df = pd.DataFrame()
+        circuit_bundle = self._extract_circuit_geometry(session, season, normalize_circuit_id(circuit_id), laps_df)
 
         return {
             "results": results_df,
@@ -110,6 +122,7 @@ class FastF1Client:
             "race_control": rc_df,
             "weather": weather_df,
             "telemetry": telemetry_df,
+            "telemetry_meta": telemetry_meta,
             "circuit": circuit_bundle,
         }
 
@@ -130,6 +143,9 @@ class FastF1Client:
             except Exception:
                 drv_num_int = None
             team_name = str(r.get("TeamName") or "Unknown")
+            status_val = str(r.get("Status") or "Unknown")
+            raw_grid = int(r["GridPosition"]) if pd.notna(r.get("GridPosition")) else None
+            raw_pos = int(r["Position"]) if pd.notna(r.get("Position")) else None
             rows.append(
                 {
                     "season": season,
@@ -138,11 +154,11 @@ class FastF1Client:
                     "driver_code": abbr,
                     "driver_number": drv_num_int,
                     "driver_name": str(r.get("FullName") or abbr),
-                    "constructor_id": _slugify(team_name),
+                    "constructor_id": normalize_constructor_id(team_name, season=season),
                     "constructor_name": team_name,
-                    "grid_position": int(r["GridPosition"]) if pd.notna(r.get("GridPosition")) else None,
-                    "position": int(r["Position"]) if pd.notna(r.get("Position")) else None,
-                    "status": str(r.get("Status") or "Unknown"),
+                    "grid_position": normalize_grid_position(raw_grid),
+                    "position": normalize_result_position(raw_pos, status=status_val),
+                    "status": status_val,
                     "points": float(r["Points"]) if pd.notna(r.get("Points")) else 0.0,
                     "laps_completed": int(r["Laps"]) if pd.notna(r.get("Laps")) else None,
                     "time_text": str(r.get("Time")) if pd.notna(r.get("Time")) else None,
@@ -223,14 +239,23 @@ class FastF1Client:
                 drv_num = int(r["DriverNumber"]) if pd.notna(r.get("DriverNumber")) else None
             except Exception:
                 drv_num = None
-            team = team_map.get(drv) or _slugify(str(r.get("Team") or "unknown"))
+            team = team_map.get(drv) or normalize_constructor_id(str(r.get("Team") or "unknown"), season=season)
             is_pit_in = pd.notna(r.get("PitInTime"))
             is_pit_out = pd.notna(r.get("PitOutTime"))
             pit_dur_ms = None
+            is_red_flag_pit = False
             if is_pit_out and (drv, ln - 1) in pit_in_lookup and pd.notna(r.get("pit_out_s")):
                 dur_s = float(r["pit_out_s"]) - pit_in_lookup[(drv, ln - 1)]
-                if 5.0 < dur_s < 200.0:
+                # Retain red-flag pit durations (>200s) instead of dropping them; downstream flags non-comparable
+                if dur_s > 5.0:
                     pit_dur_ms = round(dur_s * 1000.0, 1)
+                    is_red_flag_pit = dur_s > 200.0
+
+            raw_ts = r.get("TrackStatus")
+            track_status = str(raw_ts).strip() if pd.notna(raw_ts) and str(raw_ts).strip() and str(raw_ts).strip().lower() != "nan" else "1"
+            is_accurate = bool(r.get("IsAccurate")) if pd.notna(r.get("IsAccurate")) else False
+            if is_red_flag_pit:
+                is_accurate = False
 
             rows.append(
                 {
@@ -252,8 +277,8 @@ class FastF1Client:
                     "is_pit_out_lap": bool(is_pit_out),
                     "is_pit_in_lap": bool(is_pit_in),
                     "pit_duration_ms": pit_dur_ms,
-                    "track_status": str(r.get("TrackStatus") or "1"),
-                    "is_accurate": bool(r.get("IsAccurate")) if pd.notna(r.get("IsAccurate")) else False,
+                    "track_status": track_status,
+                    "is_accurate": is_accurate,
                     "speed_i1": float(r["SpeedI1"]) if pd.notna(r.get("SpeedI1")) else None,
                     "speed_i2": float(r["SpeedI2"]) if pd.notna(r.get("SpeedI2")) else None,
                     "speed_fl": float(r["SpeedFL"]) if pd.notna(r.get("SpeedFL")) else None,
@@ -350,30 +375,43 @@ class FastF1Client:
             return pd.DataFrame()
 
         frames: List[pd.DataFrame] = []
+        driver_errors: Dict[str, str] = {}
         drivers = laps["Driver"].dropna().unique().tolist()
         for drv in drivers:
             try:
                 dlaps = laps.pick_drivers(drv)
                 if dlaps.empty:
+                    driver_errors[str(drv)] = "no_laps"
                     continue
                 drv_num = str(dlaps["DriverNumber"].iloc[0])
                 tel = dlaps.get_telemetry(frequency="original")
                 if tel is None or tel.empty:
+                    driver_errors[str(drv)] = "empty_telemetry"
                     continue
+                tel = tel.reset_index(drop=True)
 
-                # Map each telemetry timestamp to its lap number using lap start times
+                # Map each telemetry timestamp to its lap number using lap start/end boundaries;
+                # leave pre-race and post-race samples as NA/None instead of clipping to lap 1 / last lap.
                 dlaps_sorted = dlaps.dropna(subset=["LapStartTime"]).sort_values("LapStartTime")
-                lap_starts_ns = dlaps_sorted["LapStartTime"].dt.total_seconds().to_numpy()
+                lap_starts_s = dlaps_sorted["LapStartTime"].dt.total_seconds().to_numpy(dtype=np.float64)
                 lap_nums = dlaps_sorted["LapNumber"].to_numpy(dtype=np.int32)
-                tel_t = tel["SessionTime"].dt.total_seconds().to_numpy()
-                idx = np.searchsorted(lap_starts_ns, tel_t, side="right") - 1
-                idx = np.clip(idx, 0, max(0, len(lap_nums) - 1))
-                assigned_laps = lap_nums[idx] if len(lap_nums) > 0 else np.zeros(len(tel), dtype=np.int32)
+                tel_t = tel["SessionTime"].dt.total_seconds().to_numpy(dtype=np.float64)
+                if len(lap_nums) > 0:
+                    idx = np.searchsorted(lap_starts_s, tel_t, side="right") - 1
+                    safe_idx = np.clip(idx, 0, len(lap_nums) - 1)
+                    assigned_arr = pd.array(lap_nums[safe_idx], dtype="Int32")
+                    before_race = tel_t < lap_starts_s[0]
+                    if "Time" in dlaps_sorted.columns and dlaps_sorted["Time"].notna().any():
+                        last_end_s = float(dlaps_sorted["Time"].dropna().dt.total_seconds().max())
+                        after_race = tel_t > last_end_s
+                    else:
+                        after_race = np.zeros(len(tel), dtype=bool)
+                    out_of_bounds = before_race | after_race | (~np.isfinite(tel_t))
+                    assigned_laps = pd.Series(assigned_arr, dtype="Int32")
+                    assigned_laps.iloc[out_of_bounds] = pd.NA
+                else:
+                    assigned_laps = pd.Series([pd.NA] * len(tel), dtype="Int32")
 
-                # Downsample gently to ~2 Hz (every 2nd sample if >3.5Hz) only if huge, or keep ~2-4Hz compactly
-                # Actually FastF1 original telemetry is ~3.7Hz car + ~3.7Hz pos merged (~7Hz). Keeping step=2 gives ~3.5Hz with ~50% less disk!
-                # Wait: preserve exact Source and full accuracy for overtakes/replay; ~180k rows/race in zstd Parquet is <3MB!
-                # Let's keep every sample where Source != 'interpolation' or step=2 for smooth 4Hz!
                 sub = pd.DataFrame(
                     {
                         "season": np.int32(season),
@@ -418,8 +456,15 @@ class FastF1Client:
                 frames.append(sub)
             except Exception as exc:
                 logger.warning("Telemetry extraction failed for %s: %s", drv, exc)
+                driver_errors[str(drv)] = str(exc)[:200]
                 continue
 
+        self.last_telemetry_meta = {
+            "expected_drivers": len(drivers),
+            "covered_drivers": len(frames),
+            "failed_drivers": len(driver_errors),
+            "driver_errors": driver_errors,
+        }
         if not frames:
             return pd.DataFrame()
         return pd.concat(frames, ignore_index=True)

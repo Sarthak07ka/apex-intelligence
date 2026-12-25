@@ -25,6 +25,19 @@ def _unwrap_estimator(art: Any) -> Any:
     return art
 
 
+def _calibrated_probability_band(prob: float, model_meta: Optional[Dict[str, Any]]) -> tuple[float, float, str]:
+    """Empirical/calibrated probability band derived from model Brier RMSE or Bernoulli uncertainty."""
+    metrics = (model_meta or {}).get("metrics") or {}
+    val_brier = metrics.get("val_brier") if metrics.get("val_brier") is not None else metrics.get("brier_score")
+    if isinstance(val_brier, (int, float)) and np.isfinite(val_brier) and val_brier > 0.0:
+        half_w = float(np.clip(np.sqrt(float(val_brier)), 0.05, 0.45))
+        source = "empirical_brier_rmse"
+    else:
+        half_w = float(np.clip(np.sqrt(max(1e-4, prob * (1.0 - prob))), 0.05, 0.45))
+        source = "bernoulli_sd_fallback"
+    return round(max(0.0, prob - half_w), 3), round(min(1.0, prob + half_w), 3), source
+
+
 def _predict_overtake_artifact(artifact: Any, X: np.ndarray) -> np.ndarray:
     est = _unwrap_estimator(artifact)
     if isinstance(est, dict) and "weights" in est:
@@ -115,6 +128,8 @@ class HistoricalBacktester:
                 sh_val = round(float(np.clip(shadow_probs[idx_r], 0.01, 0.99)), 4) if shadow_probs is not None else None
                 actual = int(row["target_overtake_3laps"])
                 brier = round((p_val - actual) ** 2, 4)
+                band_lo, band_hi, band_source = _calibrated_probability_band(p_val, ovt_meta)
+                decision_conf = round(abs(2.0 * p_val - 1.0), 4)
                 missing_core = (row.get("has_lap_times", 1.0) == 0.0) and (row.get("has_prev_interval", 1.0) == 0.0)
                 abstain = is_neutralised or (ovt_meta["stage"] in ("EXPERIMENTAL", "RESEARCH_ONLY")) or missing_core
                 reason = (
@@ -131,11 +146,14 @@ class HistoricalBacktester:
                     "closing_rate_s": round(float(row["closing_rate_s"]), 3) if pd.notna(row.get("closing_rate_s")) else None,
                     "tyre_age_delta": int(row["tyre_age_delta"]) if pd.notna(row.get("tyre_age_delta")) else None,
                     "predicted_prob": p_val,
-                    "confidence": p_val,
+                    "confidence": decision_conf,
+                    "confidence_definition": "abs(2*p - 1)",
                     "shadow_prob": sh_val,
                     "shadow_model_id": shadow_meta["model_id"] if shadow_meta else None,
-                    "ci_low": round(max(0.0, p_val - 0.14), 3),
-                    "ci_high": round(min(1.0, p_val + 0.14), 3),
+                    "ci_low": band_lo,
+                    "ci_high": band_hi,
+                    "uncertainty_band": [band_lo, band_hi],
+                    "uncertainty_band_source": band_source,
                     "actual_overtake_3laps": actual,
                     "brier_score": brier,
                     "abstained": abstain,

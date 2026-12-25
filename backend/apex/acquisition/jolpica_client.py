@@ -44,6 +44,8 @@ class JolpicaClient:
             self._last_req_ts = time.monotonic()
             resp = self.client.get(f"{self.base_url}/{path.lstrip('/')}", params=params)
             resp.raise_for_status()
+            if resp.status_code == 204:
+                return {}
             return resp.json()
 
         return self.retry.execute(_call)
@@ -83,17 +85,24 @@ class JolpicaClient:
                 f"{season}/{round_number}/laps.json",
                 params={"limit": limit, "offset": offset},
             )
-            mr = data.get("MRData", {})
-            total = int(mr.get("total", 0))
-            races = mr.get("RaceTable", {}).get("Races", [])
+            mr = data.get("MRData", {}) if isinstance(data, dict) else {}
+            try:
+                total = int(mr.get("total", 0) or 0)
+            except (TypeError, ValueError):
+                total = 0
+            races = (mr.get("RaceTable") or {}).get("Races") or []
             if not races:
                 break
-            laps = races[0].get("Laps", [])
+            laps = races[0].get("Laps") or []
             if not laps:
                 break
             all_laps.extend(laps)
-            offset += limit
-            if offset >= total:
+            # Advance by the number of rows the provider actually returned; a server
+            # may cap page size below our requested limit and using +limit would skip rows.
+            offset += len(laps)
+            if total > 0 and offset >= total:
+                break
+            if total <= 0 and len(laps) < limit:
                 break
         return all_laps
 

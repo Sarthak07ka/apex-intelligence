@@ -89,7 +89,7 @@ def record_and_guard_holdout_evaluation(
     task_name: str,
     test_race_ids: List[str],
     model_version_id: str,
-    max_allowed_touches: int = 5,
+    max_allowed_touches: int = 3,
     operation_kind: str = "EVALUATION",
 ) -> Dict[str, Any]:
     """[CHECK-09 & Audit #20] Blocks repeated holdout touches and ANY feature selection on final audit sets."""
@@ -143,7 +143,7 @@ def audit_no_leakage(
     holdout_guard_db: Any = None,
     task_name: str = "default_task",
     model_version_id: str = "audit_check",
-    max_holdout_touches: int = 5,
+    max_holdout_touches: int = 3,
     strict_require_all_14: bool = False,
     raise_on_failure: bool = True,
 ) -> Dict[str, Any]:
@@ -232,12 +232,14 @@ def audit_no_leakage(
     else:
         _set("CHECK-06", "NOT_VERIFIABLE", "Missing target column or <10 test samples.")
 
-    # CHECK-07: Overlapping encounter temporal windows across splits
-    if {"attacker_id", "defender_id"}.issubset(df.columns) and timestamp_col in df.columns and target_timestamp_col in df.columns:
+    # CHECK-07: Overlapping encounter temporal windows across splits (supports attacker_id/defender_id or attacker/defender)
+    att_col = "attacker_id" if "attacker_id" in df.columns else ("attacker" if "attacker" in df.columns else None)
+    def_col = "defender_id" if "defender_id" in df.columns else ("defender" if "defender" in df.columns else None)
+    if att_col and def_col and race_col in df.columns and timestamp_col in df.columns and target_timestamp_col in df.columns:
         def _iv(indices: np.ndarray) -> Dict[tuple[str, str, str], List[tuple[float, float]]]:
             out: Dict[tuple[str, str, str], List[tuple[float, float]]] = {}
             for _, row in df.iloc[indices].iterrows():
-                out.setdefault((str(row[race_col]), str(row["attacker_id"]), str(row["defender_id"])), []).append(
+                out.setdefault((str(row[race_col]), str(row[att_col]), str(row[def_col])), []).append(
                     (float(row[timestamp_col]), float(row[target_timestamp_col]))
                 )
             return out
@@ -247,9 +249,25 @@ def audit_no_leakage(
             for sb, eb in ev_iv.get(k, []):
                 if any(max(a0, sb) < min(a1, eb) for a0, a1 in sa):
                     leaked_keys.append(k)
+        # Also verify driver-level temporal non-overlap within any shared race_key
+        if not leaked_keys:
+            def _drv_iv(indices: np.ndarray) -> Dict[tuple[str, str], List[tuple[float, float]]]:
+                out: Dict[tuple[str, str], List[tuple[float, float]]] = {}
+                for _, row in df.iloc[indices].iterrows():
+                    rk = str(row[race_col])
+                    iv = (float(row[timestamp_col]), float(row[target_timestamp_col]))
+                    out.setdefault((rk, str(row[att_col])), []).append(iv)
+                    out.setdefault((rk, str(row[def_col])), []).append(iv)
+                return out
+            tr_d, ev_d = _drv_iv(train_idx), _drv_iv(np.concatenate([val_idx, test_idx]))
+            for k, sa in tr_d.items():
+                for sb, eb in ev_d.get(k, []):
+                    if any(max(a0, sb) < min(a1, eb) for a0, a1 in sa):
+                        leaked_keys.append(k)
+                        break
         _set("CHECK-07", "FAILED" if leaked_keys else "PASSED", f"Overlapping windows: {leaked_keys[:3]}" if leaked_keys else "No overlapping cross-split encounter windows.")
     else:
-        _set("CHECK-07", "NOT_VERIFIABLE", "Missing attacker_id/defender_id or timestamps.")
+        _set("CHECK-07", "NOT_VERIFIABLE", "Missing attacker/defender or timestamps.")
 
     # CHECK-08: Calibration split isolation
     if cal_idx is not None:
@@ -271,7 +289,7 @@ def audit_no_leakage(
     else:
         _set("CHECK-09", "NOT_VERIFIABLE", "Missing persistent holdout_guard_db.")
 
-    # CHECK-10: Completed-race shortened-distance leakage
+    # CHECK-10: Completed-race shortened-distance leakage (checks ALL *progress* features incl. race_progress_pct)
     if {"lap_number", "scheduled_total_laps", "actual_completed_laps"}.issubset(df.columns):
         shortened = df["actual_completed_laps"] < df["scheduled_total_laps"]
         leak10 = False
@@ -280,12 +298,13 @@ def audit_no_leakage(
             if "laps_remaining" in feature_cols and "laps_remaining" in sub.columns:
                 if (np.abs((sub["lap_number"] + sub["laps_remaining"]) - sub["actual_completed_laps"]) < 0.5).any():
                     leak10 = True
-            if "lap_progress_ratio" in feature_cols and "lap_progress_ratio" in sub.columns:
-                implied_act = sub["lap_number"] / np.maximum(1.0, sub["actual_completed_laps"])
-                implied_sched = sub["lap_number"] / np.maximum(1.0, sub["scheduled_total_laps"])
-                err_act = np.abs(sub["lap_progress_ratio"] - implied_act)
-                err_sched = np.abs(sub["lap_progress_ratio"] - implied_sched)
-                # Only flag leakage when ratio is closer to actual_completed_laps than pre-race scheduled_total_laps
+            progress_cols = [c for c in feature_cols if "progress" in c.lower() and c in sub.columns]
+            implied_act = sub["lap_number"] / np.maximum(1.0, sub["actual_completed_laps"])
+            implied_sched = sub["lap_number"] / np.maximum(1.0, sub["scheduled_total_laps"])
+            for p_col in progress_cols:
+                err_act = np.abs(sub[p_col] - implied_act)
+                err_sched = np.abs(sub[p_col] - implied_sched)
+                # Flag leakage whenever a progress feature matches actual_completed_laps closer than scheduled_total_laps
                 if ((err_act < 1e-3) & (err_act + 1e-4 < err_sched)).any():
                     leak10 = True
         _set("CHECK-10", "FAILED" if leak10 else "PASSED", "Completed-race length leakage detected." if leak10 else "Uses pre-race scheduled_total_laps cleanly.")

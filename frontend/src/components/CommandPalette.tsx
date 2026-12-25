@@ -1,7 +1,10 @@
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Search, X } from "lucide-react";
 import { useApex } from "../state/ApexContext";
+
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 const WORKSPACE_ITEMS = [
   { label: "Command Centre", path: "/", group: "Workspaces" },
@@ -23,8 +26,12 @@ const WORKSPACE_ITEMS = [
 ];
 
 export const CommandPalette: React.FC = () => {
-  const { cmdOpen, setCmdOpen, races, setSeason, setRoundNumber } = useApex();
+  const { cmdOpen, setCmdOpen, races, selectRace } = useApex();
   const [query, setQuery] = useState("");
+  const [activeIdx, setActiveIdx] = useState(0);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const prevFocusRef = useRef<HTMLElement | null>(null);
+  const wasOpenRef = useRef(false);
   const nav = useNavigate();
 
   const matches = useMemo(() => {
@@ -38,53 +45,138 @@ export const CommandPalette: React.FC = () => {
         path: "/replay",
         group: r.has_telemetry ? "Telemetry Races" : "Historical Races",
         onPick: () => {
-          setSeason(r.season);
-          setRoundNumber(r.round_number);
+          selectRace(r.season, r.round_number, r.circuit_id);
         },
       }));
     return [...ws, ...rc];
-  }, [query, races]);
+  }, [query, races, selectRace]);
+
+  const close = useCallback(() => {
+    setCmdOpen(false);
+    setQuery("");
+    setActiveIdx(0);
+  }, [setCmdOpen]);
+
+  useEffect(() => {
+    setActiveIdx(0);
+  }, [query, cmdOpen]);
+
+  useEffect(() => {
+    if (cmdOpen && !wasOpenRef.current) {
+      prevFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    } else if (!cmdOpen && wasOpenRef.current) {
+      const target = prevFocusRef.current;
+      prevFocusRef.current = null;
+      if (target && target.isConnected) {
+        window.requestAnimationFrame(() => target.focus());
+      }
+    }
+    wasOpenRef.current = cmdOpen;
+  }, [cmdOpen]);
+
+  useEffect(() => {
+    if (!cmdOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        close();
+        return;
+      }
+      if (e.key === "Tab" && dialogRef.current) {
+        const focusables = Array.from(dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+          (el) => el.offsetParent !== null || el === document.activeElement,
+        );
+        if (focusables.length === 0) {
+          e.preventDefault();
+          return;
+        }
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const active = document.activeElement;
+        if (e.shiftKey) {
+          if (active === first || !dialogRef.current.contains(active)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else if (active === last || !dialogRef.current.contains(active)) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [cmdOpen, close]);
+
+  const pickItem = (item: any) => {
+    item.onPick?.();
+    nav(item.path);
+    close();
+  };
 
   if (!cmdOpen) return null;
 
   return (
     <div
       className="fixed inset-0 z-50 bg-black/70 flex items-start justify-center pt-20 px-4"
-      onClick={() => setCmdOpen(false)}
+      onClick={close}
     >
       <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Command palette"
         className="w-full max-w-xl apex-panel shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center gap-2 px-3 py-2.5 border-b border-[#1E2631]">
-          <Search className="w-4 h-4 text-[#00D2BE]" />
+        <div className="flex items-center gap-2 px-3 py-2.5 border-b border-[#26262E]">
+          <Search className="w-4 h-4 text-[#E10600]" />
           <input
             autoFocus
+            aria-label="Search workspaces and races"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowDown" && matches.length > 0) {
+                e.preventDefault();
+                setActiveIdx((i) => (i + 1) % matches.length);
+              } else if (e.key === "ArrowUp" && matches.length > 0) {
+                e.preventDefault();
+                setActiveIdx((i) => (i - 1 + matches.length) % matches.length);
+              } else if (e.key === "Enter" && matches.length > 0) {
+                e.preventDefault();
+                pickItem(matches[activeIdx] || matches[0]);
+              }
+            }}
             placeholder="Jump to workspace, Grand Prix, circuit, or live Pit Wall..."
-            className="flex-1 bg-transparent outline-none text-sm text-[#EDF2F7] placeholder:text-[#64748B]"
+            className="flex-1 bg-transparent outline-none text-sm text-[#FAFAFA] placeholder:text-[#71717A]"
           />
-          <button onClick={() => setCmdOpen(false)} className="text-[#64748B] hover:text-[#EDF2F7]">
+          <button type="button" onClick={close} aria-label="Close command palette" className="text-[#71717A] hover:text-[#FAFAFA]">
             <X className="w-4 h-4" />
           </button>
         </div>
-        <div className="max-h-80 overflow-y-auto apex-scrollbar divide-y divide-[#1E2631]/60">
+        <div role="listbox" aria-label="Matching workspaces and races" className="max-h-80 overflow-y-auto apex-scrollbar divide-y divide-[#26262E]/60">
           {matches.map((item: any, idx) => (
             <button
               key={idx}
-              onClick={() => {
-                item.onPick?.();
-                nav(item.path);
-                setCmdOpen(false);
-                setQuery("");
-              }}
-              className="w-full flex items-center justify-between px-3.5 py-2 text-left hover:bg-[#141920] transition-colors"
+              type="button"
+              role="option"
+              aria-selected={idx === activeIdx}
+              onClick={() => pickItem(item)}
+              onMouseEnter={() => setActiveIdx(idx)}
+              className={`w-full flex items-center justify-between px-3.5 py-2 text-left transition-colors ${
+                idx === activeIdx ? "bg-[#1A1A20]" : "hover:bg-[#1A1A20]"
+              }`}
             >
-              <span className="text-xs font-medium text-[#EDF2F7]">{item.label}</span>
-              <span className="text-[10px] font-mono-num uppercase text-[#64748B]">{item.group}</span>
+              <span className="text-xs font-medium text-[#FAFAFA]">{item.label}</span>
+              <span className="text-[10px] font-mono-num uppercase text-[#71717A]">{item.group}</span>
             </button>
           ))}
+          {matches.length === 0 && (
+            <div className="px-3.5 py-6 text-center text-xs text-[#71717A]">
+              No matching workspaces or races for &ldquo;{query}&rdquo;.
+            </div>
+          )}
         </div>
       </div>
     </div>

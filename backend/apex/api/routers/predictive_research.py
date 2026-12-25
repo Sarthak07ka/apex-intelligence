@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, HTTPException, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 import json
 
@@ -22,18 +22,28 @@ router = APIRouter(prefix="/api/v1", tags=["predictive-research-observatory"])
 
 class ResearchQueryRequest(BaseModel):
     dataset: str = Field(default="encounters", pattern="^(encounters|overtakes|incidents)$")
-    season: Optional[int] = None
+    season: Optional[int] = Field(default=None, ge=1950, le=2100)
     circuit_id: Optional[str] = None
     driver: Optional[str] = None
     constructor_id: Optional[str] = None
     compound: Optional[str] = None
-    min_confidence: float = Field(default=0.0, ge=0.0, le=1.0)
+    min_confidence: float = Field(default=0.0, ge=0.0, le=1.0, allow_inf_nan=False)
     limit: int = Field(default=100, ge=1, le=500)
+
+
+class CopilotContext(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    season: Optional[int] = Field(default=None, ge=1950, le=2100)
+    round_number: Optional[int] = Field(default=None, ge=1, le=30)
+    driver_code: Optional[str] = Field(default=None, pattern=r"^[A-Za-z]{2,4}$")
+    constructor_id: Optional[str] = Field(default=None, max_length=64)
+    circuit_id: Optional[str] = Field(default=None, max_length=64)
 
 
 class CopilotRequest(BaseModel):
     question: str = Field(min_length=3, max_length=600)
-    context: Dict[str, Any] = Field(default_factory=dict)
+    context: CopilotContext = Field(default_factory=CopilotContext)
 
 
 class WorkspaceSaveRequest(BaseModel):
@@ -52,8 +62,8 @@ def list_models(target: Optional[str] = None) -> dict:
 
 @router.get("/predictive/backtest")
 def run_backtest(
-    season: int,
-    round_number: int,
+    season: int = Query(..., ge=1950, le=2100),
+    round_number: int = Query(..., ge=1, le=30),
     lap_number: int = Query(15, ge=3, le=85),
     freeze_record: bool = False,
 ) -> dict:
@@ -92,7 +102,7 @@ def execute_custom_research(req: ResearchQueryRequest) -> dict:
 @router.post("/research/copilot")
 def ask_copilot(req: CopilotRequest) -> dict:
     cp = ResearchCopilotEngine(get_sqlite(), get_duck())
-    return cp.ask(req.question, req.context)
+    return cp.ask(req.question, req.context.model_dump(exclude_none=True))
 
 
 @router.get("/observatory/status")
@@ -130,7 +140,7 @@ def get_observatory_status() -> dict:
 
 
 @router.get("/observatory/coverage")
-def get_data_coverage(season: Optional[int] = None) -> dict:
+def get_data_coverage(season: Optional[int] = Query(None, ge=1950, le=2100)) -> dict:
     sqlite = get_sqlite()
     rows = sqlite.get_coverage(season=season)
     return {"count": len(rows), "coverage": rows}

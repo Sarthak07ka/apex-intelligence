@@ -57,13 +57,14 @@ class GeospatialMapMatcher:
         if dist is None:
             return {"corner_number": None, "phase": "UNKNOWN", "distance_m": None, "uncertainty_m": None}
 
-        dist_mod = dist % max(self.length_m, 1.0)
+        track_len = max(float(self.length_m), 1.0)
+        dist_mod = dist % track_len
         diffs = self._corner_dist - dist_mod
         # Wrap-around distance
-        abs_diffs = np.minimum(np.abs(diffs), self.length_m - np.abs(diffs))
+        abs_diffs = np.minimum(np.abs(diffs), track_len - np.abs(diffs))
         nearest_idx = int(np.argmin(abs_diffs))
         cnum = self._corner_nums[nearest_idx]
-        signed_delta = dist_mod - self._corner_dist[nearest_idx]
+        signed_delta = self._shortest_signed_delta(dist_mod - self._corner_dist[nearest_idx], track_len)
 
         # If XY is also given and nearest corner by distance is >150m away in XY, check XY-nearest
         if x is not None and y is not None and len(self._corner_xy) > 0:
@@ -71,7 +72,7 @@ class GeospatialMapMatcher:
             xy_idx = int(np.argmin(xy_dists))
             if abs_diffs[nearest_idx] > 180.0 and xy_dists[xy_idx] < 600.0:
                 cnum = self._corner_nums[xy_idx]
-                signed_delta = dist_mod - self._corner_dist[xy_idx]
+                signed_delta = self._shortest_signed_delta(dist_mod - self._corner_dist[xy_idx], track_len)
 
         if -120.0 <= signed_delta < -25.0:
             phase = "CORNER_ENTRY"
@@ -89,6 +90,12 @@ class GeospatialMapMatcher:
             "distance_m": round(dist_mod, 1),
             "uncertainty_m": uncertainty_m,
         }
+
+    @staticmethod
+    def _shortest_signed_delta(delta: float, track_len: float) -> float:
+        """Wraps a signed distance along a closed circuit into [-L/2, L/2)."""
+        half = track_len / 2.0
+        return float((delta + half) % track_len - half)
 
     def match_trajectory_hmm(self, xs: Sequence[float], ys: Sequence[float]) -> List[Dict[str, Any]]:
         """Runs Viterbi HMM trajectory matching via modular v2_interfaces slot."""

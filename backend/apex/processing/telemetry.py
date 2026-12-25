@@ -5,8 +5,9 @@ from typing import Any, Dict, List, Optional
 import numpy as np
 import pandas as pd
 
-from apex.db.duck_store import DuckStore
+from apex.db.duck_store import DuckStore, validate_session_code
 from apex.db.sqlite_store import SQLiteStore
+from apex.processing.interpolation import bounded_interp
 
 
 class TelemetryEngine:
@@ -27,6 +28,8 @@ class TelemetryEngine:
     ) -> Dict[str, Any]:
         if not drivers:
             return {"supported": False, "reason": "No drivers specified", "series": {}}
+
+        session_code = validate_session_code(session_code)
 
         if not self.duck.telemetry_path(season, round_number, session_code).exists():
             return {
@@ -91,36 +94,20 @@ class TelemetryEngine:
 
         grid = np.linspace(0.0, max_dist, points)
         ref_drv = drivers[0] if drivers[0] in raw_traces else next(iter(raw_traces.keys()))
-        ref_df = raw_traces[ref_drv]
-        ref_time_grid = np.interp(grid, ref_df["lap_dist_m"].to_numpy(), ref_df["rel_time_s"].to_numpy())
+        def interpolate(df: pd.DataFrame, col: str) -> np.ndarray:
+            distances = df["lap_dist_m"].to_numpy(dtype=float)
+            values = pd.to_numeric(df[col], errors="coerce").to_numpy(dtype=float)
+            valid = np.isfinite(distances) & np.isfinite(values)
+            return bounded_interp(grid, distances[valid], values[valid], max_gap=120.0)
 
+        ref_time_grid = interpolate(raw_traces[ref_drv], "rel_time_s")
         for drv, df in raw_traces.items():
-            d_arr = df["lap_dist_m"].to_numpy(dtype=float)
-            pos_idx = np.searchsorted(d_arr, grid)
-            left_d = np.where(pos_idx > 0, grid - d_arr[np.clip(pos_idx - 1, 0, len(d_arr) - 1)], np.inf)
-            right_d = np.where(pos_idx < len(d_arr), d_arr[np.clip(pos_idx, 0, len(d_arr) - 1)] - grid, np.inf)
-            nearest_dd = np.minimum(left_d, right_d)
-            in_bounds = (grid >= d_arr[0]) & (grid <= d_arr[-1]) & (nearest_dd <= 120.0)
-
-            def _interp_channel(col: str) -> np.ndarray:
-                vals = pd.to_numeric(df[col], errors="coerce").to_numpy(dtype=float)
-                ok = np.isfinite(vals) & np.isfinite(d_arr)
-                if ok.sum() < 2:
-                    return np.full(len(grid), np.nan)
-                dv, vv = d_arr[ok], vals[ok]
-                p_i = np.searchsorted(dv, grid)
-                ld = np.where(p_i > 0, grid - dv[np.clip(p_i - 1, 0, len(dv) - 1)], np.inf)
-                rd = np.where(p_i < len(dv), dv[np.clip(p_i, 0, len(dv) - 1)] - grid, np.inf)
-                ok_g = (grid >= dv[0]) & (grid <= dv[-1]) & (np.minimum(ld, rd) <= 120.0)
-                out = np.interp(grid, dv, vv, left=np.nan, right=np.nan)
-                return np.where(in_bounds & ok_g, out, np.nan)
-
-            t_grid = _interp_channel("rel_time_s")
-            spd_grid = _interp_channel("speed_kmh")
-            thr_grid = _interp_channel("throttle_pct")
-            brk_grid = _interp_channel("brake")
-            gear_grid = _interp_channel("gear")
-            rpm_grid = _interp_channel("rpm")
+            t_grid = ref_time_grid if drv == ref_drv else interpolate(df, "rel_time_s")
+            spd_grid = interpolate(df, "speed_kmh")
+            thr_grid = interpolate(df, "throttle_pct")
+            brk_grid = interpolate(df, "brake")
+            gear_grid = interpolate(df, "gear")
+            rpm_grid = interpolate(df, "rpm")
             delta_s = t_grid - ref_time_grid
 
             series[drv] = {

@@ -12,6 +12,15 @@ from apex.db.sqlite_store import SQLiteStore
 from apex.live.providers import LiveStreamProvider
 
 
+class RaceDataUnavailable(ValueError):
+    """No race laps are available for historical playback."""
+
+
+MAX_SIM_ADVANCE_PER_POLL_S = 60.0
+MAX_EVENTS_PER_POLL = 2500
+CRITICAL_EMULATOR_CHANNELS = frozenset({"lap", "pit", "race_control", "session_transition", "session_status"})
+
+
 class HistoricalStreamEmulator(LiveStreamProvider):
     """
     Replays genuine historical F1 sessions chronologically through the LiveStreamProvider contract.
@@ -68,10 +77,14 @@ class HistoricalStreamEmulator(LiveStreamProvider):
                    track_status, lap_start_time_s, gap_to_leader_s, interval_s
             FROM laps
             WHERE season=? AND round_number=? AND session_code='R'
+              AND lap_number > 0 AND trim(driver_code) <> ''
+              AND (lap_start_time_s IS NULL OR isfinite(lap_start_time_s))
             ORDER BY lap_start_time_s NULLS LAST, lap_number, position
             """,
             [self.season, self.round_number],
         )
+        if laps.empty:
+            raise RaceDataUnavailable(f"No playable laps for {self.season} round {self.round_number}.")
         rc = self.duck.query_df(
             "SELECT event_time_s, lap_number, category, flag, message FROM race_control WHERE season=? AND round_number=? AND session_code='R'",
             [self.season, self.round_number],
@@ -99,7 +112,7 @@ class HistoricalStreamEmulator(LiveStreamProvider):
                             "compound": str(r["compound"] or "UNKNOWN"),
                             "tyre_life": int(r["tyre_life"]) if pd.notna(r["tyre_life"]) else None,
                             "stint": int(r["stint"]) if pd.notna(r["stint"]) else None,
-                            "in_pit": bool(r["is_pit_in_lap"] or r["is_pit_out_lap"]),
+                            "in_pit": any(pd.notna(r[k]) and bool(r[k]) for k in ("is_pit_in_lap", "is_pit_out_lap")),
                             "track_status": str(r["track_status"] or "1"),
                             "gap_to_leader_s": float(r["gap_to_leader_s"]) if pd.notna(r["gap_to_leader_s"]) else None,
                             "interval_s": float(r["interval_s"]) if pd.notna(r["interval_s"]) else None,
@@ -131,7 +144,7 @@ class HistoricalStreamEmulator(LiveStreamProvider):
                         "payload": {
                             "air_temp_c": float(r["air_temp_c"]) if pd.notna(r["air_temp_c"]) else None,
                             "track_temp_c": float(r["track_temp_c"]) if pd.notna(r["track_temp_c"]) else None,
-                            "rainfall": bool(r["rainfall"]),
+                            "rainfall": bool(r["rainfall"]) if pd.notna(r["rainfall"]) else None,
                         },
                     }
                 )
@@ -170,16 +183,19 @@ class HistoricalStreamEmulator(LiveStreamProvider):
             while self._cursor_idx < len(events) and events[self._cursor_idx]["sim_t_s"] < self._sim_t_s:
                 self._cursor_idx += 1
 
-    def seek_to_lap(self, lap_number: int) -> None:
+    def seek_to_lap(self, lap_number: int) -> bool:
         lap_events = [e["sim_t_s"] for e in self._timeline if e["channel"] == "lap" and e["payload"]["lap_number"] == lap_number]
         if not lap_events:
-            return
+            return False
         target_t = min(lap_events)
         self._sim_t_s = target_t
         self._cursor_idx = 0
         # Fast-forward cursor up to target_t (processor can reset or replay up to lap)
         while self._cursor_idx < len(self._timeline) and self._timeline[self._cursor_idx]["sim_t_s"] < target_t - 180.0:
             self._cursor_idx += 1
+
+        self._last_wall_ts = time.monotonic()
+        return True
 
     def step_seconds(self, delta_sim_s: float) -> List[Dict[str, Any]]:
         """Explicit deterministic time step (great for unit tests and manual stepping)."""
@@ -190,21 +206,26 @@ class HistoricalStreamEmulator(LiveStreamProvider):
 
     def poll_events(self) -> List[Dict[str, Any]]:
         now = time.monotonic()
-        dt = now - self._last_wall_ts
+        dt = max(0.0, now - self._last_wall_ts)
         self._last_wall_ts = now
         if self.paused or self.outage_active:
             return []
-        self._sim_t_s += dt * self.speed_multiplier
-        return self._emit_until_sim_t()
+        self._sim_t_s += min(MAX_SIM_ADVANCE_PER_POLL_S, dt * self.speed_multiplier)
+        return self._emit_until_sim_t(max_events=MAX_EVENTS_PER_POLL)
 
-    def _emit_until_sim_t(self) -> List[Dict[str, Any]]:
+    def _emit_until_sim_t(self, max_events: Optional[int] = None) -> List[Dict[str, Any]]:
         batch: List[Dict[str, Any]] = []
         ingest_ts = datetime.now(timezone.utc).isoformat()
         while self._cursor_idx < len(self._timeline) and self._timeline[self._cursor_idx]["sim_t_s"] <= self._sim_t_s:
+            if max_events is not None and len(batch) >= max_events:
+                # Leave _cursor_idx pointing at this event so no events (especially critical ones)
+                # are ever skipped or lost under a burst.
+                break
             raw = self._timeline[self._cursor_idx]
             self._cursor_idx += 1
 
-            if self.inject_drop_rate > 0 and self._rng.random() < self.inject_drop_rate:
+            is_critical = raw["channel"] in CRITICAL_EMULATOR_CHANNELS
+            if not is_critical and self.inject_drop_rate > 0 and self._rng.random() < self.inject_drop_rate:
                 continue
 
             ev_ts = (self._base_utc + timedelta(seconds=raw["sim_t_s"])).isoformat()

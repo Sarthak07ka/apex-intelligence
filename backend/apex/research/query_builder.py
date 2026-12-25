@@ -124,13 +124,19 @@ class ResearchQueryBuilder:
                 """,
                 [*params, limit],
             )
+            summary = self.duck.query(
+                f"""
+                SELECT COUNT(*) AS sample_size,
+                       COUNT(*) FILTER (WHERE o.is_genuine_on_track) AS genuine_count
+                FROM overtakes o
+                WHERE {sql_where}
+                """,
+                params,
+            )[0]
             return {
                 "dataset": "overtakes",
                 "filters": {"season": season, "circuit_id": circuit_id, "driver": driver, "constructor_id": constructor_id, "compound": compound, "min_confidence": min_confidence},
-                "summary": {
-                    "sample_size": len(rows),
-                    "genuine_count": sum(1 for r in rows if r["is_genuine_on_track"]),
-                },
+                "summary": summary,
                 "rows": rows,
                 "limitations": "Includes non-genuine classifications (PIT_CYCLE, OPENING_LAP, SC_VSC) when unfiltered.",
             }
@@ -163,10 +169,14 @@ class ResearchQueryBuilder:
                 """,
                 [*params, limit],
             )
+            summary = self.duck.query(
+                f"SELECT COUNT(*) AS sample_size FROM incidents i WHERE {sql_where}",
+                params,
+            )[0]
             return {
                 "dataset": "incidents",
-                "filters": {"season": season, "circuit_id": circuit_id, "driver": driver, "constructor_id": constructor_id},
-                "summary": {"sample_size": len(rows)},
+                "filters": {"season": season, "circuit_id": circuit_id, "driver": driver, "constructor_id": constructor_id, "min_confidence": min_confidence},
+                "summary": summary,
                 "rows": rows,
                 "limitations": "Derived from FIA race control messages and official classification statuses.",
             }

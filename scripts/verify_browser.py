@@ -1,16 +1,10 @@
 from __future__ import annotations
 
+import argparse
 import json
-import sys
 from pathlib import Path
-from playwright.sync_api import sync_playwright
 
-ROOT = Path(__file__).resolve().parents[1]
-SHOTS_DIR = ROOT / "screenshots"
-SHOTS_DIR.mkdir(parents=True, exist_ok=True)
-
-CHROME_PATH = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-FRONTEND_URL = "http://127.0.0.1:5173"
+from playwright.sync_api import Browser, expect, sync_playwright
 
 ROUTES = [
     ("01_command_centre", "/"),
@@ -32,70 +26,69 @@ ROUTES = [
 ]
 
 
-def main() -> None:
-    console_errors = []
-    page_errors = []
-    http_failures = []
-    overflow_issues = []
+def audit_routes(
+    browser: Browser, url: str, width: int, screenshots: Path | None
+) -> list[str]:
+    failures: list[str] = []
+    context = browser.new_context(viewport={"width": width, "height": 900})
+    page = context.new_page()
+    page.on("pageerror", lambda exc: failures.append(f"{page.url}: {exc}"))
+    page.on("console", lambda msg: failures.append(f"{page.url}: {msg.text}") if msg.type == "error" else None)
+    page.on("response", lambda res: failures.append(f"{res.status} {res.url}") if res.status >= 400 else None)
 
-    with sync_playwright() as p:
-        browser = p.chromium.launch(executable_path=CHROME_PATH, headless=True)
-        context = browser.new_context(viewport={"width": 1440, "height": 900})
-        page = context.new_page()
-
-        page.on("console", lambda msg: console_errors.append(msg.text) if msg.type == "error" else None)
-        page.on("pageerror", lambda exc: page_errors.append(str(exc)))
-        page.on(
-            "response",
-            lambda res: http_failures.append(f"{res.status} {res.url}") if res.status >= 400 else None,
-        )
-
+    try:
         for name, route in ROUTES:
-            page.goto(f"{FRONTEND_URL}{route}", wait_until="networkidle", timeout=20000)
-            page.wait_for_timeout(900)
+            page.goto(f"{url}{route}", wait_until="domcontentloaded", timeout=20_000)
+            page.wait_for_load_state("networkidle", timeout=5_000) if route != "/live" else page.wait_for_timeout(800)
+            if not page.locator("#root").inner_text().strip():
+                failures.append(f"{route}: empty app")
+            if page.evaluate("document.documentElement.scrollWidth > innerWidth + 2"):
+                failures.append(f"{route}: horizontal overflow at {width}px")
+            if screenshots:
+                page.screenshot(path=screenshots / f"{width}_{name}.png")
+    finally:
+        context.close()
+    return failures
 
-            # Interactive checks on key workspaces
-            if name == "16_live_pitwall":
-                btn = page.locator("button:has-text('Start Stream Emulator')")
-                if btn.count() > 0:
-                    btn.first.click()
-                    page.wait_for_selector("table tbody tr", timeout=12000)
-                    page.wait_for_timeout(1200)
-            elif name == "14_research_copilot":
-                btn = page.locator("button:has-text('Ask Copilot')")
-                if btn.count() > 0:
-                    btn.first.click()
-                    page.wait_for_timeout(800)
 
-            overflow = page.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth + 2")
-            if overflow:
-                overflow_issues.append(f"desktop:{route}")
+def exercise_emulator(browser: Browser, url: str, race: str) -> None:
+    page = browser.new_page(viewport={"width": 390, "height": 844})
+    try:
+        page.goto(f"{url}/live")
+        page.get_by_role("combobox", name="Emulator race").select_option(race, timeout=10_000)
+        page.get_by_role("button", name="Start Emulator").click()
+        expect(page.locator("table tbody tr").first).to_be_visible(timeout=12_000)
+        with page.expect_response(lambda response: response.url.endswith("/live/emulator/control")) as control:
+            page.get_by_role("button", name="Pause", exact=False).click()
+        if not control.value.ok:
+            raise RuntimeError(f"Pausing emulator returned HTTP {control.value.status}")
+    finally:
+        page.close()
 
-            page.screenshot(path=str(SHOTS_DIR / f"{name}.png"), full_page=False)
 
-        # Mobile viewport audit
-        mob_ctx = browser.new_context(viewport={"width": 390, "height": 844})
-        mob_page = mob_ctx.new_page()
-        for name, route in [("17_mobile_command", "/"), ("18_mobile_live", "/live")]:
-            mob_page.goto(f"{FRONTEND_URL}{route}", wait_until="networkidle", timeout=20000)
-            mob_page.wait_for_timeout(800)
-            overflow = mob_page.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth + 2")
-            if overflow:
-                overflow_issues.append(f"mobile:{route}")
-            mob_page.screenshot(path=str(SHOTS_DIR / f"{name}.png"), full_page=False)
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Smoke-test all APEX application routes.")
+    parser.add_argument("--url", default="http://127.0.0.1:5173")
+    parser.add_argument("--channel", help="Use an installed browser channel, e.g. chrome.")
+    parser.add_argument("--screenshots", type=Path)
+    parser.add_argument("--emulator-race", help="Exercise start and pause for an imported season:round.")
+    args = parser.parse_args()
+    url = args.url.rstrip("/")
+    if args.screenshots:
+        args.screenshots.mkdir(parents=True, exist_ok=True)
 
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel=args.channel)
+        failures = []
+        for width in (1440, 390):
+            failures.extend(audit_routes(browser, url, width, args.screenshots))
+        if args.emulator_race:
+            exercise_emulator(browser, url, args.emulator_race)
         browser.close()
 
-    report = {
-        "screenshots_captured": len(list(SHOTS_DIR.glob("*.png"))),
-        "console_errors": console_errors,
-        "page_errors": page_errors,
-        "http_500_failures": http_failures,
-        "overflow_issues": overflow_issues,
-    }
-    print(json.dumps(report, indent=2))
-    if console_errors or page_errors or http_failures:
-        sys.exit(1)
+    print(json.dumps({"routes_checked": len(ROUTES) * 2, "failures": failures}, indent=2))
+    if failures:
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

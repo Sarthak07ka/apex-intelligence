@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
@@ -15,10 +16,17 @@ from apex.acquisition.manifest import AcquisitionTracker
 from apex.config import settings
 from apex.db.duck_store import DuckStore
 from apex.db.sqlite_store import SQLiteStore
+from apex.processing.canonical import (
+    normalize_constructor_id,
+    resolve_jolpica_driver_code,
+    source_rank,
+)
 
 logger = logging.getLogger(__name__)
 
-CODEX_DEFAULT_ROOT = Path("/Users/sarthakkanodia/Documents/Codex/2026-12-14/tak/outputs/apex")
+CODEX_DEFAULT_ROOT: Optional[Path] = (
+    Path(os.environ["APEX_CODEX_ROOT"]) if os.environ.get("APEX_CODEX_ROOT") else None
+)
 
 CODEX_DENSE_FIELDS = {
     "car_data": (
@@ -50,6 +58,13 @@ def decode_codex_payload(endpoint: str, payload: str) -> Dict[str, Any]:
         vals = json.loads(payload[2:])
         return dict(zip(CODEX_DENSE_FIELDS[endpoint], vals))
     return json.loads(payload)
+
+
+def _sqlite_table_exists(con: sqlite3.Connection, table: str) -> bool:
+    row = con.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)
+    ).fetchone()
+    return row is not None
 
 
 def snapshot_sqlite_readonly(src_path: Path, dst_path: Optional[Path] = None) -> sqlite3.Connection:
@@ -137,7 +152,8 @@ def _resolve_jolpica_driver(
     for k, v in id_map.items():
         if len(k) >= 4 and k in dl:
             return v
-    return dl[:3].upper(), None, "unknown"
+    code = resolve_jolpica_driver_code(dl)
+    return code, None, "unknown"
 
 
 class CodexInteroperabilityBridge:
@@ -149,11 +165,14 @@ class CodexInteroperabilityBridge:
 
     def __init__(
         self,
-        codex_root: Path = CODEX_DEFAULT_ROOT,
+        codex_root: Optional[Path] = None,
         sqlite: Optional[SQLiteStore] = None,
         duck: Optional[DuckStore] = None,
     ) -> None:
-        self.codex_root = Path(codex_root)
+        resolved_root = codex_root or (Path(os.environ["APEX_CODEX_ROOT"]) if os.environ.get("APEX_CODEX_ROOT") else None)
+        if resolved_root is None:
+            raise ValueError("codex_root must be provided explicitly or APEX_CODEX_ROOT environment variable must be set")
+        self.codex_root = Path(resolved_root)
         self.sqlite = sqlite or SQLiteStore()
         self.duck = duck or DuckStore()
         self.tracker = AcquisitionTracker(self.sqlite, worker_id="codex-bridge-1")
@@ -183,9 +202,8 @@ class CodexInteroperabilityBridge:
         if not snap_path.exists():
             self.create_consistent_snapshots()
         if not snap_path.exists():
-            return {"imported_races": 0, "reason": "No codex apex snapshot found"}
+            return {"imported_races": 0, "total_laps": 0, "reason": "No codex apex snapshot found"}
 
-        con = sqlite3.connect(str(snap_path))
         races_with_laps = {
             (int(r["season"]), int(r["round_number"])): str(r["src"])
             for r in self.duck.query(
@@ -197,153 +215,197 @@ class CodexInteroperabilityBridge:
             for r in self.duck.query("SELECT season, round_number, race_name, circuit_id FROM races")
         }
 
-        pair_rows = con.execute(
-            "SELECT DISTINCT season, round FROM details WHERE kind='laps' ORDER BY season, round"
-        ).fetchall()
-
         imported_races = 0
         total_laps = 0
         skipped_richer = 0
-        for season, rnd in pair_rows:
-            season, rnd = int(season), int(rnd)
-            existing_src = races_with_laps.get((season, rnd))
-            # Never downgrade an existing OpenF1/telemetry race with coarser Jolpica laps
-            if not overwrite_existing and existing_src and "openf1" in existing_src.lower():
-                skipped_richer += 1
-                continue
-            if not overwrite_existing and existing_src and "jolpica" in existing_src.lower():
-                continue
+        failed_races: List[Dict[str, Any]] = []
+        con = sqlite3.connect(str(snap_path))
+        try:
+            if not _sqlite_table_exists(con, "details"):
+                return {
+                    "imported_races": 0,
+                    "total_laps": 0,
+                    "skipped_richer_openf1": 0,
+                    "failed": 0,
+                    "reason": "Codex apex snapshot has no details table",
+                }
+            pair_rows = con.execute(
+                "SELECT DISTINCT season, round FROM details WHERE kind='laps' ORDER BY season, round"
+            ).fetchall()
+        except sqlite3.DatabaseError as exc:
+            con.close()
+            logger.warning("Cannot read Codex jolpica snapshot: %s", exc)
+            return {
+                "imported_races": 0,
+                "total_laps": 0,
+                "skipped_richer_openf1": 0,
+                "failed": 0,
+                "reason": f"Invalid codex apex snapshot: {exc}",
+            }
 
-            laps_rec = con.execute(
-                "SELECT body FROM details WHERE season=? AND round=? AND kind='laps'", (season, rnd)
-            ).fetchone()
-            pits_rec = con.execute(
-                "SELECT body FROM details WHERE season=? AND round=? AND kind='pitStops'", (season, rnd)
-            ).fetchone()
-            if not laps_rec:
-                continue
-
-            laps_raw = json.loads(laps_rec[0])
-            pits_raw = json.loads(pits_rec[0]) if pits_rec else []
-            pit_lookup: Dict[Tuple[str, int], float] = {}
-            for p in pits_raw:
-                did = str(p.get("driverId") or "")
-                ln = int(p.get("lap") or 0)
-                dur = p.get("duration")
+        try:
+            for season, rnd in pair_rows:
                 try:
-                    ms = parse_lap_time_to_ms(str(dur)) if dur is not None else None
-                except Exception:
-                    ms = None
-                pit_lookup[(did, ln)] = ms if ms is not None else 22000.0
+                    season, rnd = int(season), int(rnd)
+                    existing_src = races_with_laps.get((season, rnd))
+                    # Never downgrade an existing richer source (OpenF1/FastF1/telemetry) with coarser Jolpica laps
+                    if not overwrite_existing and existing_src:
+                        if source_rank(existing_src) > source_rank("jolpica"):
+                            skipped_richer += 1
+                            continue
+                        continue
 
-            res_rows = self.duck.query(
-                "SELECT driver_code, driver_number, driver_name, constructor_id FROM session_results WHERE season=? AND round_number=? AND session_code='R'",
-                [season, rnd],
-            )
-            id_map = _build_jolpica_driver_map(res_rows)
+                    laps_rec = con.execute(
+                        "SELECT body FROM details WHERE season=? AND round=? AND kind='laps'", (season, rnd)
+                    ).fetchone()
+                    pits_rec = con.execute(
+                        "SELECT body FROM details WHERE season=? AND round=? AND kind='pitStops'", (season, rnd)
+                    ).fetchone()
+                    if not laps_rec:
+                        continue
 
-            cum_s: Dict[str, float] = {}
-            raw_rows: List[Dict[str, Any]] = []
-            for lap_obj in laps_raw:
-                ln = int(lap_obj["number"])
-                timings = lap_obj.get("Timings", [])
-                lap_end_pairs: List[Tuple[str, float]] = []
-                for t in timings:
-                    did = str(t.get("driverId") or "")
-                    ms = parse_lap_time_to_ms(t.get("time"))
-                    prev = cum_s.get(did, 0.0)
-                    dur_s = (ms / 1000.0) if ms else 90.0
-                    end_s = prev + dur_s
-                    cum_s[did] = end_s
-                    lap_end_pairs.append((did, end_s))
-                lap_end_pairs.sort(key=lambda x: x[1])
-                leader_end = lap_end_pairs[0][1] if lap_end_pairs else 0.0
-                prev_end_map: Dict[str, Tuple[float, Optional[float]]] = {}
-                for i, (did, es) in enumerate(lap_end_pairs):
-                    gap_l = round(max(0.0, es - leader_end), 3)
-                    int_s = round(max(0.0, es - lap_end_pairs[i - 1][1]), 3) if i > 0 else 0.0
-                    prev_end_map[did] = (gap_l, int_s)
+                    laps_raw = json.loads(laps_rec[0])
+                    if not isinstance(laps_raw, list):
+                        raise ValueError("laps payload is not a list")
+                    pits_raw = json.loads(pits_rec[0]) if pits_rec else []
+                    if not isinstance(pits_raw, list):
+                        pits_raw = []
+                    pit_lookup: Dict[Tuple[str, int], float] = {}
+                    for p in pits_raw:
+                        if not isinstance(p, dict):
+                            continue
+                        did = str(p.get("driverId") or "")
+                        try:
+                            ln = int(p.get("lap") or 0)
+                        except (TypeError, ValueError):
+                            continue
+                        dur = p.get("duration")
+                        try:
+                            ms = parse_lap_time_to_ms(str(dur)) if dur is not None else None
+                        except Exception:
+                            ms = None
+                        pit_lookup[(did, ln)] = ms if ms is not None else 22000.0
 
-                for t in timings:
-                    did = str(t.get("driverId") or "")
-                    code, dnum, cid = _resolve_jolpica_driver(did, id_map)
-                    ms = parse_lap_time_to_ms(t.get("time"))
-                    dur_s = (ms / 1000.0) if ms else 90.0
-                    start_s = round(max(0.0, cum_s[did] - dur_s), 3)
-                    gap_l, int_s = prev_end_map.get(did, (None, None))
-                    is_pit_in = (did, ln) in pit_lookup
-                    is_pit_out = (did, ln - 1) in pit_lookup
-                    raw_rows.append(
-                        {
-                            "season": season,
-                            "round_number": rnd,
-                            "session_code": "R",
-                            "driver_code": code,
-                            "driver_number": dnum,
-                            "constructor_id": cid,
-                            "lap_number": ln,
-                            "position": int(t["position"]) if t.get("position") else None,
-                            "lap_time_ms": ms,
-                            "sector1_ms": None,
-                            "sector2_ms": None,
-                            "sector3_ms": None,
-                            "compound": None,
-                            "tyre_life": None,
-                            "stint": None,
-                            "is_pit_out_lap": is_pit_out,
-                            "is_pit_in_lap": is_pit_in,
-                            "pit_duration_ms": pit_lookup.get((did, ln)),
-                            "track_status": "1",
-                            "is_accurate": not is_pit_in and not is_pit_out,
-                            "speed_i1": None,
-                            "speed_i2": None,
-                            "speed_fl": None,
-                            "speed_st": None,
-                            "lap_start_time_s": start_s,
-                            "gap_to_leader_s": gap_l,
-                            "interval_s": int_s,
-                            "source": "codex_snapshot:jolpica",
-                        }
+                    res_rows = self.duck.query(
+                        "SELECT driver_code, driver_number, driver_name, constructor_id FROM session_results WHERE season=? AND round_number=? AND session_code='R'",
+                        [season, rnd],
                     )
+                    id_map = _build_jolpica_driver_map(res_rows)
 
-            if raw_rows:
-                df = pd.DataFrame(raw_rows)
-                n = self.duck.upsert_df(
-                    "laps",
-                    df,
-                    delete_where="season=? AND round_number=? AND session_code='R'",
-                    params=[season, rnd],
-                )
-                rm = race_meta.get((season, rnd), {})
-                rname = str(rm.get("race_name") or f"{season} R{rnd:02d}")
-                cid = str(rm.get("circuit_id") or f"circuit_{rnd}")
-                self.sqlite.upsert_coverage(
-                    season,
-                    rnd,
-                    rname,
-                    cid,
-                    "R",
-                    "laps",
-                    "AVAILABLE",
-                    n,
-                    20,
-                    int(df["driver_code"].nunique()),
-                    None,
-                    "PARTIALLY_SUPPORTED",
-                    "codex_snapshot:jolpica",
-                    "Jolpica lap times, cumulative intervals & pit stops (no car telemetry)",
-                )
-                task_key = f"codex_jolpica:{season}:{rnd:02d}:R:laps"
-                self.tracker.mark_completed(task_key, "codex_snapshot:jolpica", season, rnd, "R", "laps", 1, n)
-                imported_races += 1
-                total_laps += n
+                    cum_s: Dict[str, float] = {}
+                    raw_rows: List[Dict[str, Any]] = []
+                    for lap_obj in laps_raw:
+                        if not isinstance(lap_obj, dict):
+                            raise ValueError("lap entry is not an object")
+                        ln = int(lap_obj["number"])
+                        timings = lap_obj.get("Timings", [])
+                        lap_end_pairs: List[Tuple[str, float]] = []
+                        for t in timings:
+                            did = str(t.get("driverId") or "")
+                            ms = parse_lap_time_to_ms(t.get("time"))
+                            prev = cum_s.get(did, 0.0)
+                            dur_s = (ms / 1000.0) if ms else 90.0
+                            end_s = prev + dur_s
+                            cum_s[did] = end_s
+                            lap_end_pairs.append((did, end_s))
+                        lap_end_pairs.sort(key=lambda x: x[1])
+                        leader_end = lap_end_pairs[0][1] if lap_end_pairs else 0.0
+                        prev_end_map: Dict[str, Tuple[float, Optional[float]]] = {}
+                        for i, (did, es) in enumerate(lap_end_pairs):
+                            gap_l = round(max(0.0, es - leader_end), 3)
+                            int_s = round(max(0.0, es - lap_end_pairs[i - 1][1]), 3) if i > 0 else 0.0
+                            prev_end_map[did] = (gap_l, int_s)
 
-        con.close()
-        return {
+                        for t in timings:
+                            did = str(t.get("driverId") or "")
+                            code, dnum, cid = _resolve_jolpica_driver(did, id_map)
+                            ms = parse_lap_time_to_ms(t.get("time"))
+                            dur_s = (ms / 1000.0) if ms else 90.0
+                            start_s = round(max(0.0, cum_s[did] - dur_s), 3)
+                            gap_l, int_s = prev_end_map.get(did, (None, None))
+                            is_pit_in = (did, ln) in pit_lookup
+                            is_pit_out = (did, ln - 1) in pit_lookup
+                            raw_rows.append(
+                                {
+                                    "season": season,
+                                    "round_number": rnd,
+                                    "session_code": "R",
+                                    "driver_code": code,
+                                    "driver_number": dnum,
+                                    "constructor_id": cid,
+                                    "lap_number": ln,
+                                    "position": int(t["position"]) if t.get("position") else None,
+                                    "lap_time_ms": ms,
+                                    "sector1_ms": None,
+                                    "sector2_ms": None,
+                                    "sector3_ms": None,
+                                    "compound": None,
+                                    "tyre_life": None,
+                                    "stint": None,
+                                    "is_pit_out_lap": is_pit_out,
+                                    "is_pit_in_lap": is_pit_in,
+                                    "pit_duration_ms": pit_lookup.get((did, ln)),
+                                    "track_status": "1",
+                                    "is_accurate": not is_pit_in and not is_pit_out,
+                                    "speed_i1": None,
+                                    "speed_i2": None,
+                                    "speed_fl": None,
+                                    "speed_st": None,
+                                    "lap_start_time_s": start_s,
+                                    "gap_to_leader_s": gap_l,
+                                    "interval_s": int_s,
+                                    "source": "codex_snapshot:jolpica",
+                                }
+                            )
+
+                    if raw_rows:
+                        df = pd.DataFrame(raw_rows)
+                        n = self.duck.upsert_df(
+                            "laps",
+                            df,
+                            delete_where="season=? AND round_number=? AND session_code='R'",
+                            params=[season, rnd],
+                        )
+                        races_with_laps[(season, rnd)] = "codex_snapshot:jolpica"
+                        rm = race_meta.get((season, rnd), {})
+                        rname = str(rm.get("race_name") or f"{season} R{rnd:02d}")
+                        cid = str(rm.get("circuit_id") or f"circuit_{rnd}")
+                        self.sqlite.upsert_coverage(
+                            season,
+                            rnd,
+                            rname,
+                            cid,
+                            "R",
+                            "laps",
+                            "AVAILABLE",
+                            n,
+                            20,
+                            int(df["driver_code"].nunique()),
+                            None,
+                            "PARTIALLY_SUPPORTED",
+                            "codex_snapshot:jolpica",
+                            "Jolpica lap times, cumulative intervals & pit stops (no car telemetry)",
+                        )
+                        task_key = f"codex_jolpica:{season}:{rnd:02d}:R:laps"
+                        self.tracker.mark_completed(task_key, "codex_snapshot:jolpica", season, rnd, "R", "laps", 1, n)
+                        imported_races += 1
+                        total_laps += n
+                except Exception as exc:
+                    logger.warning(
+                        "Skipping malformed Codex jolpica race %s-%s: %s", season, rnd, exc
+                    )
+                    failed_races.append({"season": season, "round": rnd, "error": str(exc)[:200]})
+        finally:
+            con.close()
+        out: Dict[str, Any] = {
             "imported_races": imported_races,
             "total_laps": total_laps,
             "skipped_richer_openf1": skipped_richer,
         }
+        if failed_races:
+            out["failed"] = len(failed_races)
+            out["failed_races"] = failed_races
+        return out
 
     def import_analysis_sqlites(self, include_telemetry: bool = True, overwrite_existing: bool = False) -> Dict[str, Any]:
         data_dir = self.codex_root / "research" / "data"
@@ -355,6 +417,26 @@ class CodexInteroperabilityBridge:
             (int(r["season"]), int(r["round_number"])): r
             for r in self.duck.query("SELECT season, round_number, race_name, circuit_id FROM races")
         }
+        existing_lap_sources = {
+            (int(r["season"]), int(r["round_number"])): str(r["src"])
+            for r in self.duck.query(
+                "SELECT season, round_number, MAX(source) AS src FROM laps WHERE session_code='R' GROUP BY season, round_number"
+            )
+        }
+
+        def _has_car_data_samples(path: Path) -> bool:
+            try:
+                probe = sqlite3.connect(f"file:{path.resolve()}?mode=ro", uri=True, timeout=5.0)
+                try:
+                    if not _sqlite_table_exists(probe, "samples"):
+                        return False
+                    return probe.execute(
+                        "SELECT 1 FROM samples WHERE endpoint='car_data' LIMIT 1"
+                    ).fetchone() is not None
+                finally:
+                    probe.close()
+            except sqlite3.Error:
+                return False
 
         imported_races = 0
         imported_telemetry = 0
@@ -375,6 +457,14 @@ class CodexInteroperabilityBridge:
             if parq_exists and not overwrite_existing:
                 skipped.append(f"{season}-{rnd:02d}")
                 continue
+            if not overwrite_existing:
+                existing_src = existing_lap_sources.get((season, rnd), "")
+                if "codex_snapshot:openf1" in existing_src.lower():
+                    # Laps were already imported. Avoid re-importing on every run when the
+                    # snapshot simply has no car telemetry samples to add.
+                    if not include_telemetry or not _has_car_data_samples(sqlite_file):
+                        skipped.append(f"{season}-{rnd:02d}")
+                        continue
 
             self.tracker.heartbeat("RUNNING", f"codex_analysis:{season}:{rnd:02d}", {"file": sqlite_file.name})
             try:
@@ -414,7 +504,16 @@ class CodexInteroperabilityBridge:
     ) -> Dict[str, Any]:
         def load_ep(ep: str) -> List[Dict[str, Any]]:
             rows = con.execute("SELECT payload FROM samples WHERE endpoint=?", (ep,)).fetchall()
-            return [decode_codex_payload(ep, r[0]) for r in rows]
+            decoded: List[Dict[str, Any]] = []
+            for r in rows:
+                try:
+                    obj = decode_codex_payload(ep, r[0])
+                except Exception as exc:
+                    logger.warning("Skipping malformed %s payload in %s R%02d: %s", ep, season, rnd, exc)
+                    continue
+                if isinstance(obj, dict):
+                    decoded.append(obj)
+            return decoded
 
         drv_raw = load_ep("drivers")
         laps_raw = load_ep("laps")
@@ -437,7 +536,7 @@ class CodexInteroperabilityBridge:
             dn = int(d["driver_number"])
             drv_map[dn] = {
                 "code": str(d.get("name_acronym") or f"#{dn}"),
-                "constructor": str(d.get("team_name") or "unknown").lower().replace(" ", "_"),
+                "constructor": normalize_constructor_id(str(d.get("team_name") or "unknown"), season=season),
             }
 
         lap_dates = [pd.to_datetime(l.get("date_start"), utc=True) for l in laps_raw if l.get("date_start")]
@@ -645,7 +744,14 @@ class CodexInteroperabilityBridge:
 
         tel_rows = 0
         if include_telemetry:
-            tel_df = self._extract_telemetry_from_conn(con, season, rnd, t0, drv_map, laps_df)
+            try:
+                tel_df = self._extract_telemetry_from_conn(con, season, rnd, t0, drv_map, laps_df)
+            except Exception as exc:
+                logger.warning(
+                    "Telemetry extraction failed for %s R%02d; preserving laps/metadata: %s",
+                    season, rnd, exc,
+                )
+                tel_df = pd.DataFrame()
             if not tel_df.empty:
                 p = self.duck.write_telemetry_parquet(season, rnd, "R", tel_df)
                 tel_rows = len(tel_df)
@@ -688,13 +794,20 @@ class CodexInteroperabilityBridge:
             "SELECT driver, payload FROM samples WHERE endpoint='location' ORDER BY driver, time_us"
         ).fetchall()
 
-        cd_by_drv: Dict[int, List[Dict[str, Any]]] = {}
-        for dn, payload in cd_raw:
-            cd_by_drv.setdefault(int(dn), []).append(decode_codex_payload("car_data", payload))
+        def _safe_decode(endpoint: str, rows: List[Tuple[Any, str]]) -> Dict[int, List[Dict[str, Any]]]:
+            by_drv: Dict[int, List[Dict[str, Any]]] = {}
+            for dn, payload in rows:
+                try:
+                    obj = decode_codex_payload(endpoint, payload)
+                    if not isinstance(obj, dict):
+                        raise ValueError("payload is not an object")
+                    by_drv.setdefault(int(dn), []).append(obj)
+                except Exception as exc:
+                    logger.warning("Skipping malformed %s sample for driver %s: %s", endpoint, dn, exc)
+            return by_drv
 
-        loc_by_drv: Dict[int, List[Dict[str, Any]]] = {}
-        for dn, payload in loc_raw:
-            loc_by_drv.setdefault(int(dn), []).append(decode_codex_payload("location", payload))
+        cd_by_drv = _safe_decode("car_data", cd_raw)
+        loc_by_drv = _safe_decode("location", loc_raw)
 
         laps_by_dn = {
             int(dn): grp.dropna(subset=["lap_start_time_s"]).sort_values("lap_start_time_s")
@@ -899,18 +1012,38 @@ class CodexInteroperabilityBridge:
         return inserted
 
     def import_default_project_2024_openf1(
-        self, default_db: Path = Path("/Users/sarthakkanodia/Documents/Default Project/data/processed/apex.db")
+        self, default_db: Optional[Path] = None
     ) -> Dict[str, Any]:
         """
         Safely snapshots Default Project's 2024 OpenF1 SQLite read-only and upgrades any
         Jolpica-only 2024 race with OpenF1 sector times, compounds, tyre_life, race control, and weather.
         Never downgrades existing full-telemetry races.
         """
+        resolved_db = default_db or (
+            Path(os.environ["APEX_DEFAULT_PROJECT_DB"]) if os.environ.get("APEX_DEFAULT_PROJECT_DB") else None
+        )
+        if resolved_db is None:
+            return {"upgraded_races": 0, "reason": "No default_db path provided and APEX_DEFAULT_PROJECT_DB is unset"}
+        default_db = Path(resolved_db)
         if not default_db.exists():
             return {"upgraded_races": 0, "reason": "Default Project DB not found"}
 
         dst_snap = self.snapshot_dir / "default_project_2024_snapshot.sqlite"
         con = snapshot_sqlite_readonly(default_db, dst_snap)
+
+        required_tables = ("sessions", "races", "drivers", "laps")
+        try:
+            missing_tables = [t for t in required_tables if not _sqlite_table_exists(con, t)]
+        except sqlite3.DatabaseError as exc:
+            con.close()
+            return {"upgraded_races": 0, "upgraded_laps": 0, "reason": f"Invalid Default Project DB: {exc}"}
+        if missing_tables:
+            con.close()
+            return {
+                "upgraded_races": 0,
+                "upgraded_laps": 0,
+                "reason": f"Default Project DB missing tables: {', '.join(missing_tables)}",
+            }
 
         existing_sources = {
             (int(r["season"]), int(r["round_number"])): str(r["src"])
@@ -1037,10 +1170,15 @@ class CodexInteroperabilityBridge:
             # Import race control messages
             rc_rows = []
             t0 = pd.to_datetime(start_time, utc=True, errors="coerce") if start_time else None
-            for ts_str, cat, flg, msg, scp, sec, dnum, raw_txt in con.execute(
-                "SELECT timestamp, category, flag, message, scope, sector, driver_number, raw FROM race_control_messages WHERE session_id=?",
-                (sid,),
-            ).fetchall():
+            rc_query_rows = (
+                con.execute(
+                    "SELECT timestamp, category, flag, message, scope, sector, driver_number, raw FROM race_control_messages WHERE session_id=?",
+                    (sid,),
+                ).fetchall()
+                if _sqlite_table_exists(con, "race_control_messages")
+                else []
+            )
+            for ts_str, cat, flg, msg, scp, sec, dnum, raw_txt in rc_query_rows:
                 raw_obj = json.loads(raw_txt) if raw_txt else {}
                 ets = None
                 if t0 is not None and pd.notna(t0) and ts_str:
@@ -1078,10 +1216,15 @@ class CodexInteroperabilityBridge:
 
             # Import weather
             wx_rows = []
-            for ts_str, air, trk, hum, prs, wsp, wdir, rain in con.execute(
-                "SELECT timestamp, air_temp_c, track_temp_c, humidity_pct, pressure_hpa, wind_speed_mps, wind_direction_deg, rainfall FROM weather_observations WHERE session_id=?",
-                (sid,),
-            ).fetchall():
+            wx_query_rows = (
+                con.execute(
+                    "SELECT timestamp, air_temp_c, track_temp_c, humidity_pct, pressure_hpa, wind_speed_mps, wind_direction_deg, rainfall FROM weather_observations WHERE session_id=?",
+                    (sid,),
+                ).fetchall()
+                if _sqlite_table_exists(con, "weather_observations")
+                else []
+            )
+            for ts_str, air, trk, hum, prs, wsp, wdir, rain in wx_query_rows:
                 ets = None
                 if t0 is not None and pd.notna(t0) and ts_str:
                     ts_p = pd.to_datetime(ts_str, utc=True, errors="coerce")

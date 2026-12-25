@@ -2,10 +2,11 @@ from __future__ import annotations
 
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Path, Query
 
 from apex.api.deps import get_duck, get_sqlite
 from apex.processing.circuits import CircuitIntelligenceEngine
+from apex.processing.corner_study import build_corner_study
 from apex.processing.incidents import IncidentIntelligenceEngine
 from apex.processing.overtakes import OvertakeIntelligenceEngine
 
@@ -16,7 +17,12 @@ router = APIRouter(prefix="/api/v1", tags=["circuits-events"])
 def list_circuits(with_geometry_only: bool = False) -> dict:
     sqlite = get_sqlite()
     duck = get_duck()
-    circuits = sqlite.list_circuits()
+    circuit_versions = sqlite.list_circuits()
+    circuits = {}
+    for layout in sorted(circuit_versions, key=lambda c: (
+        bool(c["geometry"] or c["corners"]), c["season_to"], c["layout_version"]
+    ), reverse=True):
+        circuits.setdefault(layout["circuit_id"], layout)
     cm_counts = {
         r["circuit_id"]: r
         for r in duck.query(
@@ -32,7 +38,7 @@ def list_circuits(with_geometry_only: bool = False) -> dict:
         )
     }
     out = []
-    for c in circuits:
+    for c in sorted(circuits.values(), key=lambda c: c["circuit_name"].casefold()):
         has_geom = len(c.get("geometry", [])) > 0 or len(c.get("corners", [])) > 0
         if with_geometry_only and not has_geom:
             continue
@@ -68,15 +74,41 @@ def get_circuit_intelligence(circuit_id: str) -> dict:
         "SELECT season, round_number, race_name, race_date, status FROM races WHERE circuit_id=? ORDER BY season DESC",
         [circuit_id],
     )
+    reference = None
+    if circuit_id == "silverstone":
+        layout = next((
+            c for c in sqlite.list_circuits()
+            if c["circuit_id"] == circuit_id and c["layout_version"] == "2022.v1"
+        ), None)
+        if layout is not None:
+            reference = {
+                "length_m": layout["length_m"],
+                "corners": [{"number": c["number"], "distance_m": c.get("distance_m")} for c in layout["corners"]],
+            }
     return {
         **net,
+        "counterfactual_reference": reference,
         "fingerprint": fp,
         "historical_races": races,
     }
 
 
+@router.get("/circuits/{circuit_id}/overtake-study")
+def get_circuit_overtake_study(
+    circuit_id: str,
+    season: Optional[int] = Query(None, ge=1950, le=2100),
+) -> dict:
+    circuit = get_sqlite().get_circuit(circuit_id)
+    if not circuit:
+        raise HTTPException(status_code=404, detail="Circuit not found")
+    return build_corner_study(get_duck(), circuit, season)
+
+
 @router.get("/circuits/{circuit_id}/corners/{corner_number}")
-def get_corner_investigation(circuit_id: str, corner_number: int) -> dict:
+def get_corner_investigation(
+    circuit_id: str,
+    corner_number: int = Path(..., ge=1, le=50),
+) -> dict:
     sqlite = get_sqlite()
     duck = get_duck()
     circ = sqlite.get_circuit(circuit_id)
@@ -129,8 +161,8 @@ def get_corner_investigation(circuit_id: str, corner_number: int) -> dict:
 
 @router.get("/overtakes")
 def list_overtakes(
-    season: Optional[int] = None,
-    round_number: Optional[int] = None,
+    season: Optional[int] = Query(None, ge=1950, le=2100),
+    round_number: Optional[int] = Query(None, ge=1, le=30),
     circuit_id: Optional[str] = None,
     driver: Optional[str] = None,
     genuine_only: bool = True,
@@ -179,8 +211,8 @@ def get_overtake_autopsy(overtake_id: str) -> dict:
 
 @router.get("/encounters")
 def list_encounters(
-    season: Optional[int] = None,
-    round_number: Optional[int] = None,
+    season: Optional[int] = Query(None, ge=1950, le=2100),
+    round_number: Optional[int] = Query(None, ge=1, le=30),
     circuit_id: Optional[str] = None,
     driver: Optional[str] = None,
     limit: int = Query(100, ge=1, le=500),
@@ -217,7 +249,7 @@ def list_encounters(
 
 @router.get("/incidents")
 def list_incidents(
-    season: Optional[int] = None,
+    season: Optional[int] = Query(None, ge=1950, le=2100),
     circuit_id: Optional[str] = None,
     driver: Optional[str] = None,
     incident_type: Optional[str] = None,
