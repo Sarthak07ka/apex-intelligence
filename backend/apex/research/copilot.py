@@ -141,8 +141,9 @@ class ResearchCopilotEngine:
             )
             if profs:
                 for p in profs[:4]:
+                    fmt = lambda val, spec: f"{val:{spec}}" if isinstance(val, (int, float)) else "N/A"
                     answer_parts.append(
-                        f"**{p['driver_code']} ({p['season']}, {p['constructor_id']})**: Race Pace Z={p['race_pace_z']:+.2f}, Quali Z={p['qualifying_pace_z']:+.2f}, Consistency={p['consistency_score']:.2f}, Tyre Mgmt={p['tyre_management_score']:.2f} (n={p['sample_laps']} clean laps, ±{p['uncertainty_radius']:.2f})."
+                        f"**{p['driver_code']} ({p['season']}, {p['constructor_id']})**: Race Pace Z={fmt(p.get('race_pace_z'), '+.2f')}, Quali Z={fmt(p.get('qualifying_pace_z'), '+.2f')}, Consistency={fmt(p.get('consistency_score'), '.2f')}, Tyre Mgmt={fmt(p.get('tyre_management_score'), '.2f')} (n={p.get('sample_laps', 0)} clean laps, ±{fmt(p.get('uncertainty_radius'), '.2f')})."
                     )
                     citations.append({"type": "DRIVER_PROFILE", "id": f"{p['season']}:{p['driver_code']}", "summary": f"{p['driver_code']} {p['season']} DNA profile"})
                 actions.append({"label": "Open Driver Intelligence", "route": "/drivers"})

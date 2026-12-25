@@ -9,6 +9,7 @@ interface ApexContextValue {
   setSeason: (s: number | null) => void;
   roundNumber: number | null;
   setRoundNumber: (r: number | null) => void;
+  selectRace: (season: number | null, roundNumber: number | null, circuitId?: string) => void;
   selectedDriver: string;
   setSelectedDriver: (d: string) => void;
   selectedCircuitId: string;
@@ -25,12 +26,27 @@ interface ApexContextValue {
   setCmdOpen: (v: boolean) => void;
 }
 
+function parsePositiveInt(raw: string | null): number | null {
+  if (!raw || !/^\d+$/.test(raw.trim())) return null;
+  const n = Number(raw.trim());
+  return Number.isSafeInteger(n) && n > 0 ? n : null;
+}
+
+function readInitialUrlContext(): { season: number | null; roundNumber: number | null } {
+  if (typeof window === "undefined") return { season: null, roundNumber: null };
+  const params = new URLSearchParams(window.location.search);
+  const season = parsePositiveInt(params.get("season"));
+  const roundNumber = parsePositiveInt(params.get("round") ?? params.get("round_number"));
+  return { season, roundNumber };
+}
+
 const ApexContext = createContext<ApexContextValue | null>(null);
 
 export const ApexProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const initialUrl = useRef(readInitialUrlContext()).current;
   const [mode, setMode] = useState<OperatingMode>("HISTORICAL");
-  const [season, setSeason] = useState<number | null>(null);
-  const [roundNumber, setRoundNumber] = useState<number | null>(null);
+  const [season, setSeasonState] = useState<number | null>(initialUrl.season);
+  const [roundNumber, setRoundNumberState] = useState<number | null>(initialUrl.roundNumber);
   const [selectedDriver, setSelectedDriver] = useState<string>("VER");
   const [selectedCircuitId, setSelectedCircuitId] = useState<string>("");
   const [selectedCorner, setSelectedCorner] = useState<number | null>(null);
@@ -41,7 +57,61 @@ export const ApexProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const selectionRef = useRef({ season, roundNumber });
   selectionRef.current = { season, roundNumber };
+  const racesRef = useRef<RaceSummary[]>(races);
+  racesRef.current = races;
   const ctrlRef = useRef<AbortController | null>(null);
+
+  const findCircuitId = useCallback((s: number | null, r: number | null): string | undefined => {
+    if (s === null || r === null) return undefined;
+    return racesRef.current.find((item) => item.season === s && item.round_number === r)?.circuit_id;
+  }, []);
+
+  const selectRace = useCallback(
+    (nextSeason: number | null, nextRound: number | null, explicitCircuitId?: string) => {
+      selectionRef.current = { season: nextSeason, roundNumber: nextRound };
+      setSeasonState(nextSeason);
+      setRoundNumberState(nextRound);
+      if (explicitCircuitId !== undefined) {
+        setSelectedCircuitId(explicitCircuitId);
+      } else {
+        const matchedCircuit = findCircuitId(nextSeason, nextRound);
+        if (matchedCircuit !== undefined) {
+          setSelectedCircuitId(matchedCircuit);
+        } else if (nextSeason === null || nextRound === null) {
+          setSelectedCircuitId("");
+        }
+      }
+    },
+    [findCircuitId],
+  );
+
+  const setSeason = useCallback(
+    (nextSeason: number | null) => {
+      const curRound = selectionRef.current.roundNumber;
+      selectionRef.current = { season: nextSeason, roundNumber: curRound };
+      setSeasonState(nextSeason);
+      const matchedCircuit = findCircuitId(nextSeason, curRound);
+      if (matchedCircuit !== undefined) {
+        setSelectedCircuitId(matchedCircuit);
+      }
+    },
+    [findCircuitId],
+  );
+
+  const setRoundNumber = useCallback(
+    (nextRound: number | null) => {
+      const curSeason = selectionRef.current.season;
+      selectionRef.current = { season: curSeason, roundNumber: nextRound };
+      setRoundNumberState(nextRound);
+      const matchedCircuit = findCircuitId(curSeason, nextRound);
+      if (matchedCircuit !== undefined) {
+        setSelectedCircuitId(matchedCircuit);
+      } else if (nextRound === null) {
+        setSelectedCircuitId("");
+      }
+    },
+    [findCircuitId],
+  );
 
   const loadRaces = useCallback(() => {
     ctrlRef.current?.abort();
@@ -53,23 +123,32 @@ export const ApexProvider: React.FC<{ children: React.ReactNode }> = ({ children
       .then((res) => {
         if (ctrl.signal.aborted) return;
         const list = res.races || [];
+        racesRef.current = list;
         setRaces(list);
         setRacesError(null);
         const { season: curS, roundNumber: curR } = selectionRef.current;
         if (list.length === 0) {
-          setSeason(null);
-          setRoundNumber(null);
+          selectionRef.current = { season: null, roundNumber: null };
+          setSeasonState(null);
+          setRoundNumberState(null);
           setSelectedCircuitId("");
           return;
         }
-        const currentExists =
-          curS !== null && curR !== null && list.some((r) => r.season === curS && r.round_number === curR);
-        if (!currentExists) {
-          const fallback = list.find((r) => r.has_telemetry) ?? list.find((r) => r.lap_rows > 0) ?? list[0];
-          setSeason(fallback.season);
-          setRoundNumber(fallback.round_number);
-          setSelectedCircuitId(fallback.circuit_id || "");
+        const matched =
+          curS !== null && curR !== null
+            ? list.find((r) => r.season === curS && r.round_number === curR)
+            : undefined;
+        if (matched) {
+          setSelectedCircuitId((prev) => prev || matched.circuit_id || "");
+          return;
         }
+        const seasonPool = curS !== null ? list.filter((r) => r.season === curS) : list;
+        const pool = seasonPool.length > 0 ? seasonPool : list;
+        const fallback = pool.find((r) => r.has_telemetry) ?? pool.find((r) => r.lap_rows > 0) ?? pool[0];
+        selectionRef.current = { season: fallback.season, roundNumber: fallback.round_number };
+        setSeasonState(fallback.season);
+        setRoundNumberState(fallback.round_number);
+        setSelectedCircuitId(fallback.circuit_id || "");
       })
       .catch((e) => {
         if (e?.name !== "AbortError") {
@@ -85,6 +164,34 @@ export const ApexProvider: React.FC<{ children: React.ReactNode }> = ({ children
     loadRaces();
     return () => ctrlRef.current?.abort();
   }, [loadRaces]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (season === null && roundNumber === null) return;
+    const url = new URL(window.location.href);
+    let changed = false;
+    if (season !== null) {
+      const next = String(season);
+      if (url.searchParams.get("season") !== next) {
+        url.searchParams.set("season", next);
+        changed = true;
+      }
+    }
+    if (roundNumber !== null) {
+      const next = String(roundNumber);
+      if (url.searchParams.get("round") !== next) {
+        url.searchParams.set("round", next);
+        changed = true;
+      }
+      if (url.searchParams.has("round_number")) {
+        url.searchParams.delete("round_number");
+        changed = true;
+      }
+    }
+    if (changed) {
+      window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+    }
+  }, [season, roundNumber]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -103,12 +210,6 @@ export const ApexProvider: React.FC<{ children: React.ReactNode }> = ({ children
       ? races.find((r) => r.season === season && r.round_number === roundNumber)
       : undefined;
 
-  useEffect(() => {
-    if (activeRace?.circuit_id) {
-      setSelectedCircuitId(activeRace.circuit_id);
-    }
-  }, [activeRace?.circuit_id]);
-
   return (
     <ApexContext.Provider
       value={{
@@ -118,6 +219,7 @@ export const ApexProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setSeason,
         roundNumber,
         setRoundNumber,
+        selectRace,
         selectedDriver,
         setSelectedDriver,
         selectedCircuitId,

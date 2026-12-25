@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { apiGet } from "../api/client";
 import { StatusBadge } from "../components/StatusBadge";
@@ -7,6 +8,7 @@ import type { ModelRecord } from "../types/apex";
 
 export const PredictiveBacktestLab: React.FC<{ defaultView?: "backtest" | "tournament" }> = ({ defaultView = "backtest" }) => {
   const { season, roundNumber } = useApex();
+  const nav = useNavigate();
   const [view, setView] = useState<"backtest" | "tournament">(defaultView);
   const [lap, setLap] = useState(18);
   const [bt, setBt] = useState<any>(null);
@@ -16,6 +18,9 @@ export const PredictiveBacktestLab: React.FC<{ defaultView?: "backtest" | "tourn
   const [codexHoldout, setCodexHoldout] = useState<any>(null);
   const [hashChain, setHashChain] = useState<any>(null);
   const [btError, setBtError] = useState<string | null>(null);
+  const [tournamentError, setTournamentError] = useState<string | null>(null);
+  const [btRetry, setBtRetry] = useState(0);
+  const [tournamentRetry, setTournamentRetry] = useState(0);
   const skipNextFetchKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -24,8 +29,16 @@ export const PredictiveBacktestLab: React.FC<{ defaultView?: "backtest" | "tourn
 
   useEffect(() => {
     const ctrl = new AbortController();
+    const errs: string[] = [];
+    const recordErr = (label: string) => (e: any) => {
+      if (e?.name === "AbortError" || ctrl.signal.aborted) return;
+      errs.push(`${label}: ${e?.message || "request failed"}`);
+      setTournamentError(errs.join(" · "));
+    };
+    setTournamentError(null);
     apiGet("/predictive/models", ctrl.signal)
       .then((r) => {
+        if (ctrl.signal.aborted) return;
         const list: ModelRecord[] = r.models || [];
         setModels(list);
         const op =
@@ -34,12 +47,24 @@ export const PredictiveBacktestLab: React.FC<{ defaultView?: "backtest" | "tourn
         if (op) setSelectedModelId(op.model_id);
         else if (list.length > 0) setSelectedModelId(list[0].model_id);
       })
-      .catch(() => {});
-    apiGet("/predictive/prospective", ctrl.signal).then(setProspective).catch(() => {});
-    apiGet("/predictive/codex-audit-holdout", ctrl.signal).then(setCodexHoldout).catch(() => {});
-    apiGet("/predictive/hash-chain", ctrl.signal).then(setHashChain).catch(() => {});
+      .catch(recordErr("Models"));
+    apiGet("/predictive/prospective", ctrl.signal)
+      .then((r) => {
+        if (!ctrl.signal.aborted) setProspective(r);
+      })
+      .catch(recordErr("Prospective ledger"));
+    apiGet("/predictive/codex-audit-holdout", ctrl.signal)
+      .then((r) => {
+        if (!ctrl.signal.aborted) setCodexHoldout(r);
+      })
+      .catch(recordErr("Audit holdout"));
+    apiGet("/predictive/hash-chain", ctrl.signal)
+      .then((r) => {
+        if (!ctrl.signal.aborted) setHashChain(r);
+      })
+      .catch(recordErr("Hash chain"));
     return () => ctrl.abort();
-  }, []);
+  }, [tournamentRetry]);
 
   useEffect(() => {
     if (season == null || roundNumber == null || view !== "backtest") {
@@ -79,7 +104,12 @@ export const PredictiveBacktestLab: React.FC<{ defaultView?: "backtest" | "tourn
         }
       });
     return () => ctrl.abort();
-  }, [season, roundNumber, lap, view]);
+  }, [season, roundNumber, lap, view, btRetry]);
+
+  const switchView = (next: "backtest" | "tournament") => {
+    setView(next);
+    nav(next === "tournament" ? "/tournament" : "/predictive");
+  };
 
   return (
     <div className="space-y-4">
@@ -92,15 +122,17 @@ export const PredictiveBacktestLab: React.FC<{ defaultView?: "backtest" | "tourn
               : "Prediction Tournament & Model Release Gates"}
           </h1>
         </div>
-        <div className="flex items-center gap-1.5 bg-[#080A0D] p-1 rounded border border-[#1E2631]">
+        <div className="flex flex-wrap items-center gap-1.5 bg-[#080A0D] p-1 rounded border border-[#1E2631]">
           <button
-            onClick={() => setView("backtest")}
+            type="button"
+            onClick={() => switchView("backtest")}
             className={`px-3 py-1 rounded text-xs font-medium ${view === "backtest" ? "bg-[#00D2BE]/15 text-[#00D2BE]" : "text-[#94A3B8]"}`}
           >
             Backtesting Lab
           </button>
           <button
-            onClick={() => setView("tournament")}
+            type="button"
+            onClick={() => switchView("tournament")}
             className={`px-3 py-1 rounded text-xs font-medium ${view === "tournament" ? "bg-[#00D2BE]/15 text-[#00D2BE]" : "text-[#94A3B8]"}`}
           >
             Tournament & Calibration
@@ -111,7 +143,16 @@ export const PredictiveBacktestLab: React.FC<{ defaultView?: "backtest" | "tourn
       {view === "backtest" ? (
         <div className="space-y-4">
           {btError && (
-            <div className="apex-panel p-3 border-[#EF4444]/40 text-xs text-[#F87171]">{btError}</div>
+            <div role="alert" className="apex-panel p-3 border-[#EF4444]/40 flex flex-wrap items-center justify-between gap-2 text-xs text-[#F87171]">
+              <span>{btError}</span>
+              <button
+                type="button"
+                onClick={() => setBtRetry((n) => n + 1)}
+                className="px-2.5 py-1 rounded bg-[#141920] border border-[#2C3746] hover:border-[#00D2BE] text-[#EDF2F7]"
+              >
+                Retry
+              </button>
+            </div>
           )}
           {/* Lap Stepper */}
           <div className="apex-panel p-3.5 flex flex-wrap items-center justify-between gap-3">
@@ -141,7 +182,7 @@ export const PredictiveBacktestLab: React.FC<{ defaultView?: "backtest" | "tourn
               max={Math.max(4, (bt?.max_lap || 55) - 1)}
               value={Math.max(3, Math.min(Math.max(4, (bt?.max_lap || 55) - 1), lap))}
               onChange={(e) => setLap(Number(e.target.value))}
-              className="w-64 accent-[#00D2BE]"
+              className="w-full sm:w-64 accent-[#00D2BE]"
             />
             {bt?.track_neutralised && <StatusBadge status="RESEARCH_ONLY" label="NEUTRALISED TRACK — ABSTAINING" />}
           </div>
@@ -235,6 +276,18 @@ export const PredictiveBacktestLab: React.FC<{ defaultView?: "backtest" | "tourn
         </div>
       ) : (
         <div className="space-y-4">
+          {tournamentError && (
+            <div role="alert" className="apex-panel p-3 border-[#EF4444]/40 flex flex-wrap items-center justify-between gap-2 text-xs text-[#F87171]">
+              <span>{tournamentError}</span>
+              <button
+                type="button"
+                onClick={() => setTournamentRetry((n) => n + 1)}
+                className="px-2.5 py-1 rounded bg-[#141920] border border-[#2C3746] hover:border-[#00D2BE] text-[#EDF2F7]"
+              >
+                Retry
+              </button>
+            </div>
+          )}
           {/* Tournament Table */}
           <div className="apex-panel overflow-hidden">
             <div className="px-4 py-2.5 border-b border-[#1E2631] flex items-center justify-between">
@@ -260,8 +313,18 @@ export const PredictiveBacktestLab: React.FC<{ defaultView?: "backtest" | "tourn
                   {models.map((m) => (
                     <tr
                       key={m.model_id}
+                      tabIndex={0}
+                      aria-selected={selectedModelId === m.model_id}
                       onClick={() => setSelectedModelId(m.model_id)}
-                      className={`cursor-pointer hover:bg-[#141920]/60 ${selectedModelId === m.model_id ? "bg-[#00D2BE]/10" : ""}`}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setSelectedModelId(m.model_id);
+                        }
+                      }}
+                      className={`cursor-pointer hover:bg-[#141920]/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-[#00D2BE] ${
+                        selectedModelId === m.model_id ? "bg-[#00D2BE]/10" : ""
+                      }`}
                     >
                       <td className="px-3 py-2 font-semibold text-[#EDF2F7]">{m.model_id}</td>
                       <td className="px-3 py-2 text-[#94A3B8]">{m.target}</td>

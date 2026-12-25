@@ -96,13 +96,13 @@ export const CircuitCornerLab: React.FC = () => {
           <h1>{detail?.circuit?.circuit_name || "Circuit analysis"}</h1>
           <p>Compare corner evidence, race incidents, and telemetry-derived performance.</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
           <select
             aria-label="Select circuit"
             value={selectedCircuitId}
             disabled={circuits.length === 0}
             onChange={(e) => setSelectedCircuitId(e.target.value)}
-            className="bg-[#080A0D] border border-[#1E2631] rounded px-2.5 py-1 text-xs text-[#EDF2F7] disabled:opacity-60"
+            className="max-w-full min-w-0 w-full sm:w-auto bg-[#080A0D] border border-[#1E2631] rounded px-2.5 py-1 text-xs text-[#EDF2F7] disabled:opacity-60"
           >
             {circuits.length === 0 && <option value="">No circuits available</option>}
             {circuits.map((c) => (

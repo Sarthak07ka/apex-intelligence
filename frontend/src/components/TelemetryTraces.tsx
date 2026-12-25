@@ -139,8 +139,26 @@ export const TelemetryTraces: React.FC<{
           {corners.map((c) => {
             if (c.distance_m == null || !Number.isFinite(c.distance_m) || c.distance_m > maxD) return null;
             const cx = xOf(c.distance_m);
+            const interactive = Boolean(onSelectCorner) && title.startsWith("SPEED");
             return (
-              <g key={`${c.number}${c.letter || ""}`} onClick={() => onSelectCorner?.(c.number)} className="cursor-pointer">
+              <g
+                key={`${c.number}${c.letter || ""}`}
+                role={interactive ? "button" : undefined}
+                tabIndex={interactive ? 0 : undefined}
+                aria-label={interactive ? `Select Turn ${c.number}${c.letter || ""}` : undefined}
+                onClick={() => onSelectCorner?.(c.number)}
+                onKeyDown={
+                  interactive
+                    ? (e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          onSelectCorner?.(c.number);
+                        }
+                      }
+                    : undefined
+                }
+                className={onSelectCorner ? "cursor-pointer focus:outline-none" : undefined}
+              >
                 <line x1={cx} x2={cx} y1={padT} y2={h - padB} stroke="#1E2631" strokeDasharray="2 3" />
                 {title.startsWith("SPEED") && (
                   <text x={cx} y={padT + 8} textAnchor="middle" fontSize="8" fill="#64748B" fontFamily="JetBrains Mono">

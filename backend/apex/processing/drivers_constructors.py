@@ -71,11 +71,11 @@ class DriverConstructorIntelligence:
                 clean_laps["tm_delta_ms"] = con_round_mean - clean_laps["lap_time_ms"]
                 tm_pace_map = clean_laps.groupby("driver_code")["tm_delta_ms"].mean().to_dict()
 
-            # Qualifying z-score from grid/qualifying position
-            q_map: Dict[str, float] = {}
+            # Qualifying z-score from grid/qualifying position (None when unobserved)
+            q_map: Dict[str, Optional[float]] = {}
             if not q_res.empty:
                 for drv, grp in q_res.groupby("driver_code"):
-                    q_map[str(drv)] = round(float((10.5 - grp["q_pos"].dropna().mean()) / 5.5), 3) if grp["q_pos"].notna().any() else 0.0
+                    q_map[str(drv)] = round(float((10.5 - grp["q_pos"].dropna().mean()) / 5.5), 3) if grp["q_pos"].notna().any() else None
 
             profiles: List[Dict[str, Any]] = []
             for drv, grp in res.groupby("driver_code"):
@@ -86,13 +86,13 @@ class DriverConstructorIntelligence:
 
                 d_laps = clean_laps[clean_laps["driver_code"] == drv] if not clean_laps.empty else pd.DataFrame()
                 sample_laps = len(d_laps)
-                race_pace_z = round(float(d_laps["pace_z"].mean()), 3) if not d_laps.empty else 0.0
-                # Consistency: inverse of intra-stint lap time std (normalized 0-1)
-                if not d_laps.empty and len(d_laps) >= 5:
+                race_pace_z = round(float(d_laps["pace_z"].mean()), 3) if sample_laps > 0 else None
+                # Consistency: inverse of intra-stint lap time std (normalized 0-1); None when insufficient laps
+                if sample_laps >= 5:
                     std_z = float(d_laps["pace_z"].std() or 0.5)
-                    consistency = round(max(0.1, min(0.99, 1.0 - std_z * 0.45)), 3)
+                    consistency: Optional[float] = round(max(0.1, min(0.99, 1.0 - std_z * 0.45)), 3)
                 else:
-                    consistency = 0.5
+                    consistency = None
 
                 # Overtaking / Encounter stats
                 att_enc = enc[enc["attacker"] == drv] if not enc.empty else pd.DataFrame()
@@ -101,13 +101,15 @@ class DriverConstructorIntelligence:
                 opp_conv = round(float(att_enc["converted"].mean()), 3) if len(att_enc) >= 2 else None
                 def_ret = round(float(def_enc["defended"].mean()), 3) if len(def_enc) >= 2 else None
 
-                # Tyre management: teammate-adjusted degradation slope or stint length ratio
-                tm_bonus = tm_pace_map.get(drv, 0.0)
-                tyre_mgmt = round(max(0.15, min(0.95, 0.55 + tm_bonus / 1500.0)), 3) if sample_laps >= 10 else 0.5
-
                 # Uncertainty radius decreases with sqrt(sample_laps)
-                unc = round(min(0.45, max(0.05, 1.4 / np.sqrt(max(10, sample_laps + races_cnt * 5)))), 3)
+                unc = (
+                    round(min(0.45, max(0.05, 1.4 / np.sqrt(max(10, sample_laps + races_cnt * 5)))), 3)
+                    if sample_laps > 0
+                    else None
+                )
 
+                # Corner, braking, traction, traffic, and tyre-slope scores remain None until
+                # direct telemetry / stint-degradation inputs exist (never fabricated from global pace).
                 profiles.append(
                     {
                         "season": s,
@@ -115,18 +117,18 @@ class DriverConstructorIntelligence:
                         "driver_name": d_name,
                         "constructor_id": con_id,
                         "races_count": races_cnt,
-                        "qualifying_pace_z": q_map.get(drv, 0.0),
+                        "qualifying_pace_z": q_map.get(drv),
                         "race_pace_z": race_pace_z,
                         "consistency_score": consistency,
-                        "braking_score": round(max(0.2, min(0.95, 0.5 + race_pace_z * 0.15)), 3),
-                        "high_speed_corner_score": round(max(0.2, min(0.95, 0.5 + q_map.get(drv, 0.0) * 0.18)), 3),
-                        "low_speed_corner_score": round(max(0.2, min(0.95, 0.5 + consistency * 0.2)), 3),
-                        "traction_exit_score": round(max(0.2, min(0.95, 0.5 + (opp_conv or 0.3) * 0.4)), 3),
-                        "tyre_management_score": tyre_mgmt,
+                        "braking_score": None,
+                        "high_speed_corner_score": None,
+                        "low_speed_corner_score": None,
+                        "traction_exit_score": None,
+                        "tyre_management_score": None,
                         "opportunity_creation_rate": opp_creation,
                         "opportunity_conversion_rate": opp_conv,
                         "defensive_retention_rate": def_ret,
-                        "traffic_management_score": round(max(0.2, min(0.95, 0.5 + (opp_conv or 0.3) * 0.3)), 3),
+                        "traffic_management_score": None,
                         "wet_adaptability_score": None,  # Populated only when wet samples exist
                         "uncertainty_radius": unc,
                         "sample_laps": sample_laps,

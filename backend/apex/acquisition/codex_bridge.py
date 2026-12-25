@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
@@ -15,10 +16,17 @@ from apex.acquisition.manifest import AcquisitionTracker
 from apex.config import settings
 from apex.db.duck_store import DuckStore
 from apex.db.sqlite_store import SQLiteStore
+from apex.processing.canonical import (
+    normalize_constructor_id,
+    resolve_jolpica_driver_code,
+    source_rank,
+)
 
 logger = logging.getLogger(__name__)
 
-CODEX_DEFAULT_ROOT = Path("/Users/sarthakkanodia/Documents/Codex/2026-12-14/tak/outputs/apex")
+CODEX_DEFAULT_ROOT: Optional[Path] = (
+    Path(os.environ["APEX_CODEX_ROOT"]) if os.environ.get("APEX_CODEX_ROOT") else None
+)
 
 CODEX_DENSE_FIELDS = {
     "car_data": (
@@ -144,7 +152,8 @@ def _resolve_jolpica_driver(
     for k, v in id_map.items():
         if len(k) >= 4 and k in dl:
             return v
-    return dl[:3].upper(), None, "unknown"
+    code = resolve_jolpica_driver_code(dl)
+    return code, None, "unknown"
 
 
 class CodexInteroperabilityBridge:
@@ -156,11 +165,14 @@ class CodexInteroperabilityBridge:
 
     def __init__(
         self,
-        codex_root: Path = CODEX_DEFAULT_ROOT,
+        codex_root: Optional[Path] = None,
         sqlite: Optional[SQLiteStore] = None,
         duck: Optional[DuckStore] = None,
     ) -> None:
-        self.codex_root = Path(codex_root)
+        resolved_root = codex_root or (Path(os.environ["APEX_CODEX_ROOT"]) if os.environ.get("APEX_CODEX_ROOT") else None)
+        if resolved_root is None:
+            raise ValueError("codex_root must be provided explicitly or APEX_CODEX_ROOT environment variable must be set")
+        self.codex_root = Path(resolved_root)
         self.sqlite = sqlite or SQLiteStore()
         self.duck = duck or DuckStore()
         self.tracker = AcquisitionTracker(self.sqlite, worker_id="codex-bridge-1")
@@ -238,7 +250,7 @@ class CodexInteroperabilityBridge:
                     existing_src = races_with_laps.get((season, rnd))
                     # Never downgrade an existing richer source (OpenF1/FastF1/telemetry) with coarser Jolpica laps
                     if not overwrite_existing and existing_src:
-                        if "jolpica" not in existing_src.lower():
+                        if source_rank(existing_src) > source_rank("jolpica"):
                             skipped_richer += 1
                             continue
                         continue
@@ -524,7 +536,7 @@ class CodexInteroperabilityBridge:
             dn = int(d["driver_number"])
             drv_map[dn] = {
                 "code": str(d.get("name_acronym") or f"#{dn}"),
-                "constructor": str(d.get("team_name") or "unknown").lower().replace(" ", "_"),
+                "constructor": normalize_constructor_id(str(d.get("team_name") or "unknown"), season=season),
             }
 
         lap_dates = [pd.to_datetime(l.get("date_start"), utc=True) for l in laps_raw if l.get("date_start")]
@@ -1000,13 +1012,19 @@ class CodexInteroperabilityBridge:
         return inserted
 
     def import_default_project_2024_openf1(
-        self, default_db: Path = Path("/Users/sarthakkanodia/Documents/Default Project/data/processed/apex.db")
+        self, default_db: Optional[Path] = None
     ) -> Dict[str, Any]:
         """
         Safely snapshots Default Project's 2024 OpenF1 SQLite read-only and upgrades any
         Jolpica-only 2024 race with OpenF1 sector times, compounds, tyre_life, race control, and weather.
         Never downgrades existing full-telemetry races.
         """
+        resolved_db = default_db or (
+            Path(os.environ["APEX_DEFAULT_PROJECT_DB"]) if os.environ.get("APEX_DEFAULT_PROJECT_DB") else None
+        )
+        if resolved_db is None:
+            return {"upgraded_races": 0, "reason": "No default_db path provided and APEX_DEFAULT_PROJECT_DB is unset"}
+        default_db = Path(resolved_db)
         if not default_db.exists():
             return {"upgraded_races": 0, "reason": "Default Project DB not found"}
 

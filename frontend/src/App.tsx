@@ -57,27 +57,29 @@ const WorkspaceRoutes: React.FC = () => {
   const { pathname } = useLocation();
   return (
     <WorkspaceErrorBoundary resetKey={pathname}>
-      <Routes>
-        <Route path="/" element={<CommandCentre />} />
-        <Route path="/atlas" element={<HistoricalAtlas />} />
-        <Route path="/circuits" element={<CircuitCornerLab />} />
-        <Route path="/replay" element={<RaceReplayStudio />} />
-        <Route path="/telemetry" element={<TelemetryCompare />} />
-        <Route path="/autopsy" element={<OvertakeAutopsyStudio />} />
-        <Route path="/autopsy/:overtakeId" element={<OvertakeAutopsyStudio />} />
-        <Route path="/encounters" element={<EncountersIncidents defaultTab="encounters" />} />
-        <Route path="/incidents" element={<EncountersIncidents defaultTab="incidents" />} />
-        <Route path="/drivers" element={<DriverConstructorLab />} />
-        <Route path="/constructors" element={<DriverConstructorLab />} />
-        <Route path="/tyres" element={<TyreIntelligence />} />
-        <Route path="/strategy" element={<StrategyPitWall />} />
-        <Route path="/predictive" element={<PredictiveBacktestLab defaultView="backtest" />} />
-        <Route path="/tournament" element={<PredictiveBacktestLab defaultView="tournament" />} />
-        <Route path="/research" element={<ResearchCopilotLab />} />
-        <Route path="/observatory" element={<ObservatoryCoverage />} />
-        <Route path="/live" element={<LivePitWall />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+      <div key={pathname} className="apex-route-enter">
+        <Routes>
+          <Route path="/" element={<CommandCentre />} />
+          <Route path="/atlas" element={<HistoricalAtlas />} />
+          <Route path="/circuits" element={<CircuitCornerLab />} />
+          <Route path="/replay" element={<RaceReplayStudio />} />
+          <Route path="/telemetry" element={<TelemetryCompare />} />
+          <Route path="/autopsy" element={<OvertakeAutopsyStudio />} />
+          <Route path="/autopsy/:overtakeId" element={<OvertakeAutopsyStudio />} />
+          <Route path="/encounters" element={<EncountersIncidents defaultTab="encounters" />} />
+          <Route path="/incidents" element={<EncountersIncidents defaultTab="incidents" />} />
+          <Route path="/drivers" element={<DriverConstructorLab initialTab="drivers" />} />
+          <Route path="/constructors" element={<DriverConstructorLab initialTab="constructors" />} />
+          <Route path="/tyres" element={<TyreIntelligence />} />
+          <Route path="/strategy" element={<StrategyPitWall />} />
+          <Route path="/predictive" element={<PredictiveBacktestLab defaultView="backtest" />} />
+          <Route path="/tournament" element={<PredictiveBacktestLab defaultView="tournament" />} />
+          <Route path="/research" element={<ResearchCopilotLab />} />
+          <Route path="/observatory" element={<ObservatoryCoverage />} />
+          <Route path="/live" element={<LivePitWall />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </div>
     </WorkspaceErrorBoundary>
   );
 };

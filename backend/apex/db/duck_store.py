@@ -368,6 +368,12 @@ class DuckStore:
                 raise
         return int(row[0]) if row and row[0] is not None else len(pdf)
 
+    def delete_rows(self, table: str, where: str, params: Optional[List[Any]] = None) -> None:
+        if table not in _VALID_TABLES:
+            raise ValueError(f"Invalid table name: {table!r}")
+        with self._lock, self._connect() as conn:
+            conn.execute(f"DELETE FROM {table} WHERE {where}", params or [])
+
     def write_telemetry_parquet(
         self, season: int, round_number: int, session_code: str, df: pl.DataFrame | pd.DataFrame
     ) -> Path:

@@ -129,8 +129,41 @@ class PredictionTournamentEngine:
             chk_df["attacker_id"] = chk_df["attacker"].astype(str)
             chk_df["defender_id"] = chk_df["defender"].astype(str)
             chk_df["race_chronological_order"] = chk_df["race_key"].map(order_map)
-            chk_df["forecast_ts_s"] = chk_df["lap_number"].astype(float)
-            chk_df["outcome_ts_s"] = chk_df["lap_number"].astype(float) + np.maximum(1.0, chk_df["event_horizon"].astype(float))
+
+            # Use real lap_start_time_s + lap_time_ms timestamps when available (fallback to lap_number explicitly tagged)
+            ts_lookup: Dict[tuple[int, int, str, int], tuple[float, float]] = {}
+            if "lap_start_time_s" in laps_df.columns:
+                for _, lr in laps_df.iterrows():
+                    st = lr.get("lap_start_time_s")
+                    if st is not None and np.isfinite(float(st)):
+                        lt_s = float(lr["lap_time_ms"]) / 1000.0 if (lr.get("lap_time_ms") is not None and np.isfinite(float(lr["lap_time_ms"]))) else 90.0
+                        ts_lookup[(int(lr["season"]), int(lr["round_number"]), str(lr["driver_code"]), int(lr["lap_number"]))] = (float(st), lt_s)
+
+            f_ts = []
+            o_ts = []
+            ts_prov = []
+            for _, row in chk_df.iterrows():
+                s_v, r_v, drv_v, l_v = int(row["season"]), int(row["round_number"]), str(row["attacker"]), int(row["lap_number"])
+                h_v = max(1, int(row["event_horizon"]))
+                hit_f = ts_lookup.get((s_v, r_v, drv_v, l_v))
+                if hit_f is not None:
+                    f_val = hit_f[0] + hit_f[1]
+                    hit_o = ts_lookup.get((s_v, r_v, drv_v, l_v + h_v))
+                    o_val = (hit_o[0] + hit_o[1]) if hit_o is not None else (f_val + h_v * 90.0)
+                    if o_val <= f_val:
+                        o_val = f_val + max(1.0, float(h_v))
+                    f_ts.append(f_val)
+                    o_ts.append(o_val)
+                    ts_prov.append("OBSERVED_SESSION_TIME")
+                else:
+                    f_val = float(l_v)
+                    f_ts.append(f_val)
+                    o_ts.append(f_val + float(h_v))
+                    ts_prov.append("SYNTHETIC_LAP_INDEX")
+
+            chk_df["forecast_ts_s"] = f_ts
+            chk_df["outcome_ts_s"] = o_ts
+            chk_df["timestamp_provenance"] = ts_prov
             chk_df["feature_computed_at_ts"] = chk_df["forecast_ts_s"] - 0.1
             chk_df["lap_progress_ratio"] = chk_df["race_progress_pct"]
             tr_i = np.where(chk_df["race_key"].isin(races_sorted[:i1]))[0]
@@ -139,6 +172,7 @@ class PredictionTournamentEngine:
             if len(tr_i) >= 30 and len(va_i) >= 10 and len(te_i) >= 20:
                 self.registry_dir.mkdir(parents=True, exist_ok=True)
                 guard_db = HoldoutAuditDB(self.registry_dir / "holdout_evaluation_audit.sqlite")
+                # Realistic touch budget (5) prevents repeated dev-split overfitting / holdout snooping
                 audit_14_res = audit_14_checks(
                     chk_df,
                     OVERTAKE_FEATURE_COLS,
@@ -156,7 +190,7 @@ class PredictionTournamentEngine:
                     holdout_guard_db=guard_db,
                     task_name="overtake_dev_tournament",
                     model_version_id="tournament-v3",
-                    max_holdout_touches=50,
+                    max_holdout_touches=5,
                     strict_require_all_14=True,
                     raise_on_failure=False,
                 )

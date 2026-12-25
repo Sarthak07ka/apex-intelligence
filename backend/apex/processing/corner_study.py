@@ -16,10 +16,21 @@ CORNER_NAMES = {
 }
 
 
-def build_corner_study(duck: DuckStore, circuit: dict[str, Any], season: int | None) -> dict:
+def build_corner_study(
+    duck: DuckStore, circuit: dict[str, Any], season: int | None, session_code: str = "R"
+) -> dict:
     circuit_id = circuit["circuit_id"]
     params = [circuit_id] if season is None else [circuit_id, season]
     scope = "circuit_id = ?" if season is None else "circuit_id = ? AND season = ?"
+    # Check whether overtakes carries a session_code column before adding SQL predicate
+    ovt_cols = {row.get("name") for row in duck.query("PRAGMA table_info('overtakes')")}
+    if "session_code" in ovt_cols:
+        ovt_scope = f"{scope} AND session_code = ?"
+        ovt_params = [*params, session_code]
+    else:
+        ovt_scope = scope
+        ovt_params = params
+
     exposure = duck.query(
         f"""
         SELECT season, round_number, corner_number, passages_count
@@ -31,10 +42,10 @@ def build_corner_study(duck: DuckStore, circuit: dict[str, Any], season: int | N
         f"""
         SELECT season, round_number, completion_corner AS corner_number,
                COUNT(*) AS passes, COUNT(confidence) AS confidence_n, AVG(confidence) AS confidence
-        FROM overtakes WHERE {scope} AND is_genuine_on_track = TRUE
+        FROM overtakes WHERE {ovt_scope} AND is_genuine_on_track = TRUE
         GROUP BY season, round_number, completion_corner
         """,
-        params,
+        ovt_params,
     )
     counts_by_corner = defaultdict(list)
     for row in pass_counts:
@@ -72,10 +83,24 @@ def build_corner_study(duck: DuckStore, circuit: dict[str, Any], season: int | N
                 if confidence_weight else None
             ),
         })
+    unassigned = sum(row["passes"] for row in counts_by_corner[None])
+    attributed = sum(
+        row["passes"]
+        for corner_key, rows in counts_by_corner.items()
+        if corner_key is not None
+        for row in rows
+    )
     return {
         "circuit_id": circuit_id,
         "season": season,
+        "session_code": session_code,
         "sampled_sessions": len({(row["season"], row["round_number"]) for row in exposure}),
-        "unassigned_overtakes": sum(row["passes"] for row in counts_by_corner[None]),
+        "attributed_corner_overtakes": attributed,
+        "unassigned_overtakes": unassigned,
+        "straight_or_unattributed_overtakes": unassigned,
+        "scope_note": (
+            f"Scoped to session_code={session_code}. Corner-zone passes sit within 260m of a registered "
+            "apex; straight-segment passes and passes without telemetry remain in straight_or_unattributed_overtakes."
+        ),
         "corners": corners,
     }

@@ -1,40 +1,57 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { apiGet, apiPost } from "../api/client";
 import { StatusBadge } from "../components/StatusBadge";
 import { useApex } from "../state/ApexContext";
 
 export const ObservatoryCoverage: React.FC = () => {
-  const { season, roundNumber, selectedDriver, selectedCircuitId, setSeason, setRoundNumber, setSelectedDriver, setSelectedCircuitId } = useApex();
+  const { season, roundNumber, selectedDriver, selectedCircuitId, selectRace, setSelectedDriver, setSelectedCircuitId } = useApex();
   const [status, setStatus] = useState<any>(null);
   const [coverage, setCoverage] = useState<any[]>([]);
   const [workspaces, setWorkspaces] = useState<any[]>([]);
   const [wsName, setWsName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [retrySeq, setRetrySeq] = useState(0);
+  const wsLoadCtrlRef = useRef<AbortController | null>(null);
+  const wsSaveCtrlRef = useRef<AbortController | null>(null);
 
-  const loadWorkspaces = (signal?: AbortSignal) => {
-    apiGet("/observatory/workspaces", signal)
-      .then((r) => setWorkspaces(r.workspaces || []))
+  const loadWorkspaces = useCallback(() => {
+    wsLoadCtrlRef.current?.abort();
+    const ctrl = new AbortController();
+    wsLoadCtrlRef.current = ctrl;
+    apiGet("/observatory/workspaces", ctrl.signal)
+      .then((r) => {
+        if (!ctrl.signal.aborted) setWorkspaces(r.workspaces || []);
+      })
       .catch((e) => {
         if (e?.name !== "AbortError") setError(e?.message || "Failed to load saved workspaces");
       });
-  };
+  }, []);
 
   useEffect(() => {
     const ctrl = new AbortController();
+    setError(null);
     apiGet("/observatory/status", ctrl.signal)
-      .then(setStatus)
+      .then((r) => {
+        if (!ctrl.signal.aborted) setStatus(r);
+      })
       .catch((e) => {
         if (e?.name !== "AbortError") setError(e?.message || "Failed to load observatory status");
       });
     apiGet("/observatory/coverage", ctrl.signal)
-      .then((r) => setCoverage(r.coverage || []))
+      .then((r) => {
+        if (!ctrl.signal.aborted) setCoverage(r.coverage || []);
+      })
       .catch((e) => {
         if (e?.name !== "AbortError") setError(e?.message || "Failed to load data coverage");
       });
-    loadWorkspaces(ctrl.signal);
-    return () => ctrl.abort();
-  }, []);
+    loadWorkspaces();
+    return () => {
+      ctrl.abort();
+      wsLoadCtrlRef.current?.abort();
+      wsSaveCtrlRef.current?.abort();
+    };
+  }, [loadWorkspaces, retrySeq]);
 
   const saveCurrentWorkspace = () => {
     const name =
@@ -43,22 +60,34 @@ export const ObservatoryCoverage: React.FC = () => {
         ? `${season} R${roundNumber} (${selectedDriver})`
         : `Snapshot (${selectedDriver || "ALL"})`);
     const wid = `ws-${Date.now()}`;
+    wsSaveCtrlRef.current?.abort();
+    const ctrl = new AbortController();
+    wsSaveCtrlRef.current = ctrl;
     setSaving(true);
     setError(null);
-    apiPost("/observatory/workspaces", {
-      workspace_id: wid,
-      name,
-      description: `Saved context for ${season ?? "All"} R${roundNumber ?? "--"}`,
-      config: { season, roundNumber, selectedDriver, selectedCircuitId },
-    })
+    apiPost(
+      "/observatory/workspaces",
+      {
+        workspace_id: wid,
+        name,
+        description: `Saved context for ${season ?? "All"} R${roundNumber ?? "--"}`,
+        config: { season, roundNumber, selectedDriver, selectedCircuitId },
+      },
+      ctrl.signal
+    )
       .then(() => {
+        if (ctrl.signal.aborted) return;
         setWsName("");
         loadWorkspaces();
       })
       .catch((e) => {
-        setError(e?.message || "Failed to save workspace bookmark");
+        if (e?.name !== "AbortError" && !ctrl.signal.aborted) {
+          setError(e?.message || "Failed to save workspace bookmark");
+        }
       })
-      .finally(() => setSaving(false));
+      .finally(() => {
+        if (!ctrl.signal.aborted) setSaving(false);
+      });
   };
 
   return (
@@ -69,7 +98,16 @@ export const ObservatoryCoverage: React.FC = () => {
       </div>
 
       {error && (
-        <div className="apex-panel p-3 border-[#EF4444]/40 text-xs text-[#F87171]">{error}</div>
+        <div role="alert" className="apex-panel p-3 border-[#EF4444]/40 flex flex-wrap items-center justify-between gap-2 text-xs text-[#F87171]">
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={() => setRetrySeq((n) => n + 1)}
+            className="px-2.5 py-1 rounded bg-[#141920] border border-[#2C3746] hover:border-[#00D2BE] text-[#EDF2F7]"
+          >
+            Retry
+          </button>
+        </div>
       )}
 
       {status && (
@@ -119,17 +157,19 @@ export const ObservatoryCoverage: React.FC = () => {
       <div className="apex-panel p-4 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="apex-label">SAVED INVESTIGATION CONFIGURATIONS</span>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto min-w-0">
             <input
               value={wsName}
               onChange={(e) => setWsName(e.target.value)}
+              aria-label="Workspace bookmark name"
               placeholder="Bookmark name..."
-              className="bg-[#080A0D] border border-[#1E2631] rounded px-2.5 py-1 text-xs text-[#EDF2F7]"
+              className="min-w-0 flex-1 sm:flex-initial sm:w-48 max-w-full bg-[#080A0D] border border-[#1E2631] rounded px-2.5 py-1 text-xs text-[#EDF2F7]"
             />
             <button
+              type="button"
               onClick={saveCurrentWorkspace}
               disabled={saving}
-              className="px-2.5 py-1 rounded bg-[#00D2BE]/15 border border-[#00D2BE]/40 text-[#00D2BE] text-xs font-mono-num disabled:opacity-50"
+              className="shrink-0 px-2.5 py-1 rounded bg-[#00D2BE]/15 border border-[#00D2BE]/40 text-[#00D2BE] text-xs font-mono-num disabled:opacity-50"
             >
               {saving ? "Saving..." : "Save Current Context"}
             </button>
@@ -139,11 +179,17 @@ export const ObservatoryCoverage: React.FC = () => {
           {workspaces.map((ws) => (
             <button
               key={ws.workspace_id}
+              type="button"
               onClick={() => {
-                if (ws.config?.season != null) setSeason(ws.config.season);
-                if (ws.config?.roundNumber != null) setRoundNumber(ws.config.roundNumber);
-                if (ws.config?.selectedDriver) setSelectedDriver(ws.config.selectedDriver);
-                if (ws.config?.selectedCircuitId) setSelectedCircuitId(ws.config.selectedCircuitId);
+                const cfg = ws.config || {};
+                const nextS = cfg.season != null ? cfg.season : season;
+                const nextR = cfg.roundNumber != null ? cfg.roundNumber : roundNumber;
+                if (cfg.season != null || cfg.roundNumber != null) {
+                  selectRace(nextS, nextR, cfg.selectedCircuitId || undefined);
+                } else if (cfg.selectedCircuitId) {
+                  setSelectedCircuitId(cfg.selectedCircuitId);
+                }
+                if (cfg.selectedDriver) setSelectedDriver(cfg.selectedDriver);
               }}
               className="apex-well px-2.5 py-1.5 text-xs font-mono-num hover:border-[#00D2BE] text-left"
             >

@@ -233,7 +233,7 @@ def test_real_2022_silverstone_turn3_window_is_read_only_and_defensible(monkeypa
     assert body["supported"] is True
     assert body["dataset"]["source_path"] == "parquet/telemetry/season=2022/round=10/R.parquet"
     assert body["dataset"]["eligible_driver_count"] == 17
-    assert body["dataset"]["eligible_lap_count"] == 687
+    assert body["dataset"]["eligible_lap_count"] == 639
 
     # Default practical counterfactual: LEC's fastest eligible lap (38), bounded Turn 3 window.
     window = body["window"]
@@ -256,7 +256,9 @@ def test_real_2022_silverstone_turn3_window_is_read_only_and_defensible(monkeypa
     assert body["alternate"]["entry_speed_kmh"] == pytest.approx(280.0, abs=0.1)
     assert body["alternate"]["exit_speed_kmh"] == pytest.approx(85.9, abs=0.1)
     assert body["alternate"]["max_abs_boundary_speed_mismatch_kmh"] <= 5.0
-    assert body["matching"]["matched_donor_count"] == 10
+    assert body["matching"]["matched_donor_count"] == 8
+    assert body["matching"]["lap_metadata_cross_checked"] is True
+    assert body["matching"]["compound_filter_applied"] is True
 
     whole = body["whole_lap"]
     assert whole["delta_s"] == pytest.approx(-0.335, abs=0.002)
@@ -269,8 +271,10 @@ def test_real_2022_silverstone_turn3_window_is_read_only_and_defensible(monkeypa
 
     unc = body["uncertainty"]
     assert unc["donor_delta_range_s"] == pytest.approx([-0.335, 0.007], abs=0.002)
+    assert unc["donor_delta_median_s"] == pytest.approx(-0.119, abs=0.002)
+    assert unc["winners_curse_gap_s"] == pytest.approx(0.216, abs=0.002)
     assert unc["combined_sensitivity_range_s"] == pytest.approx([-0.336, 0.007], abs=0.004)
-    assert unc["n_faster_donors"] == 9
+    assert unc["n_faster_donors"] == 7
     assert unc["n_slower_donors"] == 1
     assert unc["sign_robust"] is False
     assert "not robust" in unc["sign_interpretation"].lower()

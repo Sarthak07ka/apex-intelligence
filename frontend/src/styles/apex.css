@@ -73,12 +73,31 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.apex-route-enter {
+  animation: apex-route-fade 180ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+@keyframes apex-route-fade {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
@@ -348,7 +367,11 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .apex-enter { animation: none; }
+  .apex-enter,
+  .apex-route-enter {
+    animation: none !important;
+    transform: none !important;
+  }
   .apex-action:active, .apex-tool:hover .apex-tool-arrow { transform: none; }
 }
 

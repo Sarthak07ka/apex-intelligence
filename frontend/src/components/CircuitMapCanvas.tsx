@@ -164,6 +164,7 @@ export const CircuitMapCanvas: React.FC<CircuitMapCanvasProps> = ({
     const el = svgRef.current;
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
       setZoom((z) => Math.max(0.7, Math.min(4.5, z * (e.deltaY < 0 ? 1.12 : 0.89))));
     };
@@ -303,8 +304,16 @@ export const CircuitMapCanvas: React.FC<CircuitMapCanvasProps> = ({
         ref={svgRef}
         viewBox={`0 0 ${proj.vbW} ${proj.vbH}`}
         className="w-full h-full cursor-grab active:cursor-grabbing"
-        onMouseDown={(e) => {
+        style={{ touchAction: zoom > 1 ? "none" : "pan-y" }}
+        onPointerDown={(e) => {
+          if (e.button !== 0) return;
+          if ((e.target as Element | null)?.closest?.('[role="button"]')) return;
           const rect = e.currentTarget.getBoundingClientRect();
+          try {
+            e.currentTarget.setPointerCapture(e.pointerId);
+          } catch {
+            // Pointer capture optional on synthetic events
+          }
           dragRef.current = {
             active: true,
             sx: e.clientX,
@@ -317,7 +326,7 @@ export const CircuitMapCanvas: React.FC<CircuitMapCanvasProps> = ({
             lastY: e.clientY,
           };
         }}
-        onMouseMove={(e) => {
+        onPointerMove={(e) => {
           if (!dragRef.current.active) return;
           dragRef.current.lastX = e.clientX;
           dragRef.current.lastY = e.clientY;
@@ -332,14 +341,21 @@ export const CircuitMapCanvas: React.FC<CircuitMapCanvasProps> = ({
             });
           });
         }}
-        onMouseUp={() => {
+        onPointerUp={(e) => {
           dragRef.current.active = false;
+          try {
+            if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+              e.currentTarget.releasePointerCapture(e.pointerId);
+            }
+          } catch {
+            // ignore
+          }
           if (panRafRef.current !== null) {
             window.cancelAnimationFrame(panRafRef.current);
             panRafRef.current = null;
           }
         }}
-        onMouseLeave={() => {
+        onPointerCancel={() => {
           dragRef.current.active = false;
           if (panRafRef.current !== null) {
             window.cancelAnimationFrame(panRafRef.current);
@@ -384,10 +400,21 @@ export const CircuitMapCanvas: React.FC<CircuitMapCanvasProps> = ({
             return (
               <g
                 key={`${c.number}${c.letter || ""}`}
-                className="cursor-pointer"
+                role="button"
+                tabIndex={0}
+                aria-label={`Inspect Turn ${c.number}${c.letter || ""}`}
+                aria-pressed={isSel}
+                className="cursor-pointer focus:outline-none focus-visible:outline-none"
                 onClick={(ev) => {
                   ev.stopPropagation();
                   onSelectCorner?.(c.number);
+                }}
+                onKeyDown={(ev) => {
+                  if (ev.key === "Enter" || ev.key === " ") {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    onSelectCorner?.(c.number);
+                  }
                 }}
               >
                 <circle

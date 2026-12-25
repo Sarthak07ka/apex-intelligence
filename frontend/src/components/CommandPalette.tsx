@@ -1,7 +1,10 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Search, X } from "lucide-react";
 import { useApex } from "../state/ApexContext";
+
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 const WORKSPACE_ITEMS = [
   { label: "Command Centre", path: "/", group: "Workspaces" },
@@ -23,9 +26,12 @@ const WORKSPACE_ITEMS = [
 ];
 
 export const CommandPalette: React.FC = () => {
-  const { cmdOpen, setCmdOpen, races, setSeason, setRoundNumber } = useApex();
+  const { cmdOpen, setCmdOpen, races, selectRace } = useApex();
   const [query, setQuery] = useState("");
   const [activeIdx, setActiveIdx] = useState(0);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const prevFocusRef = useRef<HTMLElement | null>(null);
+  const wasOpenRef = useRef(false);
   const nav = useNavigate();
 
   const matches = useMemo(() => {
@@ -39,22 +45,34 @@ export const CommandPalette: React.FC = () => {
         path: "/replay",
         group: r.has_telemetry ? "Telemetry Races" : "Historical Races",
         onPick: () => {
-          setSeason(r.season);
-          setRoundNumber(r.round_number);
+          selectRace(r.season, r.round_number, r.circuit_id);
         },
       }));
     return [...ws, ...rc];
-  }, [query, races]);
+  }, [query, races, selectRace]);
 
-  const close = () => {
+  const close = useCallback(() => {
     setCmdOpen(false);
     setQuery("");
     setActiveIdx(0);
-  };
+  }, [setCmdOpen]);
 
   useEffect(() => {
     setActiveIdx(0);
   }, [query, cmdOpen]);
+
+  useEffect(() => {
+    if (cmdOpen && !wasOpenRef.current) {
+      prevFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    } else if (!cmdOpen && wasOpenRef.current) {
+      const target = prevFocusRef.current;
+      prevFocusRef.current = null;
+      if (target && target.isConnected) {
+        window.requestAnimationFrame(() => target.focus());
+      }
+    }
+    wasOpenRef.current = cmdOpen;
+  }, [cmdOpen]);
 
   useEffect(() => {
     if (!cmdOpen) return;
@@ -62,11 +80,33 @@ export const CommandPalette: React.FC = () => {
       if (e.key === "Escape") {
         e.preventDefault();
         close();
+        return;
+      }
+      if (e.key === "Tab" && dialogRef.current) {
+        const focusables = Array.from(dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+          (el) => el.offsetParent !== null || el === document.activeElement,
+        );
+        if (focusables.length === 0) {
+          e.preventDefault();
+          return;
+        }
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const active = document.activeElement;
+        if (e.shiftKey) {
+          if (active === first || !dialogRef.current.contains(active)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else if (active === last || !dialogRef.current.contains(active)) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [cmdOpen]);
+  }, [cmdOpen, close]);
 
   const pickItem = (item: any) => {
     item.onPick?.();
@@ -82,6 +122,7 @@ export const CommandPalette: React.FC = () => {
       onClick={close}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label="Command palette"

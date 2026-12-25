@@ -60,7 +60,9 @@ def reliability_curve(y_true: np.ndarray, y_prob: np.ndarray, n_bins: int = 8) -
 
 
 def race_block_brier_ci(race_keys: np.ndarray, y_true: np.ndarray, y_prob: np.ndarray) -> Dict[str, Any]:
-    """Computes race-grouped block-cluster mean Brier & 95% empirical spread across races."""
+    """Computes race-grouped block-cluster mean Brier & 95% CI using Student-t critical values for small G."""
+    from scipy.stats import t as student_t
+
     per_race = []
     for rk in np.unique(race_keys):
         m = race_keys == rk
@@ -69,12 +71,23 @@ def race_block_brier_ci(race_keys: np.ndarray, y_true: np.ndarray, y_prob: np.nd
     if not per_race:
         return {"race_count": 0}
     arr = np.asarray(per_race, dtype=float)
-    se = float(np.std(arr, ddof=1) / np.sqrt(len(arr))) if len(arr) > 1 else 0.0
+    n_cl = len(arr)
+    mean_b = float(np.mean(arr))
+    if n_cl > 1:
+        se = float(np.std(arr, ddof=1) / np.sqrt(n_cl))
+        t_crit = float(student_t.ppf(0.975, df=n_cl - 1))
+        df_val: Optional[int] = n_cl - 1
+    else:
+        se = 0.0
+        t_crit = 1.96
+        df_val = None
     return {
-        "race_count": len(arr),
-        "brier_race_mean": round(float(np.mean(arr)), 4),
+        "race_count": n_cl,
+        "df": df_val,
+        "t_critical": round(t_crit, 4),
+        "brier_race_mean": round(mean_b, 4),
         "brier_race_se": round(se, 4),
-        "brier_ci95": [round(max(0.0, float(np.mean(arr)) - 1.96 * se), 4), round(float(np.mean(arr)) + 1.96 * se, 4)],
+        "brier_ci95": [round(max(0.0, mean_b - t_crit * se), 4), round(mean_b + t_crit * se, 4)],
     }
 
 

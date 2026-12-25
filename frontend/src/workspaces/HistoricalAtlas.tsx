@@ -12,7 +12,7 @@ const COVERAGE_LABELS = {
 };
 
 export const HistoricalAtlas: React.FC = () => {
-  const { races, racesLoading, racesError, refreshRaces, setSeason, setRoundNumber } = useApex();
+  const { races, racesLoading, racesError, refreshRaces, selectRace } = useApex();
   const [seasonFilter, setSeasonFilter] = useState("ALL");
   const [tierFilter, setTierFilter] = useState("ALL");
   const [search, setSearch] = useState("");
@@ -44,8 +44,7 @@ export const HistoricalAtlas: React.FC = () => {
   const visiblePage = Math.min(page, pages - 1);
 
   const openRace = (race: RaceSummary, path: string) => {
-    setSeason(race.season);
-    setRoundNumber(race.round_number);
+    selectRace(race.season, race.round_number, race.circuit_id);
     nav(path);
   };
 

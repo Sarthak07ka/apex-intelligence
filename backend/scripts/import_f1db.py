@@ -14,6 +14,8 @@ import json
 import os
 import sys
 from collections import Counter
+from datetime import date
+import logging
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -21,6 +23,16 @@ import duckdb
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from apex.processing.canonical import (
+    format_session_datetime_utc,
+    normalize_circuit_id,
+    normalize_constructor_id,
+    normalize_grid_position,
+    normalize_result_position,
+)
+
+logger = logging.getLogger("import_f1db")
 
 SHA256 = "4507ecb6ccdaba59a65432bcf2645bee9473a5d7ee04e70295c420a57a353780"
 CIRCUITS = {
@@ -31,7 +43,19 @@ CIRCUITS = {
 TEAMS = {"kick-sauber": "sauber", "racing-bulls": "rb", "alfa-romeo": "alfa"}
 
 
-def read_snapshot(archive, seasons):
+def parse_season(value: str) -> int:
+    try:
+        year = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("Season must be an integer year >= 1950.") from exc
+    if year < 1950:
+        raise argparse.ArgumentTypeError("Season must be >= 1950.")
+    return year
+
+
+def read_snapshot(archive, seasons, include_future: bool = False):
+    today_str = date.today().isoformat()
+
     def rows(name):
         with archive.open(f"f1db-{name}.csv") as stream:
             yield from csv.DictReader(io.TextIOWrapper(stream, encoding="utf-8-sig"))
@@ -42,20 +66,28 @@ def read_snapshot(archive, seasons):
     circuits, countries = index("circuits"), index("countries")
     drivers, teams, gps = index("drivers"), index("constructors"), index("grands-prix")
     races, sessions, results = {}, [], []
+    skipped_rounds = []
     for r in rows("races"):
         year = int(r["year"])
         if year not in seasons:
             continue
-        key = dict(season=year, round_number=int(r["round"]))
+        rnd = int(r["round"])
+        race_date = str(r.get("date") or "")
+        if not include_future and race_date and race_date > today_str:
+            skipped_rounds.append({"season": year, "round": rnd, "reason": "future_round", "race_date": race_date})
+            continue
+        key = dict(season=year, round_number=rnd)
         cid = r["circuitId"]
         circuit = circuits[cid]
+        norm_cid = CIRCUITS.get(cid, normalize_circuit_id(cid))
+        total_laps_raw = r.get("scheduledLaps") or r.get("laps")
         races[r["id"]] = dict(
             **key, race_name=gps[r["grandPrixId"]]["fullName"], official_name=r["officialName"],
-            circuit_id=CIRCUITS.get(cid, cid.replace("-", "_")), circuit_name=circuit["fullName"],
+            circuit_id=norm_cid, circuit_name=circuit["fullName"],
             country=countries[circuit["countryId"]]["name"], locality=circuit["placeName"],
-            race_date=r["date"], status="COMPLETED", source="f1db",
+            race_date=race_date, status="COMPLETED", source="f1db",
             # F1DB provides scheduledLaps when the event distance changed.
-            total_laps=int(r["scheduledLaps"] or r["laps"]),
+            total_laps=int(total_laps_raw) if total_laps_raw else None,
             format="sprint" if r["sprintRaceLaps"] else "conventional",
         )
         for code, name, day, time in (
@@ -64,7 +96,7 @@ def read_snapshot(archive, seasons):
         ):
             sessions.append(dict(
                 **key, session_code=code, session_name=name, status="COMPLETED", source="f1db",
-                session_date_utc=f"{day}T{time}:00Z" if day and time else day or None,
+                session_date_utc=format_session_datetime_utc(day, time),
             ))
 
     ranks = {(r["raceId"], r["driverId"]): int(r["positionNumber"])
@@ -74,17 +106,22 @@ def read_snapshot(archive, seasons):
             if r["raceId"] not in races:
                 continue
             driver, team = drivers[r["driverId"]], r["constructorId"]
+            norm_team = TEAMS.get(team, normalize_constructor_id(team, season=int(r["year"])))
             if code == "R":
                 status = r["reasonRetired"] or (r["gap"] if r["gapLaps"] else None)
                 status = status or ("Finished" if r["positionNumber"] else r["positionText"])
+                raw_pos = r.get("positionDisplayOrder") or r.get("positionNumber")
                 details = dict(
-                    grid_position=int(r["gridPositionNumber"] or 0), status=status,
+                    grid_position=normalize_grid_position(r.get("gridPositionNumber")),
+                    position=normalize_result_position(raw_pos, status=status, position_text=r.get("positionText")),
+                    status=status,
                     points=float(r["points"] or 0), laps_completed=int(r["laps"] or 0),
                     time_text=(r["gap"] or r["time"] or None) if not r["gapLaps"] else None,
                     fastest_lap_rank=ranks.get((r["raceId"], r["driverId"])),
                 )
             else:
                 details = dict(
+                    position=int(r["positionDisplayOrder"]) if r.get("positionDisplayOrder") else None,
                     status="Qualified" if r["positionNumber"] else r["positionText"], points=0,
                     time_text=r["q3"] or r["q2"] or r["q1"] or None,
                     **{f"q{i}_ms": int(v) if (v := r[f"q{i}Millis"]) else None for i in (1, 2, 3)},
@@ -92,14 +129,25 @@ def read_snapshot(archive, seasons):
             results.append(dict(
                 season=int(r["year"]), round_number=int(r["round"]), session_code=code,
                 driver_code=driver["abbreviation"], driver_number=int(r["driverNumber"]),
-                driver_name=driver["name"], constructor_id=TEAMS.get(team, team.replace("-", "_")),
-                constructor_name=teams[team]["name"], position=int(r["positionDisplayOrder"]),
+                driver_name=driver["name"], constructor_id=norm_team,
+                constructor_name=teams[team]["name"],
                 source="f1db", **details,
             ))
     counts = Counter((r["season"], r["round_number"], r["session_code"]) for r in results)
-    if any(not counts[s["season"], s["round_number"], s["session_code"]] for s in sessions):
-        raise ValueError("Incomplete classifications")
-    return list(races.values()), sessions, results, counts
+    # Quarantine/skip incomplete rounds without aborting the entire multi-season import.
+    incomplete_keys = {
+        (s["season"], s["round_number"])
+        for s in sessions
+        if not counts[s["season"], s["round_number"], s["session_code"]]
+    }
+    if incomplete_keys:
+        for yr, rnd in sorted(incomplete_keys):
+            skipped_rounds.append({"season": yr, "round": rnd, "reason": "incomplete_classification"})
+        races = {k: v for k, v in races.items() if (v["season"], v["round_number"]) not in incomplete_keys}
+        sessions = [s for s in sessions if (s["season"], s["round_number"]) not in incomplete_keys]
+        results = [r for r in results if (r["season"], r["round_number"]) not in incomplete_keys]
+        counts = Counter((r["season"], r["round_number"], r["session_code"]) for r in results)
+    return list(races.values()), sessions, results, counts, skipped_rounds
 
 
 def save(races, sessions, results, counts):
@@ -162,20 +210,37 @@ def save(races, sessions, results, counts):
 
 
 def main():
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("zip", type=Path)
-    parser.add_argument("--seasons", type=int, nargs="+", choices=range(2022, 2027), default=list(range(2022, 2027)))
+    parser.add_argument("--seasons", type=parse_season, nargs="+", default=list(range(2022, 2027)))
     parser.add_argument("--data-dir", type=Path, help="Override APEX_DATA_DIR")
+    parser.add_argument("--expected-sha256", default=SHA256, help="Expected SHA-256 digest of the F1DB CSV ZIP")
+    parser.add_argument("--strict-sha256", action="store_true", help="Abort on SHA-256 mismatch instead of warning")
+    parser.add_argument("--include-future", action="store_true", help="Do not skip rounds dated in the future")
     args = parser.parse_args()
     if args.data_dir:
         os.environ["APEX_DATA_DIR"] = str(args.data_dir.resolve())
     with args.zip.open("rb") as stream:
-        if hashlib.sha256(stream.read()).hexdigest() != SHA256:
-            parser.error("Expected the unmodified F1DB v2026.23.0 CSV ZIP (SHA-256 mismatch)")
+        actual_sha = hashlib.sha256(stream.read()).hexdigest()
+        if args.expected_sha256 and actual_sha != args.expected_sha256:
+            msg = f"F1DB ZIP SHA-256 mismatch: expected {args.expected_sha256}, got {actual_sha}"
+            if args.strict_sha256:
+                parser.error(msg)
+            logger.warning("%s (continuing because --strict-sha256 was not set)", msg)
+        stream.seek(0)
         with ZipFile(stream) as archive:
-            data = read_snapshot(archive, args.seasons)
-    print(json.dumps(dict(sha256=SHA256, inserted=save(*data), races=len(data[0]),
-                          classifications=Counter(r["session_code"] for r in data[2])), indent=2))
+            races, sessions, results, counts, skipped_rounds = read_snapshot(
+                archive, args.seasons, include_future=args.include_future
+            )
+    inserted = save(races, sessions, results, counts) if races else {"races": 0, "sessions": 0, "session_results": 0}
+    print(json.dumps(dict(
+        sha256=actual_sha,
+        inserted=inserted,
+        races=len(races),
+        skipped_rounds=skipped_rounds,
+        classifications=Counter(r["session_code"] for r in results),
+    ), indent=2))
 
 
 if __name__ == "__main__":

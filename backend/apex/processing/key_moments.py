@@ -53,6 +53,15 @@ def _unknown_motive(note: str) -> Dict[str, Any]:
     return {"label": "Unknown", "status": "unknown", "inferred": False, "note": note}
 
 
+def _track_status_codes(value: Any) -> set[str]:
+    text = _text(value)
+    if not text:
+        return set()
+    if text.endswith(".0") and text[:-2].isdigit():
+        text = text[:-2]
+    return {ch for ch in text if ch.isdigit()}
+
+
 def _is_routine_race_control(row: Dict[str, Any]) -> bool:
     flag = (_text(row.get("flag")) or "").upper()
     return flag in EXCLUDED_ROUTINE_FLAGS
@@ -116,22 +125,62 @@ class KeyMomentsEngine:
             """,
             [season, round_number, session_code],
         )
-        overtake_rows = self.duck.query(
-            """
-            SELECT overtake_id, lap_number, event_time_s, attacker, defender,
-                   new_position, event_class, is_genuine_on_track, confidence,
-                   origin_corner, completion_corner, attacker_compound,
-                   defender_compound, tyre_age_delta, drs_or_assist
-            FROM overtakes
-            WHERE season=? AND round_number=?
-            ORDER BY event_time_s NULLS LAST, lap_number ASC
-            """,
-            [season, round_number],
-        )
+        if session_code == "R":
+            ovt_cols = {r.get("name") for r in self.duck.query("PRAGMA table_info('overtakes')")}
+            if "session_code" in ovt_cols:
+                overtake_rows = self.duck.query(
+                    """
+                    SELECT overtake_id, lap_number, event_time_s, attacker, defender,
+                           new_position, event_class, is_genuine_on_track, confidence,
+                           origin_corner, completion_corner, attacker_compound,
+                           defender_compound, tyre_age_delta, drs_or_assist
+                    FROM overtakes
+                    WHERE season=? AND round_number=? AND session_code='R'
+                    ORDER BY event_time_s NULLS LAST, lap_number ASC
+                    """,
+                    [season, round_number],
+                )
+            else:
+                overtake_rows = self.duck.query(
+                    """
+                    SELECT overtake_id, lap_number, event_time_s, attacker, defender,
+                           new_position, event_class, is_genuine_on_track, confidence,
+                           origin_corner, completion_corner, attacker_compound,
+                           defender_compound, tyre_age_delta, drs_or_assist
+                    FROM overtakes
+                    WHERE season=? AND round_number=?
+                    ORDER BY event_time_s NULLS LAST, lap_number ASC
+                    """,
+                    [season, round_number],
+                )
+        else:
+            # Never leak Race overtakes into Qualifying/Sprint/Practice timelines (B23)
+            overtake_rows = []
+
+        # Detect red-flag stoppage laps from race_control or mass extreme pit durations (>=5 cars >300s)
+        red_flag_laps: set[int] = set()
+        for r_rc in rc_rows:
+            msg_up = (_text(r_rc.get("message")) or "").upper()
+            flg_up = (_text(r_rc.get("flag")) or "").upper()
+            if "CHEQUERED" in msg_up or "CHECKERED" in msg_up:
+                continue
+            if ("RED FLAG" in msg_up or flg_up == "RED") and _int(r_rc.get("lap_number")) is not None:
+                red_flag_laps.add(int(_int(r_rc.get("lap_number")) or 0))
+        long_pit_cars: Dict[int, set[str]] = {}
+        for l_row in laps:
+            dur = _num(l_row.get("pit_duration_ms"))
+            ln_l = _int(l_row.get("lap_number"))
+            drv_l = (_text(l_row.get("driver_code")) or "").upper()
+            if dur is not None and dur > MAX_COMPARABLE_PIT_DURATION_MS and ln_l is not None and drv_l:
+                long_pit_cars.setdefault(ln_l, set()).add(drv_l)
+        for ln_rf, cars_rf in long_pit_cars.items():
+            if len(cars_rf) >= 5:
+                red_flag_laps.add(ln_rf)
 
         min_t, max_t = self._lap_timeline(laps)
         has_telemetry = self.duck.telemetry_path(season, round_number, session_code).exists()
         replay_available = bool(laps) and min_t is not None or has_telemetry
+        has_any_events = bool(laps) or bool(rc_rows) or bool(overtake_rows) or has_telemetry
 
         def seek_fields(event_time: Optional[float], seekable_override: Optional[bool] = None) -> Dict[str, Any]:
             if event_time is None or not replay_available or min_t is None or max_t is None:
@@ -331,23 +380,53 @@ class KeyMomentsEngine:
                 event_time = in_lap_end - duration_s
                 if lap_start is not None and event_time < lap_start:
                     event_time = lap_start
-                event_time_basis = "in_lap_end_minus_recorded_pit_duration"
+                    event_time_basis = "in_lap_start_clamped"
+                else:
+                    event_time_basis = "in_lap_end_minus_recorded_pit_duration"
             else:
                 event_time = in_lap_end
                 event_time_basis = "in_lap_end"
 
-            compound = (_text(row.get("compound")) or "").upper() or None
-            compound_after = None
-            if next_row is not None:
-                compound_after = (_text(next_row.get("compound")) or "").upper() or None
+            # Detect OpenF1 pit-in lap compound/stint/tyre_life shift (fixes fake HARD -> HARD transitions)
+            prev_row = pit_lap_lookup.get((driver, lap_number - 1))
+            cur_stint = _int(row.get("stint"))
+            cur_tyre_life = _int(row.get("tyre_life"))
+            prev_stint = _int(prev_row.get("stint")) if prev_row is not None else None
+            prev_tyre_life = _int(prev_row.get("tyre_life")) if prev_row is not None else None
+            openf1_stint_shifted = bool(
+                prev_row is not None
+                and (
+                    (prev_stint is not None and cur_stint is not None and prev_stint != cur_stint)
+                    or (cur_tyre_life == 1 and prev_tyre_life is not None and prev_tyre_life > 1)
+                )
+            )
+            if openf1_stint_shifted and prev_row is not None:
+                compound = (_text(prev_row.get("compound")) or "").upper() or None
+                compound_after = (_text(row.get("compound")) or "").upper() or None
+                tyre_age_laps = prev_tyre_life
+                stint = prev_stint
+            else:
+                compound = (_text(row.get("compound")) or "").upper() or None
+                compound_after = None
+                if next_row is not None:
+                    compound_after = (_text(next_row.get("compound")) or "").upper() or None
+                tyre_age_laps = cur_tyre_life
+                stint = cur_stint
+
             position = _int(row.get("position"))
-            tyre_age_laps = _int(row.get("tyre_life"))
-            track_status = _text(row.get("track_status")) or ""
+            status_codes = _track_status_codes(row.get("track_status"))
             in_lap_flags = [
-                label for codes, label in [("4", "Safety car"), ("67", "Virtual safety car"), ("5", "Red flag")]
-                if track_status.isdigit() and any(code in track_status for code in codes)
+                label
+                for codes, label in [
+                    ({"2"}, "Yellow flag"),
+                    ({"4"}, "Safety car"),
+                    ({"6", "7"}, "Virtual safety car"),
+                    ({"5"}, "Red flag"),
+                ]
+                if status_codes & codes
             ]
-            stint = _int(row.get("stint"))
+            if lap_number in red_flag_laps and "Red flag" not in in_lap_flags:
+                in_lap_flags.append("Red flag / stoppage")
             facts = {
                 "driver_code": driver,
                 "lap_number": lap_number,
@@ -481,6 +560,8 @@ class KeyMomentsEngine:
             "season": season,
             "round_number": round_number,
             "session_code": session_code,
+            "supported": has_any_events,
+            "abstained": not has_any_events,
             "min_time_s": round(min_t, 1) if min_t is not None else None,
             "max_time_s": round(max_t, 1) if max_t is not None else None,
             "has_telemetry": has_telemetry,

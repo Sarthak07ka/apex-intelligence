@@ -7,6 +7,18 @@ import numpy as np
 import pandas as pd
 
 from apex.db.duck_store import DuckStore
+from apex.processing.canonical import (
+    CLASSIFIED,
+    COLLISION,
+    DNS,
+    DSQ,
+    MECHANICAL,
+    NC,
+    RETIRED_UNKNOWN,
+    WITHDRAWN,
+    normalize_classification,
+    normalize_constructor_id,
+)
 from apex.regulations import get_season_regulations
 
 
@@ -22,23 +34,12 @@ def smooth_expected_points(pos: float) -> float:
     return F1_POINTS_TABLE[lo - 1] * (1.0 - frac) + F1_POINTS_TABLE[hi - 1] * frac
 
 
-MECHANICAL_STATUS_KEYWORDS = (
-    "engine",
-    "gearbox",
-    "power unit",
-    "hydraulics",
-    "brakes",
-    "suspension",
-    "overheating",
-    "turbo",
-    "ers",
-    "electrical",
-    "fuel",
-    "mechanical",
-    "water pressure",
-    "oil",
-    "retired",
-)
+def classify_reliability_status(status: Optional[str]) -> str:
+    """Canonical reliability bucket; generic Retired stays UNKNOWN_RETIREMENT."""
+    cls = normalize_classification(status)
+    if cls == RETIRED_UNKNOWN:
+        return "UNKNOWN_RETIREMENT"
+    return cls
 
 
 class ReliabilityIntelligenceEngine:
@@ -72,30 +73,34 @@ class ReliabilityIntelligenceEngine:
         if df.empty:
             return []
 
-        def is_finished(st: str) -> bool:
-            s = str(st or "").lower()
-            return s == "finished" or s.startswith("+") or "lap" in s
+        df["constructor_canonical"] = df["constructor_id"].apply(normalize_constructor_id)
+        df["classification"] = df["status"].apply(classify_reliability_status)
+        df["is_non_start"] = df["classification"].isin([DNS, WITHDRAWN, DSQ])
+        df["is_dsq"] = df["classification"] == DSQ
+        df["is_dns"] = df["classification"] == DNS
+        df["is_nc"] = df["classification"] == NC
+        df["finished"] = df["classification"] == CLASSIFIED
+        df["mechanical_dnf"] = df["classification"] == MECHANICAL
+        df["collision_dnf"] = df["classification"] == COLLISION
+        df["unknown_retirement"] = df["classification"] == "UNKNOWN_RETIREMENT"
+        df["other_dnf"] = (~df["is_non_start"]) & (~df["finished"]) & (~df["mechanical_dnf"])
 
-        def is_mechanical(st: str) -> bool:
-            s = str(st or "").lower()
-            if is_finished(s):
-                return False
-            return any(k in s for k in MECHANICAL_STATUS_KEYWORDS)
-
-        df["finished"] = df["status"].apply(is_finished)
-        df["mechanical_dnf"] = df["status"].apply(is_mechanical)
-        df["other_dnf"] = (~df["finished"]) & (~df["mechanical_dnf"])
-
-        grp_cols = ["season", "constructor_id"] if season is not None else ["constructor_id"]
+        grp_cols = ["season", "constructor_canonical"] if season is not None else ["constructor_canonical"]
         out: List[Dict[str, Any]] = []
         for keys, grp in df.groupby(grp_cols):
             cid = keys[1] if season is not None else keys
             seas = int(keys[0]) if season is not None else None
-            n_starts = int(len(grp))
-            n_mech = int(grp["mechanical_dnf"].sum())
-            n_other = int(grp["other_dnf"].sum())
-            n_fin = int(grp["finished"].sum())
-            races_c = int(grp[["season", "round_number"]].drop_duplicates().shape[0])
+            started_grp = grp[~grp["is_non_start"]]
+            n_starts = int(len(started_grp))
+            n_excl = int(grp["is_non_start"].sum())
+            n_dsq = int(grp["is_dsq"].sum())
+            n_dns = int(grp["is_dns"].sum())
+            n_nc = int(grp["is_nc"].sum())
+            n_mech = int(started_grp["mechanical_dnf"].sum())
+            n_unk = int(started_grp["unknown_retirement"].sum())
+            n_other = int(started_grp["other_dnf"].sum())
+            n_fin = int(started_grp["finished"].sum())
+            races_c = int(started_grp[["season", "round_number"]].drop_duplicates().shape[0])
             # Approximate seasonal PU allocation cycle load (4 ICE/MGU-H/TC/MGU-K allowed per season baseline)
             pu_stress_idx = round(min(1.5, races_c / 24.0 * (1.0 + (n_mech / max(1, n_starts)) * 2.5)), 3)
             out.append(
@@ -107,6 +112,11 @@ class ReliabilityIntelligenceEngine:
                     "finishes": n_fin,
                     "mechanical_dnfs": n_mech,
                     "collision_other_dnfs": n_other,
+                    "unknown_retirements": n_unk,
+                    "dsq_count": n_dsq,
+                    "dns_count": n_dns,
+                    "nc_count": n_nc,
+                    "excluded_non_starts": n_excl,
                     "finish_rate": round(n_fin / max(1, n_starts), 4),
                     "mechanical_dnf_rate": round(n_mech / max(1, n_starts), 4),
                     "estimated_pu_stress_index": pu_stress_idx,
@@ -185,14 +195,16 @@ class ReliabilityIntelligenceEngine:
         season: int = 2026,
         component_type: str = "ICE",
         baseline_finish_pos: float = 5.0,
+        elements_used_so_far: int = 3,
     ) -> Dict[str, Any]:
         """
         Evaluates expected championship points trade-off using continuous piecewise-linear points,
         multi-race cumulative survival horizon (1 - (1 - p)^H), FIA 2026/2027 PU caps, and explicit
         separation between observed constructor DNF rate and hypothetical failure assumptions.
         """
+        canonical_cid = normalize_constructor_id(constructor_id)
         stats_list = self.get_constructor_reliability(season=None)
-        match = next((s for s in stats_list if s["constructor_id"] == constructor_id), None)
+        match = next((s for s in stats_list if s["constructor_id"] == canonical_cid), None)
         emp_dnf = float(match["mechanical_dnf_rate"]) if match else None
         base_dnf = emp_dnf if emp_dnf is not None else 0.045
 
@@ -217,9 +229,9 @@ class ReliabilityIntelligenceEngine:
             max(0.0, expected_base_points_per_race * (1.0 - pen_loss_ratio)) * (1.0 - race_dnf_prob(1))
             + sum(expected_base_points_per_race * (1.0 - race_dnf_prob(1 + k)) for k in range(1, remaining_races))
         )
-        reg_pen = self.compute_grid_penalty(season, component_type, elements_used_so_far=3)
+        reg_pen = self.compute_grid_penalty(season, component_type, elements_used_so_far=elements_used_so_far)
         return {
-            "constructor_id": constructor_id,
+            "constructor_id": canonical_cid,
             "current_unit_races": current_unit_races,
             "remaining_races": remaining_races,
             "empirical_observed_dnf_rate": round(emp_dnf, 4) if emp_dnf is not None else None,

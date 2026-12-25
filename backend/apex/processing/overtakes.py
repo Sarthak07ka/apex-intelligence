@@ -11,6 +11,15 @@ from apex.db.sqlite_store import SQLiteStore
 from apex.processing.map_matching import GeospatialMapMatcher
 
 
+def _track_status_codes(value: Any) -> set[str]:
+    if value is None or (isinstance(value, float) and np.isnan(value)):
+        return set()
+    s = str(value).strip()
+    if s.endswith(".0") and s[:-2].isdigit():
+        s = s[:-2]
+    return {ch for ch in s if ch.isdigit()}
+
+
 def _compute_evidence_confidence(
     *,
     has_telemetry_crossing: bool,
@@ -58,7 +67,7 @@ class OvertakeIntelligenceEngine:
             """
             SELECT driver_code, driver_number, constructor_id, lap_number, position,
                    lap_time_ms, compound, tyre_life, is_pit_in_lap, is_pit_out_lap,
-                   track_status, lap_start_time_s, interval_s, speed_st
+                   pit_duration_ms, track_status, lap_start_time_s, interval_s, speed_st
             FROM laps
             WHERE season=? AND round_number=? AND session_code='R'
             ORDER BY lap_number, position
@@ -78,6 +87,33 @@ class OvertakeIntelligenceEngine:
         )
         res_map = {str(r["driver_code"]): r for _, r in results.iterrows()} if not results.empty else {}
 
+        # Load real competitive_encounters so overtakes.encounter_id never dangles (B14)
+        enc_df = self.duck.query_df(
+            """
+            SELECT encounter_id, attacker, defender, lap_start, lap_end
+            FROM competitive_encounters
+            WHERE season=? AND round_number=?
+            """,
+            [season, round_number],
+        )
+        enc_lookup: Dict[Tuple[str, str], List[Tuple[str, int, int]]] = {}
+        if not enc_df.empty:
+            for _, er in enc_df.iterrows():
+                key = (str(er["attacker"]), str(er["defender"]))
+                enc_lookup.setdefault(key, []).append(
+                    (str(er["encounter_id"]), int(er["lap_start"]), int(er["lap_end"]))
+                )
+
+        def _match_encounter_id(att_code: str, def_code: str, pass_lap: int) -> Optional[str]:
+            cands = enc_lookup.get((att_code, def_code))
+            if not cands:
+                return None
+            hits = [c for c in cands if c[1] <= pass_lap <= c[2] + 1]
+            if not hits:
+                return None
+            hits.sort(key=lambda c: (abs(c[2] - (pass_lap - 1)), c[1]))
+            return hits[0][0]
+
         rc_df = self.duck.query_df(
             """
             SELECT lap_number, category, flag, message
@@ -86,13 +122,38 @@ class OvertakeIntelligenceEngine:
             """,
             [season, round_number],
         )
-        sc_laps = set()
+        sc_laps: set[int] = set()
+        yellow_laps: set[int] = set()
         if not rc_df.empty:
             for _, r in rc_df.iterrows():
                 msg = str(r.get("message") or "").upper()
-                if ("SAFETY CAR" in msg or "VIRTUAL SAFETY CAR" in msg or "RED FLAG" in msg) and pd.notna(r.get("lap_number")):
-                    ln_rc = int(r["lap_number"])
+                flg = str(r.get("flag") or "").upper()
+                if "CHEQUERED" in msg or "CHECKERED" in msg or flg in ("CHEQUERED", "CHECKERED"):
+                    continue
+                if pd.isna(r.get("lap_number")):
+                    continue
+                ln_rc = int(r["lap_number"])
+                is_sc_routine = any(
+                    p in msg for p in ("ALL CARS MAY OVERTAKE", "SAFETY CAR IN THIS LAP", "ENDING")
+                )
+                if (
+                    "VIRTUAL SAFETY CAR" in msg
+                    or ("SAFETY CAR" in msg and not is_sc_routine)
+                    or "RED FLAG" in msg
+                    or flg == "RED"
+                ):
                     sc_laps.update([ln_rc, ln_rc + 1])
+                elif flg == "YELLOW" or "YELLOW" in msg:
+                    yellow_laps.update([ln_rc, ln_rc + 1])
+
+        # Detect unflagged red-flag stoppages from mass extreme pit durations (>300s, >=5 cars on same lap)
+        if "pit_duration_ms" in laps.columns:
+            long_pits = laps[pd.to_numeric(laps["pit_duration_ms"], errors="coerce") > 300_000.0]
+            if not long_pits.empty:
+                cars_by_lap = long_pits.groupby("lap_number")["driver_code"].nunique()
+                for ln_rf, n_cars in cars_by_lap.items():
+                    if int(n_cars) >= 5:
+                        sc_laps.update([int(ln_rf), int(ln_rf) + 1])
 
         circuit = self.sqlite.get_circuit(circuit_id)
         matcher = GeospatialMapMatcher(circuit) if circuit and circuit.get("corners") else None
@@ -153,15 +214,15 @@ class OvertakeIntelligenceEngine:
                             "event_class": "OPENING_LAP",
                             "is_genuine_on_track": False,
                             "confidence": l1_conf,
-                            "origin_corner": 1,
-                            "completion_corner": 1,
+                            "origin_corner": None,
+                            "completion_corner": None,
                             "track_distance_m": None,
                             "speed_delta_kmh": None,
                             "closing_rate_sps": None,
                             "attacker_compound": str(l1["compound"]) if pd.notna(l1.get("compound")) else "UNKNOWN",
                             "defender_compound": "UNKNOWN",
-                            "tyre_age_delta": 0,
-                            "drs_or_assist": False,
+                            "tyre_age_delta": None,
+                            "drs_or_assist": None,
                             "autopsy_json": json.dumps(
                                 {
                                     "grid_position": int(grid_pos),
@@ -248,8 +309,14 @@ class OvertakeIntelligenceEngine:
                         or curr_def["is_pit_out_lap"]
                         or (next_def is not None and bool(next_def["is_pit_out_lap"]) and not bool(curr_def["is_pit_out_lap"]))
                     )
-                    ts_curr = str(curr_att.get("track_status") or "1")
-                    is_sc = (ln in sc_laps) or any(c in ts_curr for c in ("4", "5", "6", "7"))
+                    status_codes = (
+                        _track_status_codes(prev_att.get("track_status"))
+                        | _track_status_codes(curr_att.get("track_status"))
+                        | _track_status_codes(prev_def.get("track_status"))
+                        | _track_status_codes(curr_def.get("track_status"))
+                    )
+                    is_sc = (ln in sc_laps) or bool(status_codes & {"4", "5", "6", "7"})
+                    is_yellow = (not is_sc) and ((ln in yellow_laps) or ("2" in status_codes))
 
                     has_int = pd.notna(prev_att.get("interval_s")) and pd.notna(curr_att.get("interval_s"))
                     has_pace = pd.notna(prev_att.get("lap_time_ms")) and pd.notna(prev_def.get("lap_time_ms"))
@@ -277,14 +344,31 @@ class OvertakeIntelligenceEngine:
                             has_telemetry_crossing=False,
                             has_interval_obs=has_int,
                             has_lap_pace_obs=has_pace,
-                            has_rc_or_pit_corroboration=(ln in sc_laps) or ts_curr in ("4", "5", "6", "7"),
+                            has_rc_or_pit_corroboration=bool((ln in sc_laps) or (status_codes & {"4", "5", "6", "7"})),
                             pos_jump_att=pos_jump,
                         )
                         overtakes_rows.append(
                             self._build_non_genuine(
                                 oid, season, round_number, circuit_id, ln, curr_att, curr_def,
                                 "SC_VSC_EXCHANGE", sc_conf,
-                                "Position exchange occurred under SC/VSC/Red Flag track status."
+                                "Position exchange occurred under SC/VSC/Red Flag track status or mass stoppage window."
+                            )
+                        )
+                        continue
+
+                    if is_yellow:
+                        yl_conf = _compute_evidence_confidence(
+                            has_telemetry_crossing=False,
+                            has_interval_obs=has_int,
+                            has_lap_pace_obs=has_pace,
+                            has_rc_or_pit_corroboration=True,
+                            pos_jump_att=pos_jump,
+                        )
+                        overtakes_rows.append(
+                            self._build_non_genuine(
+                                oid, season, round_number, circuit_id, ln, curr_att, curr_def,
+                                "YELLOW_FLAG_EXCHANGE", yl_conf,
+                                "Position exchange occurred under yellow-flag track status on attacker or defender lap."
                             )
                         )
                         continue
@@ -358,14 +442,17 @@ class OvertakeIntelligenceEngine:
                         continue
 
                     # Genuine on-track pass! Build full Forensic Autopsy
+                    matched_enc_id = _match_encounter_id(d_att, d_def, ln)
                     autopsy_row = self._build_genuine_with_autopsy(
                         oid, season, round_number, circuit_id, ln,
                         prev_att, curr_att, prev_def, curr_def,
                         tel_by_drv_lap, matcher,
+                        encounter_id=matched_enc_id,
                     )
                     overtakes_rows.append(autopsy_row)
 
         if not overtakes_rows:
+            self.duck.delete_rows("overtakes", "season=? AND round_number=?", [season, round_number])
             return 0
         df = pd.DataFrame(overtakes_rows)
         return self.duck.upsert_df(
@@ -388,8 +475,9 @@ class OvertakeIntelligenceEngine:
         confidence: float,
         reason: str,
     ) -> Dict[str, Any]:
-        att_age = int(curr_att["tyre_life"]) if pd.notna(curr_att.get("tyre_life")) else 0
-        def_age = int(curr_def["tyre_life"]) if pd.notna(curr_def.get("tyre_life")) else 0
+        att_age = int(curr_att["tyre_life"]) if pd.notna(curr_att.get("tyre_life")) else None
+        def_age = int(curr_def["tyre_life"]) if pd.notna(curr_def.get("tyre_life")) else None
+        tyre_age_delta = (def_age - att_age) if (att_age is not None and def_age is not None) else None
         return {
             "overtake_id": oid,
             "encounter_id": None,
@@ -413,8 +501,8 @@ class OvertakeIntelligenceEngine:
             "closing_rate_sps": None,
             "attacker_compound": str(curr_att["compound"]) if pd.notna(curr_att.get("compound")) else "UNKNOWN",
             "defender_compound": str(curr_def["compound"]) if pd.notna(curr_def.get("compound")) else "UNKNOWN",
-            "tyre_age_delta": def_age - att_age,
-            "drs_or_assist": False,
+            "tyre_age_delta": tyre_age_delta,
+            "drs_or_assist": None,
             "autopsy_json": json.dumps({"classification_reason": reason}),
         }
 
@@ -431,13 +519,14 @@ class OvertakeIntelligenceEngine:
         curr_def: pd.Series,
         tel_by_drv_lap: Dict[Tuple[str, int], pd.DataFrame],
         matcher: Optional[GeospatialMapMatcher],
+        encounter_id: Optional[str] = None,
     ) -> Dict[str, Any]:
         att = str(curr_att["driver_code"])
         dfn = str(curr_def["driver_code"])
 
-        att_age = int(curr_att["tyre_life"]) if pd.notna(curr_att.get("tyre_life")) else 0
-        def_age = int(curr_def["tyre_life"]) if pd.notna(curr_def.get("tyre_life")) else 0
-        tyre_age_delta = def_age - att_age
+        att_age = int(curr_att["tyre_life"]) if pd.notna(curr_att.get("tyre_life")) else None
+        def_age = int(curr_def["tyre_life"]) if pd.notna(curr_def.get("tyre_life")) else None
+        tyre_age_delta = (def_age - att_age) if (att_age is not None and def_age is not None) else None
 
         pace_adv_s = None
         if pd.notna(prev_att.get("lap_time_ms")) and pd.notna(prev_def.get("lap_time_ms")):
@@ -448,7 +537,7 @@ class OvertakeIntelligenceEngine:
         completion_corner = None
         track_dist = None
         speed_delta = None
-        drs_assist = False
+        drs_assist: Optional[bool] = None
         has_telemetry_crossing = False
         origin_detection_method = "unavailable"
         autopsy_stages: List[Dict[str, Any]] = []
@@ -485,19 +574,28 @@ class OvertakeIntelligenceEngine:
                     event_time_s = round(float(ct[idx]), 2)
                     track_dist = round(float(ad[idx]), 1)
                     speed_delta = round(float(aspd[idx] - dspd[idx]), 1) if (np.isfinite(aspd[idx]) and np.isfinite(dspd[idx])) else None
-                    drs_vals = pd.to_numeric(t_att["drs"], errors="coerce").to_numpy()[in_range]
-                    drs_assist = bool(np.any(drs_vals[max(0, idx - 6): idx + 2] >= 10))
+                    if "drs" in t_att.columns:
+                        drs_vals = pd.to_numeric(t_att["drs"], errors="coerce").to_numpy()[in_range]
+                        drs_win = drs_vals[max(0, idx - 6): idx + 2]
+                        if np.any(np.isfinite(drs_win)):
+                            drs_assist = bool(np.any(drs_win[np.isfinite(drs_win)] >= 10))
+                        else:
+                            drs_assist = None
+                    else:
+                        drs_assist = None
 
                     # Non-circular detection of BOTH completion_corner and physical opportunity origin_corner!
+                    onset_idx = max(0, idx - 12)
                     if matcher is not None:
                         att_x = t_att["x"].to_numpy()[in_range] if "x" in t_att.columns else None
                         att_y = t_att["y"].to_numpy()[in_range] if "y" in t_att.columns else None
                         px = float(att_x[idx]) if att_x is not None and not np.isnan(att_x[idx]) else None
                         py = float(att_y[idx]) if att_y is not None and not np.isnan(att_y[idx]) else None
                         m_comp = matcher.match_point(x=px, y=py, lap_distance_m=track_dist)
-                        completion_corner = m_comp.get("nearest_corner")
+                        # Use corner_number (leaves straight-segment passes >260m from apex as None)
+                        completion_corner = m_comp.get("corner_number")
 
-                        # Detect onset of sustained closing run from observed gap_m & speed_delta trajectory (NOT circular!)
+                        # Detect onset of sustained closing run (>=2 consecutive closing samples)
                         if idx >= 6:
                             w_start = max(0, idx - 45)
                             g_win = gap_m[w_start : idx + 1]
@@ -506,36 +604,48 @@ class OvertakeIntelligenceEngine:
                             if np.isfinite(g_win).sum() >= 6:
                                 dt_w = np.maximum(0.05, np.diff(t_win, prepend=t_win[0] - 0.5))
                                 closing_mps = np.diff(g_win, prepend=g_win[0]) / dt_w
-                                onset_rel = int(np.nanargmin(g_win))
-                                for k in range(onset_rel, len(g_win) - 1):
+                                argmin_rel = int(np.nanargmin(g_win))
+                                onset_rel: Optional[int] = None
+                                consec = 0
+                                for k in range(argmin_rel, len(g_win)):
                                     c_ok = np.isfinite(closing_mps[k]) and closing_mps[k] >= 0.8
                                     s_ok = np.isfinite(s_win[k]) and s_win[k] >= 3.0
                                     if c_ok or s_ok:
-                                        onset_rel = k
-                                        break
-                                onset_idx = w_start + onset_rel
-                                ox = float(att_x[onset_idx]) if att_x is not None and not np.isnan(att_x[onset_idx]) else None
-                                oy = float(att_y[onset_idx]) if att_y is not None and not np.isnan(att_y[onset_idx]) else None
-                                m_orig = matcher.match_point(x=ox, y=oy, lap_distance_m=float(ad[onset_idx]))
-                                origin_corner = m_orig.get("nearest_corner")
-                                origin_detection_method = "telemetry_gap_closing_onset"
+                                        consec += 1
+                                        if consec >= 2:
+                                            onset_rel = k - 1
+                                            break
+                                    else:
+                                        consec = 0
+                                if onset_rel is not None:
+                                    onset_idx = w_start + onset_rel
+                                    ox = float(att_x[onset_idx]) if att_x is not None and not np.isnan(att_x[onset_idx]) else None
+                                    oy = float(att_y[onset_idx]) if att_y is not None and not np.isnan(att_y[onset_idx]) else None
+                                    m_orig = matcher.match_point(x=ox, y=oy, lap_distance_m=float(ad[onset_idx]))
+                                    origin_corner = m_orig.get("corner_number")
+                                    origin_detection_method = "telemetry_gap_closing_onset"
 
-                    # Trace speed advantage at onset vs pass
-                    pre_idx = max(0, idx - 12)
-                    pre_spd_delta = round(float(aspd[pre_idx] - dspd[pre_idx]), 1) if (np.isfinite(aspd[pre_idx]) and np.isfinite(dspd[pre_idx])) else 0.0
+                    # Trace speed advantage at actual onset_idx vs pass
+                    onset_spd_delta = (
+                        round(float(aspd[onset_idx] - dspd[onset_idx]), 1)
+                        if (np.isfinite(aspd[onset_idx]) and np.isfinite(dspd[onset_idx]))
+                        else 0.0
+                    )
                     spd_txt = f"{speed_delta:+.1f} km/h" if speed_delta is not None else "unavailable"
+                    tyre_txt = f"{tyre_age_delta:+d} laps" if tyre_age_delta is not None else "unavailable"
+                    drs_txt = str(drs_assist) if drs_assist is not None else "unavailable"
                     autopsy_stages = [
                         {
                             "stage": "OPPORTUNITY_ORIGIN",
                             "corner": origin_corner,
-                            "time_s": round(float(ct[pre_idx]), 2),
-                            "detail": f"Telemetry-detected closing onset ({origin_detection_method}): speed delta {pre_spd_delta:+.1f} km/h; prior lap delta: {pace_adv_s or 0.0:+.3f}s.",
+                            "time_s": round(float(ct[onset_idx]), 2),
+                            "detail": f"Telemetry-detected closing onset ({origin_detection_method}): speed delta {onset_spd_delta:+.1f} km/h; prior lap delta: {pace_adv_s or 0.0:+.3f}s.",
                         },
                         {
                             "stage": "CLOSING_PHASE",
                             "corner": origin_corner,
                             "time_s": round(float(ct[max(0, idx - 4)]), 2),
-                            "detail": f"Overtaking assistance active: {drs_assist}; tyre age delta (DEF-ATT): {tyre_age_delta:+d} laps.",
+                            "detail": f"Overtaking assistance active: {drs_txt}; tyre age delta (DEF-ATT): {tyre_txt}.",
                         },
                         {
                             "stage": "PASS_COMPLETION",
@@ -555,12 +665,13 @@ class OvertakeIntelligenceEngine:
         )
 
         if not autopsy_stages:
+            tyre_txt_fb = f"{tyre_age_delta:+d} laps" if tyre_age_delta is not None else "unavailable"
             autopsy_stages = [
                 {
                     "stage": "LAP_COMPARISON",
                     "corner": None,
                     "time_s": event_time_s,
-                    "detail": f"Observed position swap between lap {ln-1} and {ln}; prior lap pace delta: {pace_adv_s or 0.0:+.3f}s; tyre delta: {tyre_age_delta:+d} laps.",
+                    "detail": f"Observed position swap between lap {ln-1} and {ln}; prior lap pace delta: {pace_adv_s or 0.0:+.3f}s; tyre delta: {tyre_txt_fb}.",
                 }
             ]
 
@@ -576,7 +687,7 @@ class OvertakeIntelligenceEngine:
         )
         return {
             "overtake_id": oid,
-            "encounter_id": f"ENC-{season}-{round_number:02d}-L{ln-1:02d}-{att}-{dfn}",
+            "encounter_id": encounter_id,
             "season": season,
             "round_number": round_number,
             "circuit_id": circuit_id,
@@ -606,6 +717,7 @@ class OvertakeIntelligenceEngine:
                     "confidence_is_calibrated": False,
                     "origin_detection_method": origin_detection_method,
                     "stages": autopsy_stages,
+                    "closing_rate_unit": "s_per_lap",
                     "prior_lap_pace_delta_s": pace_adv_s,
                     "tyre_age_delta_laps": tyre_age_delta,
                     "alternative_explanations": alt_explanations,

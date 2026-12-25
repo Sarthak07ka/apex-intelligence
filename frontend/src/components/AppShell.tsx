@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   Activity,
@@ -87,6 +87,9 @@ const ADVANCED_NAV_GROUPS: NavGroupConfig[] = [
   },
 ];
 
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 const MODE_OPTIONS = [
   { id: "HISTORICAL", label: "HISTORICAL" },
   { id: "LIVE", label: "LIVE / EMULATOR" },
@@ -124,10 +127,10 @@ const NavItemLink: React.FC<{
         <>
           <span
             aria-hidden="true"
-            className={`absolute left-0 top-1/2 -translate-y-1/2 w-[2px] rounded-r transition-all duration-150 motion-reduce:transition-none ${
+            className={`absolute left-0 top-1/2 -translate-y-1/2 w-[2px] h-4 rounded-r origin-center transition-transform duration-150 motion-reduce:transition-none ${
               isActive
-                ? "h-4 bg-[#00D2BE]"
-                : "h-0 bg-transparent group-hover:h-3 group-hover:bg-[#313A49]"
+                ? "scale-y-100 bg-[#00D2BE]"
+                : "scale-y-0 bg-transparent group-hover:scale-y-75 group-hover:bg-[#313A49]"
             }`}
           />
           <Icon
@@ -157,9 +160,8 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     mode,
     setMode,
     season,
-    setSeason,
     roundNumber,
-    setRoundNumber,
+    selectRace,
     races,
     racesLoading,
     racesError,
@@ -167,6 +169,9 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     setCmdOpen,
   } = useApex();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const mobileDrawerRef = useRef<HTMLElement | null>(null);
+  const prevFocusRef = useRef<HTMLElement | null>(null);
+  const wasMobileNavOpenRef = useRef(false);
   const nav = useNavigate();
   const { pathname } = useLocation();
 
@@ -195,11 +200,50 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
   }, [pathname]);
 
   useEffect(() => {
+    if (mobileNavOpen && !wasMobileNavOpenRef.current) {
+      prevFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      window.requestAnimationFrame(() => {
+        const first = mobileDrawerRef.current?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
+        first?.focus();
+      });
+    } else if (!mobileNavOpen && wasMobileNavOpenRef.current) {
+      const target = prevFocusRef.current;
+      prevFocusRef.current = null;
+      if (target && target.isConnected) {
+        window.requestAnimationFrame(() => target.focus());
+      }
+    }
+    wasMobileNavOpenRef.current = mobileNavOpen;
+  }, [mobileNavOpen]);
+
+  useEffect(() => {
     if (!mobileNavOpen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
         setMobileNavOpen(false);
+        return;
+      }
+      if (e.key === "Tab" && mobileDrawerRef.current) {
+        const focusables = Array.from(
+          mobileDrawerRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
+        ).filter((el) => el.offsetParent !== null || el === document.activeElement);
+        if (focusables.length === 0) {
+          e.preventDefault();
+          return;
+        }
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const active = document.activeElement;
+        if (e.shiftKey) {
+          if (active === first || !mobileDrawerRef.current.contains(active)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else if (active === last || !mobileDrawerRef.current.contains(active)) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     };
     window.addEventListener("keydown", onKey);
@@ -234,12 +278,12 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       <CommandPalette />
 
       {/* Top Workstation Header */}
-      <header className="h-14 shrink-0 border-b border-[#1D222B] bg-[#0F1216] px-3 sm:px-5 flex items-center justify-between gap-3 sticky top-0 z-30">
-        <div className="flex items-center gap-3 min-w-0">
+      <header className="h-14 shrink-0 border-b border-[#1D222B] bg-[#0F1216] px-2 min-[380px]:px-3 sm:px-5 flex items-center justify-between gap-1.5 min-[380px]:gap-3 sticky top-0 z-30">
+        <div className="flex items-center gap-1.5 min-[380px]:gap-3 min-w-0 shrink-0">
           <button
             type="button"
             onClick={() => setMobileNavOpen((v) => !v)}
-            className="lg:hidden p-2 rounded-md border border-[#232934] bg-[#151921] text-[#9CA3AF] hover:text-[#F3F1EC] hover:border-[#313A49] transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#00D2BE]"
+            className="lg:hidden p-1.5 min-[380px]:p-2 rounded-md border border-[#232934] bg-[#151921] text-[#9CA3AF] hover:text-[#F3F1EC] hover:border-[#313A49] transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#00D2BE]"
             aria-label="Toggle navigation"
             aria-expanded={mobileNavOpen}
             aria-controls="primary-navigation"
@@ -251,12 +295,12 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             type="button"
             onClick={() => nav("/")}
             aria-label="Apex Intelligence home"
-            className="flex items-center gap-2.5 cursor-pointer shrink-0 text-left rounded-md px-1 py-0.5 transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#00D2BE]"
+            className="flex items-center gap-2 cursor-pointer shrink-0 text-left rounded-md px-0.5 min-[380px]:px-1 py-0.5 transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#00D2BE]"
           >
-            <div className="w-7 h-7 rounded-md bg-[#151921] border border-[#232934] flex items-center justify-center">
+            <div className="w-7 h-7 rounded-md bg-[#151921] border border-[#232934] flex items-center justify-center shrink-0">
               <GitBranch className="w-3.5 h-3.5 text-[#00D2BE]" />
             </div>
-            <div className="flex items-baseline gap-1.5 leading-none">
+            <div className="hidden min-[400px]:flex items-baseline gap-1.5 leading-none">
               <span className="font-mono-num font-semibold tracking-[0.14em] text-xs text-[#F3F1EC]">
                 APEX
               </span>
@@ -304,23 +348,23 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         </div>
 
         {/* Global Context Filters */}
-        <div className="flex items-center gap-2 min-w-0">
-          <div className="relative flex items-center">
+        <div className="flex items-center gap-1.5 min-[380px]:gap-2 min-w-0 flex-1 justify-end">
+          <div className="relative flex items-center shrink-0">
             <select
               aria-label="Select Season"
               disabled={seasons.length === 0}
               value={season ?? ""}
               onChange={(e) => {
                 const s = e.target.value ? Number(e.target.value) : null;
-                setSeason(s);
                 const firstTel = races.find(
                   (r) => (s === null || r.season === s) && r.has_telemetry
                 );
                 const firstAny = races.find((r) => s === null || r.season === s);
                 const firstLap = races.find((race) => (s === null || race.season === s) && race.lap_rows > 0);
-                setRoundNumber((firstTel ?? firstLap ?? firstAny)?.round_number ?? null);
+                const picked = firstTel ?? firstLap ?? firstAny;
+                selectRace(s, picked?.round_number ?? null, picked?.circuit_id ?? "");
               }}
-              className="appearance-none bg-[#151921] border border-[#232934] hover:border-[#313A49] rounded-md pl-2.5 pr-7 py-1.5 text-xs font-mono-num text-[#F3F1EC] transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:border-[#00D2BE] focus-visible:ring-1 focus-visible:ring-[#00D2BE]/40 disabled:opacity-50 cursor-pointer"
+              className="appearance-none bg-[#151921] border border-[#232934] hover:border-[#313A49] rounded-md pl-1.5 pr-5 min-[380px]:pl-2.5 min-[380px]:pr-7 py-1.5 text-[11px] min-[380px]:text-xs font-mono-num text-[#F3F1EC] transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:border-[#00D2BE] focus-visible:ring-1 focus-visible:ring-[#00D2BE]/40 disabled:opacity-50 cursor-pointer"
             >
               {seasons.length === 0 ? (
                 <option value="">{racesLoading ? "Loading..." : "No seasons"}</option>
@@ -334,19 +378,21 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             </select>
             <ChevronDown
               aria-hidden="true"
-              className="w-3.5 h-3.5 text-[#737B89] pointer-events-none absolute right-2"
+              className="w-3 h-3 min-[380px]:w-3.5 min-[380px]:h-3.5 text-[#737B89] pointer-events-none absolute right-1.5 min-[380px]:right-2"
             />
           </div>
 
-          <div className="relative flex items-center">
+          <div className="relative flex items-center min-w-0 max-w-[122px] min-[380px]:max-w-[155px] sm:max-w-[220px] md:max-w-[260px]">
             <select
               aria-label="Select Grand Prix"
               value={roundNumber ?? ""}
               disabled={seasonRaces.length === 0}
-              onChange={(e) =>
-                setRoundNumber(e.target.value ? Number(e.target.value) : null)
-              }
-              className="appearance-none bg-[#151921] border border-[#232934] hover:border-[#313A49] rounded-md pl-2.5 pr-7 py-1.5 text-xs text-[#F3F1EC] max-w-[140px] max-[360px]:max-w-[98px] sm:max-w-[220px] md:max-w-[260px] truncate transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:border-[#00D2BE] focus-visible:ring-1 focus-visible:ring-[#00D2BE]/40 disabled:opacity-50 cursor-pointer"
+              onChange={(e) => {
+                const nextRound = e.target.value ? Number(e.target.value) : null;
+                const matched = seasonRaces.find((r) => r.round_number === nextRound);
+                selectRace(season, nextRound, matched?.circuit_id ?? "");
+              }}
+              className="appearance-none w-full min-w-0 bg-[#151921] border border-[#232934] hover:border-[#313A49] rounded-md pl-1.5 pr-5 min-[380px]:pl-2.5 min-[380px]:pr-7 py-1.5 text-[11px] min-[380px]:text-xs text-[#F3F1EC] truncate transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:border-[#00D2BE] focus-visible:ring-1 focus-visible:ring-[#00D2BE]/40 disabled:opacity-50 cursor-pointer"
             >
               {seasonRaces.length === 0 && (
                 <option value="">
@@ -366,7 +412,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             </select>
             <ChevronDown
               aria-hidden="true"
-              className="w-3.5 h-3.5 text-[#737B89] pointer-events-none absolute right-2"
+              className="w-3 h-3 min-[380px]:w-3.5 min-[380px]:h-3.5 text-[#737B89] pointer-events-none absolute right-1.5 min-[380px]:right-2"
             />
           </div>
 
@@ -380,7 +426,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             type="button"
             onClick={() => setCmdOpen(true)}
             aria-label="Search workspaces and races"
-            className="flex items-center gap-2 px-2.5 py-1.5 rounded-md bg-[#151921] border border-[#232934] hover:border-[#313A49] text-xs text-[#9CA3AF] hover:text-[#F3F1EC] shrink-0 transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#00D2BE]"
+            className="flex items-center gap-2 p-2 sm:px-2.5 sm:py-1.5 rounded-md bg-[#151921] border border-[#232934] hover:border-[#313A49] text-xs text-[#9CA3AF] hover:text-[#F3F1EC] shrink-0 transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#00D2BE]"
           >
             <Search className="w-3.5 h-3.5 text-[#00D2BE]" />
             <span className="hidden sm:inline">Search</span>
@@ -402,7 +448,10 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
         {/* Left Navigation Rail / Mobile Drawer */}
         <aside
+          ref={mobileDrawerRef}
           id="primary-navigation"
+          role={mobileNavOpen ? "dialog" : undefined}
+          aria-modal={mobileNavOpen ? "true" : undefined}
           aria-label="Primary navigation"
           className={`${
             mobileNavOpen

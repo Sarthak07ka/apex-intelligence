@@ -72,6 +72,15 @@ def is_codex_audit_race(season: int, round_number: int) -> bool:
     return (int(season), int(round_number)) in CODEX_AUDIT_HOLDOUT_RACES
 
 
+def _track_status_codes(value: Any) -> Set[str]:
+    if value is None or (isinstance(value, float) and np.isnan(value)):
+        return set()
+    s = str(value).strip()
+    if s.endswith(".0") and s[:-2].isdigit():
+        s = s[:-2]
+    return {ch for ch in s if ch.isdigit()}
+
+
 def _scheduled_laps_map(races_df: Optional[pd.DataFrame]) -> Dict[Tuple[int, int], float]:
     out: Dict[Tuple[int, int], float] = {}
     if races_df is None or races_df.empty:
@@ -147,7 +156,6 @@ def build_overtake_dataset(
             rl.groupby("driver_code")["lap_time_ms"]
             .transform(lambda s: s.rolling(3, min_periods=1).median())
         )
-        rl["prev_interval_s"] = rl.groupby("driver_code")["interval_s"].shift(1)
 
         by_lap_pos: Dict[Tuple[int, int], pd.Series] = {}
         by_drv_lap: Dict[Tuple[str, int], pd.Series] = {}
@@ -170,7 +178,8 @@ def build_overtake_dataset(
                     continue
                 if att["is_pit_in_lap"] or att["is_pit_out_lap"] or dfn["is_pit_in_lap"] or dfn["is_pit_out_lap"]:
                     continue
-                if any(c in str(att.get("track_status") or "1") for c in ("4", "5", "6", "7")):
+                status_codes = _track_status_codes(att.get("track_status")) | _track_status_codes(dfn.get("track_status"))
+                if status_codes & {"2", "4", "5", "6", "7"}:
                     continue
 
                 gap = att.get("interval_s")
@@ -181,8 +190,19 @@ def build_overtake_dataset(
                 def_code = str(dfn["driver_code"])
                 # Strictly NO future next-lap existence filter here (eliminates survivorship/retirement bias!)
 
-                has_prev_int = pd.notna(att.get("prev_interval_s"))
-                prev_gap = float(att["prev_interval_s"]) if has_prev_int else np.nan
+                # Compute closing_rate_s ONLY when trailing the SAME defender on ln - 1 (B33)
+                prev_att_row = by_drv_lap.get((att_code, ln - 1))
+                same_defender_prev = False
+                prev_gap = np.nan
+                if prev_att_row is not None and pd.notna(prev_att_row.get("position")):
+                    prev_pos = int(prev_att_row["position"])
+                    if prev_pos >= 2:
+                        prev_car_ahead = by_lap_pos.get((ln - 1, prev_pos - 1))
+                        if prev_car_ahead is not None and str(prev_car_ahead["driver_code"]) == def_code:
+                            if pd.notna(prev_att_row.get("interval_s")):
+                                same_defender_prev = True
+                                prev_gap = float(prev_att_row["interval_s"])
+                has_prev_int = same_defender_prev
                 closing = (prev_gap - float(gap)) if has_prev_int else np.nan
 
                 att_lt = float(att["lap_time_ms"]) if pd.notna(att.get("lap_time_ms")) else np.nan
@@ -341,12 +361,32 @@ def build_laptime_dataset(
         & df["target_next_lap_ms"].notna()
     )
     if mode == "conditional_green":
+        # Exclude mass stoppage laps (pit_duration_ms > 300s for >=5 cars) and >300s target spikes (B33)
+        stoppage_keys: Set[Tuple[int, int, int]] = set()
+        if "pit_duration_ms" in df.columns:
+            long_p = df[pd.to_numeric(df["pit_duration_ms"], errors="coerce") > 300_000.0]
+            if not long_p.empty:
+                cnt_by_rl = long_p.groupby(["season", "round_number", "lap_number"])["driver_code"].nunique()
+                for (s_k, r_k, l_k), n_c in cnt_by_rl.items():
+                    if int(n_c) >= 5:
+                        stoppage_keys.add((int(s_k), int(r_k), int(l_k)))
+                        stoppage_keys.add((int(s_k), int(r_k), int(l_k) + 1))
+        not_stoppage = pd.Series(
+            [
+                (int(s_k), int(r_k), int(l_k)) not in stoppage_keys
+                and (int(s_k), int(r_k), int(l_k) + 1) not in stoppage_keys
+                for s_k, r_k, l_k in zip(df["season"], df["round_number"], df["lap_number"])
+            ],
+            index=df.index,
+        )
         base_mask = (
             base_mask
             & (df["track_status"] == "1")
             & (~df["next_pit_in"])
             & (~df["next_pit_out"])
             & (df["next_ts"] == "1")
+            & (df["target_next_lap_ms"] <= 300_000.0)
+            & not_stoppage
         )
     elif mode != "unconditional":
         raise ValueError(f"Unknown laptime dataset mode: {mode}")
@@ -406,6 +446,9 @@ def build_outcome_dataset(
 
     rows: List[Dict[str, Any]] = []
     for _, r in df.iterrows():
+        # Exclude terminal checkered-flag laps where current_position trivially matches final_pos (B33)
+        if float(r["race_progress_pct"]) >= 0.98:
+            continue
         key = (int(r["season"]), int(r["round_number"]), str(r["driver_code"]))
         if key not in res_map or pd.isna(r.get("position")):
             continue

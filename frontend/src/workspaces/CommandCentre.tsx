@@ -7,7 +7,7 @@ import { useApex } from "../state/ApexContext";
 import type { RaceSummary, ResearchFinding } from "../types/apex";
 
 export const CommandCentre: React.FC = () => {
-  const { activeRace, setSeason, setRoundNumber, racesError, refreshRaces } = useApex();
+  const { activeRace, selectRace, racesError, refreshRaces } = useApex();
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
@@ -46,8 +46,7 @@ export const CommandCentre: React.FC = () => {
   const replayRace = activeRace?.lap_rows ? activeRace : races.find((race) => race.lap_rows > 0);
 
   const replay = (race: RaceSummary) => {
-    setSeason(race.season);
-    setRoundNumber(race.round_number);
+    selectRace(race.season, race.round_number, race.circuit_id);
     nav("/replay");
   };
 

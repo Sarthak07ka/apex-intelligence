@@ -11,6 +11,15 @@ from apex.db.sqlite_store import SQLiteStore
 from apex.processing.map_matching import GeospatialMapMatcher
 
 
+def _track_status_codes(value: Any) -> set[str]:
+    if value is None or (isinstance(value, float) and np.isnan(value)):
+        return set()
+    s = str(value).strip()
+    if s.endswith(".0") and s[:-2].isdigit():
+        s = s[:-2]
+    return {ch for ch in s if ch.isdigit()}
+
+
 class CompetitiveEncounterEngine:
     """Extracts deduplicated competitive encounters (converted and defended) from race data."""
 
@@ -76,8 +85,8 @@ class CompetitiveEncounterEngine:
                     continue
                 if att_row["is_pit_in_lap"] or att_row["is_pit_out_lap"] or def_row["is_pit_in_lap"] or def_row["is_pit_out_lap"]:
                     continue
-                ts_str = str(att_row.get("track_status") or "1")
-                if any(c in ts_str for c in ("4", "5", "6", "7")):
+                status_codes = _track_status_codes(att_row.get("track_status")) | _track_status_codes(def_row.get("track_status"))
+                if status_codes & {"2", "4", "5", "6", "7"}:
                     continue
 
                 gap = att_row.get("interval_s")
@@ -102,8 +111,8 @@ class CompetitiveEncounterEngine:
                         "gaps": [float(gap)],
                         "attacker_compound": str(att_row["compound"] or "UNKNOWN"),
                         "defender_compound": str(def_row["compound"] or "UNKNOWN"),
-                        "attacker_tyre_age": int(att_row["tyre_life"]) if pd.notna(att_row["tyre_life"]) else 0,
-                        "defender_tyre_age": int(def_row["tyre_life"]) if pd.notna(def_row["tyre_life"]) else 0,
+                        "attacker_tyre_age": int(att_row["tyre_life"]) if pd.notna(att_row["tyre_life"]) else None,
+                        "defender_tyre_age": int(def_row["tyre_life"]) if pd.notna(def_row["tyre_life"]) else None,
                     }
                 else:
                     enc = active[pair]
@@ -121,6 +130,7 @@ class CompetitiveEncounterEngine:
             completed.append(self._finalize_encounter(season, round_number, circuit_id, enc, by_drv_lap, tel_by_drv_lap, matcher))
 
         if not completed:
+            self.duck.delete_rows("competitive_encounters", "season=? AND round_number=?", [season, round_number])
             return 0
         df = pd.DataFrame(completed)
         return self.duck.upsert_df(
@@ -160,9 +170,14 @@ class CompetitiveEncounterEngine:
                     defended = True
                     event_class = "SUCCESSFUL_DEFENCE"
             else:
+                # Censored outcome: pit interruption is neither converted nor defended
+                converted = False
+                defended = False
                 event_class = "INTERRUPTED_PIT"
         else:
-            defended = True
+            # Censored outcome: race end or retirement is neither converted nor defended
+            converted = False
+            defended = False
             event_class = "RACE_END_OR_DNF"
 
         gaps = enc["gaps"]
@@ -189,7 +204,7 @@ class CompetitiveEncounterEngine:
                         y=float(row["y"]) if pd.notna(row["y"]) else None,
                         lap_distance_m=float(row["lap_dist_m"]),
                     )
-                    conversion_corner = m.get("nearest_corner")
+                    conversion_corner = m.get("corner_number")
                     conf = 0.88
                 elif dtel is not None and not dtel.empty and "x" in gtel.columns and "x" in dtel.columns:
                     # Compute Euclidean XY proximity strictly within 2.5s nearest-neighbor gap
@@ -213,16 +228,18 @@ class CompetitiveEncounterEngine:
                         if not np.all(np.isnan(sep)):
                             min_i = int(np.nanargmin(sep))
                             m = matcher.match_point(x=float(ax_v[min_i]), y=float(ay_v[min_i]))
-                            conversion_corner = m.get("nearest_corner")
+                            conversion_corner = m.get("corner_number")
                             conf = 0.87
                             # Detect closing onset physically from XY separation decrease (never circular prec[-1]!)
                             if min_i >= 5 and np.isfinite(sep[: min_i + 1]).sum() >= 4:
                                 max_pre = int(np.nanargmax(sep[max(0, min_i - 30) : min_i + 1])) + max(0, min_i - 30)
                                 m_orig = matcher.match_point(x=float(ax_v[max_pre]), y=float(ay_v[max_pre]))
-                                origin_corner = m_orig.get("nearest_corner")
+                                origin_corner = m_orig.get("corner_number")
 
         eid = f"ENC-{season}-{round_number:02d}-L{enc['lap_start']:02d}-{att}-{dfn}"
-        tyre_delta = enc["defender_tyre_age"] - enc["attacker_tyre_age"]
+        att_age = enc["attacker_tyre_age"]
+        def_age = enc["defender_tyre_age"]
+        tyre_delta = (def_age - att_age) if (att_age is not None and def_age is not None) else None
         return {
             "encounter_id": eid,
             "season": season,

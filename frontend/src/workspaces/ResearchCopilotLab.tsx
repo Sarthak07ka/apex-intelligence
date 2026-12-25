@@ -10,8 +10,12 @@ import type { ResearchFinding } from "../types/apex";
 export const ResearchCopilotLab: React.FC = () => {
   const { season, roundNumber, selectedDriver, selectedCircuitId } = useApex();
   const [findings, setFindings] = useState<ResearchFinding[]>([]);
+  const [findingsError, setFindingsError] = useState<string | null>(null);
+  const [findingsRetry, setFindingsRetry] = useState(0);
   const [selectedFinding, setSelectedFinding] = useState<ResearchFinding | null>(null);
   const [graph, setGraph] = useState<any>(null);
+  const [graphError, setGraphError] = useState<string | null>(null);
+  const [graphRetry, setGraphRetry] = useState(0);
 
   // Copilot
   const [question, setQuestion] = useState("Compare VER defensive effectiveness and overtake evidence");
@@ -38,29 +42,42 @@ export const ResearchCopilotLab: React.FC = () => {
 
   useEffect(() => {
     const ctrl = new AbortController();
+    setFindingsError(null);
     apiGet("/research/findings", ctrl.signal)
       .then((res) => {
+        if (ctrl.signal.aborted) return;
         const list = (res.findings || []).slice().sort((a: ResearchFinding, b: ResearchFinding) => a.finding_id.localeCompare(b.finding_id));
         setFindings(list);
         if (list.length > 0) setSelectedFinding(list[0]);
       })
-      .catch(() => {});
+      .catch((e) => {
+        if (e?.name !== "AbortError") {
+          setFindingsError(e?.message || "Failed to load research findings");
+        }
+      });
     return () => ctrl.abort();
-  }, []);
+  }, [findingsRetry]);
 
   useEffect(() => {
     if (!selectedFinding) {
       setGraph(null);
+      setGraphError(null);
       return;
     }
     const ctrl = new AbortController();
+    setGraphError(null);
     apiGet(`/research/findings/${encodeURIComponent(selectedFinding.finding_id)}/graph`, ctrl.signal)
-      .then(setGraph)
+      .then((res) => {
+        if (!ctrl.signal.aborted) setGraph(res);
+      })
       .catch((e) => {
-        if (e?.name !== "AbortError") setGraph(null);
+        if (e?.name !== "AbortError") {
+          setGraph(null);
+          setGraphError(e?.message || "Failed to load evidence graph");
+        }
       });
     return () => ctrl.abort();
-  }, [selectedFinding?.finding_id]);
+  }, [selectedFinding?.finding_id, graphRetry]);
 
   const askCopilot = () => {
     if (!question.trim()) return;
@@ -138,18 +155,20 @@ export const ResearchCopilotLab: React.FC = () => {
           <span className="text-[11px] font-mono-num text-[#64748B]">Grounded in DuckDB + SQLite stores</span>
         </div>
 
-        <div className="flex gap-2">
+        <div className="flex flex-wrap sm:flex-nowrap gap-2">
           <input
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && askCopilot()}
+            aria-label="Ask APEX Research Copilot"
             placeholder="Ask about driver defence, overtake autopsies, constructor weaknesses, or model validation..."
-            className="flex-1 bg-[#080A0D] border border-[#1E2631] rounded px-3 py-2 text-xs text-[#EDF2F7] outline-none focus:border-[#00D2BE]"
+            className="min-w-0 flex-1 basis-[200px] bg-[#080A0D] border border-[#1E2631] rounded px-3 py-2 text-xs text-[#EDF2F7] outline-none focus:border-[#00D2BE]"
           />
           <button
+            type="button"
             onClick={askCopilot}
             disabled={asking}
-            className="px-3.5 py-2 rounded bg-[#00D2BE]/15 border border-[#00D2BE]/50 text-[#00D2BE] text-xs font-medium inline-flex items-center gap-1.5"
+            className="shrink-0 px-3.5 py-2 rounded bg-[#00D2BE]/15 border border-[#00D2BE]/50 text-[#00D2BE] text-xs font-medium inline-flex items-center gap-1.5"
           >
             <Send className="w-3.5 h-3.5" /> {asking ? "Querying..." : "Ask Copilot"}
           </button>
@@ -189,6 +208,18 @@ export const ResearchCopilotLab: React.FC = () => {
       </div>
 
       {/* Research Library & Evidence Graph */}
+      {findingsError && (
+        <div role="alert" className="apex-panel p-3 border-[#EF4444]/40 flex flex-wrap items-center justify-between gap-2 text-xs text-[#F87171]">
+          <span>{findingsError}</span>
+          <button
+            type="button"
+            onClick={() => setFindingsRetry((n) => n + 1)}
+            className="px-2.5 py-1 rounded bg-[#141920] border border-[#2C3746] hover:border-[#00D2BE] text-[#EDF2F7]"
+          >
+            Retry
+          </button>
+        </div>
+      )}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
         <div className="xl:col-span-5 apex-panel overflow-hidden">
           <div className="px-4 py-2.5 border-b border-[#1E2631]">
@@ -235,6 +266,18 @@ export const ResearchCopilotLab: React.FC = () => {
                   <div className="text-[#94A3B8]">{selectedFinding.alternative_explanations} {selectedFinding.limitations}</div>
                 </div>
               </div>
+              {graphError && (
+                <div role="alert" className="apex-well p-2.5 border-[#EF4444]/40 flex flex-wrap items-center justify-between gap-2 text-xs text-[#F87171]">
+                  <span>{graphError}</span>
+                  <button
+                    type="button"
+                    onClick={() => setGraphRetry((n) => n + 1)}
+                    className="px-2 py-0.5 rounded bg-[#141920] border border-[#2C3746] hover:border-[#00D2BE] text-[#EDF2F7]"
+                  >
+                    Retry
+                  </button>
+                </div>
+              )}
               {graph?.found && (
                 <div>
                   <div className="apex-label mb-1.5">TRACEABLE EVIDENCE GRAPH (FINDING → RACES → EVENTS → SOURCE)</div>
@@ -304,7 +347,7 @@ export const ResearchCopilotLab: React.FC = () => {
                   a.href = url;
                   a.download = `apex_research_${qDataset}_${season || "all"}.json`;
                   a.click();
-                  URL.revokeObjectURL(url);
+                  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
                 }}
                 className="px-2 py-0.5 rounded bg-[#0E1217] border border-[#2C3746] hover:border-[#00D2BE] text-[11px] text-[#EDF2F7]"
               >

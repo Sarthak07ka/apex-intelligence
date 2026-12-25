@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Play } from "lucide-react";
 import { apiGet } from "../api/client";
@@ -8,7 +8,7 @@ import type { OvertakeRecord } from "../types/apex";
 
 export const OvertakeAutopsyStudio: React.FC = () => {
   const { overtakeId } = useParams<{ overtakeId?: string }>();
-  const { season, roundNumber } = useApex();
+  const { season, roundNumber, selectRace } = useApex();
   const nav = useNavigate();
   const [overtakes, setOvertakes] = useState<OvertakeRecord[]>([]);
   const [genuineOnly, setGenuineOnly] = useState(true);
@@ -16,6 +16,12 @@ export const OvertakeAutopsyStudio: React.FC = () => {
   const [autopsy, setAutopsy] = useState<any>(null);
   const [loadingList, setLoadingList] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [autopsyError, setAutopsyError] = useState<string | null>(null);
+  const [listRetry, setListRetry] = useState(0);
+  const [autopsyRetry, setAutopsyRetry] = useState(0);
+  const syncedDeepLinkRef = useRef<string | null>(null);
+  const contextRef = useRef({ season, roundNumber, genuineOnly });
+  contextRef.current = { season, roundNumber, genuineOnly };
 
   useEffect(() => {
     if (overtakeId) setSelectedId(overtakeId);
@@ -55,25 +61,47 @@ export const OvertakeAutopsyStudio: React.FC = () => {
         if (!ctrl.signal.aborted) setLoadingList(false);
       });
     return () => ctrl.abort();
-  }, [season, roundNumber, genuineOnly, overtakeId]);
+  }, [season, roundNumber, genuineOnly, overtakeId, listRetry]);
 
   useEffect(() => {
     setAutopsy(null);
+    setAutopsyError(null);
     if (!selectedId) return;
     const ctrl = new AbortController();
     apiGet(`/overtakes/${encodeURIComponent(selectedId)}/autopsy`, ctrl.signal)
       .then((result) => {
-        if (!ctrl.signal.aborted) setAutopsy(result);
+        if (ctrl.signal.aborted) return;
+        setAutopsy(result);
+        const rec = result?.overtake;
+        if (overtakeId && rec?.overtake_id === overtakeId && syncedDeepLinkRef.current !== overtakeId) {
+          syncedDeepLinkRef.current = overtakeId;
+          const cur = contextRef.current;
+          if (rec.season != null && rec.round_number != null && (rec.season !== cur.season || rec.round_number !== cur.roundNumber)) {
+            selectRace(rec.season, rec.round_number, rec.circuit_id);
+          }
+          if (rec.is_genuine_on_track === false && cur.genuineOnly) {
+            setGenuineOnly(false);
+          }
+        }
       })
       .catch((e) => {
-        if (e?.name !== "AbortError") setAutopsy(null);
+        if (e?.name !== "AbortError") {
+          setAutopsy(null);
+          setAutopsyError(e?.message || "Failed to load overtake autopsy");
+        }
       });
     return () => ctrl.abort();
-  }, [selectedId]);
+  }, [selectedId, autopsyRetry, overtakeId, selectRace]);
 
   const ov = autopsy?.overtake;
   const aut = ov?.autopsy || {};
   const tel: any[] = autopsy?.telemetry || [];
+
+  const handleSelectOvertake = (id: string) => {
+    syncedDeepLinkRef.current = id;
+    setSelectedId(id);
+    nav(`/autopsy/${encodeURIComponent(id)}`);
+  };
 
   return (
     <div className="space-y-4">
@@ -82,8 +110,9 @@ export const OvertakeAutopsyStudio: React.FC = () => {
           <span className="apex-label">FORENSIC POSITION-EXCHANGE INVESTIGATION</span>
           <h1 className="text-base font-semibold text-[#EDF2F7]">Overtake Autopsy Studio</h1>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
+            type="button"
             onClick={() => setGenuineOnly(true)}
             className={`px-2.5 py-1 rounded text-xs border ${
               genuineOnly ? "bg-[#10B981]/15 border-[#10B981]/40 text-[#10B981]" : "bg-[#141920] border-[#1E2631] text-[#94A3B8]"
@@ -92,6 +121,7 @@ export const OvertakeAutopsyStudio: React.FC = () => {
             Genuine On-Track Only
           </button>
           <button
+            type="button"
             onClick={() => setGenuineOnly(false)}
             className={`px-2.5 py-1 rounded text-xs border ${
               !genuineOnly ? "bg-[#F59E0B]/15 border-[#F59E0B]/40 text-[#F59E0B]" : "bg-[#141920] border-[#1E2631] text-[#94A3B8]"
@@ -103,7 +133,16 @@ export const OvertakeAutopsyStudio: React.FC = () => {
       </div>
 
       {error && (
-        <div className="apex-panel p-3 border-[#EF4444]/40 text-xs text-[#F87171]">{error}</div>
+        <div role="alert" className="apex-panel p-3 border-[#EF4444]/40 flex flex-wrap items-center justify-between gap-2 text-xs text-[#F87171]">
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={() => setListRetry((n) => n + 1)}
+            className="px-2.5 py-1 rounded bg-[#141920] border border-[#2C3746] hover:border-[#00D2BE] text-[#EDF2F7]"
+          >
+            Retry
+          </button>
+        </div>
       )}
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
@@ -116,7 +155,8 @@ export const OvertakeAutopsyStudio: React.FC = () => {
             {overtakes.map((o) => (
               <button
                 key={o.overtake_id}
-                onClick={() => setSelectedId(o.overtake_id)}
+                type="button"
+                onClick={() => handleSelectOvertake(o.overtake_id)}
                 className={`w-full text-left px-3 py-2.5 hover:bg-[#141920] transition-colors ${
                   selectedId === o.overtake_id ? "bg-[#00D2BE]/10 border-l-2 border-l-[#00D2BE]" : ""
                 }`}
@@ -151,6 +191,18 @@ export const OvertakeAutopsyStudio: React.FC = () => {
 
         {/* Forensic Autopsy Detail */}
         <div className="xl:col-span-7 space-y-4">
+          {autopsyError && (
+            <div role="alert" className="apex-panel p-3 border-[#EF4444]/40 flex flex-wrap items-center justify-between gap-2 text-xs text-[#F87171]">
+              <span>{autopsyError}</span>
+              <button
+                type="button"
+                onClick={() => setAutopsyRetry((n) => n + 1)}
+                className="px-2.5 py-1 rounded bg-[#141920] border border-[#2C3746] hover:border-[#00D2BE] text-[#EDF2F7]"
+              >
+                Retry
+              </button>
+            </div>
+          )}
           {ov ? (
             <>
               <div className="apex-panel p-4 space-y-4">
@@ -161,7 +213,7 @@ export const OvertakeAutopsyStudio: React.FC = () => {
                       {ov.attacker} overtakes {ov.defender} for P{ov.new_position} (Lap {ov.lap_number})
                     </h2>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <StatusBadge
                       status={ov.is_genuine_on_track ? "OBSERVED" : "INTERPOLATED"}
                       label={`${ov.event_class} · ${
@@ -171,7 +223,13 @@ export const OvertakeAutopsyStudio: React.FC = () => {
                       }`}
                     />
                     <button
-                      onClick={() => nav("/replay")}
+                      type="button"
+                      onClick={() => {
+                        if (ov.season != null && ov.round_number != null) {
+                          selectRace(ov.season, ov.round_number, ov.circuit_id);
+                        }
+                        nav("/replay");
+                      }}
                       className="px-2 py-0.5 rounded bg-[#141920] border border-[#2C3746] hover:border-[#00D2BE] text-[11px] font-mono-num inline-flex items-center gap-1"
                     >
                       <Play className="w-2.5 h-2.5 text-[#00D2BE]" /> Replay

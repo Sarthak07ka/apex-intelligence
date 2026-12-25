@@ -58,14 +58,21 @@ def main() -> None:
     parser.add_argument("--fastf1-races", nargs="*", type=parse_race_ref, default=[], help="FastF1 season:round pairs for full telemetry")
     parser.add_argument("--fastf1-lap-seasons", nargs="+", type=int, default=[], help="Import FastF1 lap timing for all completed races in these seasons")
     parser.add_argument("--force", action="store_true", help="Force re-download of explicitly specified telemetry races")
+    parser.add_argument("--allow-partial", action="store_true", help="Exit 0 even if some tasks fail")
     args = parser.parse_args()
 
     pipe = HistoricalAcquisitionPipeline()
     of_pipe = OpenF1HistoricalPipeline(sqlite=pipe.sqlite, duck=pipe.duck)
+    failed_count = 0
     try:
+        reclaimed = pipe.tracker.reclaim_stale_running()
+        if reclaimed:
+            logger.info("Reclaimed %d stale RUNNING manifest leases.", reclaimed)
+
         if not args.skip_metadata:
             logger.info("Syncing calendars, race results, and qualifying via Jolpica for %s", args.seasons)
             meta = pipe.acquire_calendars_and_metadata(args.seasons, include_jolpica_laps=False)
+            failed_count += len(meta.get("failed_calendars") or [])
             logger.info("Metadata summary: %s", json.dumps(meta))
 
         # 2022 lap-level coverage via Jolpica
@@ -116,6 +123,8 @@ def main() -> None:
 
         for item, with_tel in selected_laps:
             res = of_pipe.acquire_race(item, include_telemetry=with_tel, force=bool(args.force and with_tel))
+            if res.get("status") == "failed":
+                failed_count += 1
             logger.info("OpenF1 %d R%02d (tel=%s) -> %s", item["season"], item["round_number"], with_tel, json.dumps(res))
 
         fastf1_full = set(args.fastf1_races)
@@ -130,10 +139,16 @@ def main() -> None:
         for season, round_number in sorted(fastf1_targets):
             full = (season, round_number) in fastf1_full
             result = pipe.acquire_fastf1_race(season, round_number, "R", load_telemetry=full, force=args.force)
+            if result.get("status") == "failed":
+                failed_count += 1
             logger.info("FastF1 %d R%02d (tel=%s) -> %s", season, round_number, full, json.dumps(result))
     finally:
         of_pipe.close()
         pipe.close()
+
+    if failed_count > 0 and not args.allow_partial:
+        logger.error("Acquisition finished with %d failed task(s); exiting non-zero (use --allow-partial to override).", failed_count)
+        sys.exit(1)
 
 
 if __name__ == "__main__":

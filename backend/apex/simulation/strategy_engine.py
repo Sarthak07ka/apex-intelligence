@@ -90,6 +90,7 @@ class StrategySimulator:
         deg_multiplier: float = 1.0,
         n_monte_carlo: int = 200,
         seed: int = 42,
+        forced_sc_laps: Optional[set[int]] = None,
     ) -> Dict[str, Any]:
         n_mc = _as_int(n_monte_carlo)
         if n_mc is None or n_mc < 1:
@@ -176,11 +177,7 @@ class StrategySimulator:
             parsed_stops.append(PitStopPlan(pit_lap=lap_val, next_compound=comp))
         parsed_stops.sort(key=lambda x: x.pit_lap)
 
-        # Historical pit loss estimate for this circuit/race
-        if pit_loss_s is None:
-            pit_durs = laps_df["pit_duration_ms"].dropna()
-            est = round(float(pit_durs.median()) / 1000.0, 2) if not pit_durs.empty else None
-            pit_loss_s = est if est is not None and math.isfinite(est) and est > 0.0 else 21.5
+        # Historical pit loss estimate moved below so we can compute NET pit loss vs green lap pace
 
         # Empirical compound benchmarks
         benchmarks = {b["compound"]: b for b in self.tyre_engine.get_compound_benchmarks(circuit_id)}
@@ -202,15 +199,67 @@ class StrategySimulator:
             & (laps_df["track_status"] == "1")
             & (laps_df["lap_time_ms"].notna())
         ]
-        race_med_ms = float(clean_all["lap_time_ms"].median()) if not clean_all.empty else 90000.0
+        # Causal race median uses laps <= from_lap when available
+        clean_causal = clean_all[clean_all["lap_number"] <= from_lap]
+        race_med_ms = (
+            float(clean_causal["lap_time_ms"].median())
+            if not clean_causal.empty
+            else (float(clean_all["lap_time_ms"].median()) if not clean_all.empty else 90000.0)
+        )
 
-        drv_clean = drv_laps[
-            (~drv_laps["is_pit_in_lap"])
+        # Estimate NET pit loss (in-lap + out-lap delta vs 2 green laps), NOT raw pit-lane travel time
+        if pit_loss_s is None:
+            net_losses: List[float] = []
+            for _d, grp_d in laps_df.groupby("driver_code"):
+                gd = grp_d.sort_values("lap_number").set_index("lap_number")
+                for ln_p in gd.index[gd["is_pit_in_lap"].fillna(False).astype(bool)]:
+                    if (ln_p + 1) in gd.index:
+                        t_in = gd.loc[ln_p, "lap_time_ms"]
+                        t_out = gd.loc[ln_p + 1, "lap_time_ms"]
+                        ts_in = str(gd.loc[ln_p, "track_status"] or "1")
+                        ts_out = str(gd.loc[ln_p + 1, "track_status"] or "1")
+                        if (
+                            pd.notna(t_in)
+                            and pd.notna(t_out)
+                            and not any(c in ts_in for c in ("4", "5", "6", "7"))
+                            and not any(c in ts_out for c in ("4", "5", "6", "7"))
+                        ):
+                            delta_s = (float(t_in) + float(t_out) - 2.0 * race_med_ms) / 1000.0
+                            if 12.0 <= delta_s <= 35.0:
+                                net_losses.append(delta_s)
+            if net_losses:
+                pit_loss_s = round(float(np.clip(np.median(net_losses), 18.0, 26.0)), 2)
+                pit_loss_basis = "empirical_net_pit_in_out_delta"
+            else:
+                pit_loss_s = 21.5
+                pit_loss_basis = "default_net_pit_loss_prior"
+        else:
+            pit_loss_basis = "caller_supplied"
+
+        # Driver's causal clean pace strictly from lap_number <= from_lap (fuel-adjusted to start of stint)
+        drv_clean_causal = drv_laps[
+            (drv_laps["lap_number"] <= from_lap)
+            & (~drv_laps["is_pit_in_lap"])
             & (~drv_laps["is_pit_out_lap"])
             & (drv_laps["track_status"] == "1")
+            & (drv_laps["lap_time_ms"].notna())
             & (drv_laps["lap_time_ms"] < race_med_ms * 1.07)
         ]
-        base_pace_ms = float(drv_clean["lap_time_ms"].quantile(0.25)) if not drv_clean.empty else race_med_ms
+        if not drv_clean_causal.empty:
+            adj_vals = (
+                drv_clean_causal["lap_time_ms"].to_numpy(dtype=float)
+                - (from_lap - drv_clean_causal["lap_number"].to_numpy(dtype=float)) * FUEL_CORRECTION_MS_PER_LAP
+            )
+            base_pace_ms = max(45000.0, float(np.quantile(adj_vals, 0.25)))
+            base_pace_is_causal = True
+        else:
+            drv_early = drv_laps[(drv_laps["lap_number"] <= from_lap) & drv_laps["lap_time_ms"].notna()]
+            if not drv_early.empty:
+                base_pace_ms = max(45000.0, float(drv_early["lap_time_ms"].median()))
+                base_pace_is_causal = True
+            else:
+                base_pace_ms = race_med_ms
+                base_pace_is_causal = False
 
         # Observed cumulative race time up to from_lap
         obs_pre = drv_laps[drv_laps["lap_number"] < from_lap]
@@ -230,21 +279,59 @@ class StrategySimulator:
         ) + gap_laps
         start_pos = int(start_row["position"].iloc[0]) if pd.notna(start_row["position"].iloc[0]) else 10
 
-        # Actual observed future cumulative race time of all drivers (for position comparison!)
-        # Build field cumulative finish times for drivers who completed >= 90% race distance
-        field_totals: List[Dict[str, Any]] = []
+        # Causal paired field state at from_lap (each active rival simulated under the SAME SC realization!)
+        rival_states: List[Dict[str, Any]] = []
         for d, grp in laps_df.groupby("driver_code"):
-            tot_s = float(grp["lap_time_ms"].fillna(race_med_ms).sum()) / 1000.0
-            max_l = int(grp["lap_number"].max())
-            if max_l >= total_laps - 1:
-                field_totals.append({"driver_code": str(d), "total_s": tot_s})
-        field_totals.sort(key=lambda x: x["total_s"])
-        other_totals = np.array([f["total_s"] for f in field_totals if f["driver_code"] != driver_code])
+            d_str = str(d)
+            if d_str == driver_code:
+                continue
+            pre_d = grp[grp["lap_number"] < from_lap]
+            up_to_d = grp[grp["lap_number"] <= from_lap]
+            if up_to_d.empty:
+                continue
+            el_pre = float(pre_d["lap_time_ms"].fillna(race_med_ms).sum()) / 1000.0 if not pre_d.empty else 0.0
+            clean_d = up_to_d[
+                (~up_to_d["is_pit_in_lap"])
+                & (~up_to_d["is_pit_out_lap"])
+                & (up_to_d["track_status"] == "1")
+                & (up_to_d["lap_time_ms"].notna())
+                & (up_to_d["lap_time_ms"] < race_med_ms * 1.07)
+            ]
+            if not clean_d.empty:
+                r_adj = (
+                    clean_d["lap_time_ms"].to_numpy(dtype=float)
+                    - (from_lap - clean_d["lap_number"].to_numpy(dtype=float)) * FUEL_CORRECTION_MS_PER_LAP
+                )
+                r_pace_s = max(45.0, float(np.quantile(r_adj, 0.25)) / 1000.0)
+            else:
+                r_pace_s = race_med_ms / 1000.0
+            rival_states.append({"driver_code": d_str, "elapsed_pre_s": el_pre, "base_pace_s": r_pace_s})
 
-        # Actual observed total time for focal driver (if finished)
-        actual_drv_total_s = next(
-            (f["total_s"] for f in field_totals if f["driver_code"] == driver_code), None
+        # Observed total time for focal driver (for reference only, NOT paired rival baseline)
+        drv_completed_total_s = (
+            float(drv_laps["lap_time_ms"].fillna(race_med_ms).sum()) / 1000.0
+            if int(drv_laps["lap_number"].max()) >= total_laps - 1
+            else None
         )
+        actual_drv_total_s = drv_completed_total_s
+
+        # FIA 2-compound dry-tyre rule check
+        dry_compounds = {"SOFT", "MEDIUM", "HARD"}
+        used_pre_comps = {
+            str(c).upper()
+            for c in prior_laps["compound"].dropna().tolist()
+            if str(c).strip()
+        }
+        planned_comps = {s.next_compound for s in parsed_stops}
+        all_used_comps = used_pre_comps | planned_comps
+        wet_used = any(c in ("INTERMEDIATE", "WET") for c in all_used_comps)
+        dry_used = all_used_comps & dry_compounds
+        fia_two_compound_compliant = bool(wet_used or len(dry_used) >= 2)
+        regulatory_warnings: List[str] = []
+        if not fia_two_compound_compliant:
+            regulatory_warnings.append(
+                f"Strategy uses only {len(dry_used)} dry compound(s) {sorted(dry_used)} and violates the FIA 2-compound dry-race mandate."
+            )
 
         stop_map = {s.pit_lap: s.next_compound for s in parsed_stops}
 
@@ -255,7 +342,14 @@ class StrategySimulator:
         rng = np.random.default_rng(seed)
         sim_totals = np.zeros(n_mc)
         sim_positions = np.zeros(n_mc, dtype=int)
-        lap_traces = np.zeros((n_mc, total_laps - from_lap + 1))
+        n_rem_laps = total_laps - from_lap + 1
+        lap_traces = np.zeros((n_mc, n_rem_laps))
+        forced_sc = set(forced_sc_laps or ())
+        rem_laps_list = list(range(from_lap, total_laps + 1))
+        fuel_rem_vec = np.array([(ln - from_lap) * FUEL_CORRECTION_MS_PER_LAP / 1000.0 for ln in rem_laps_list], dtype=float)
+        # Nominal 1-stop green reference pit loss for paired rivals who still need to stop
+        rival_stops_remaining = 1 if len(parsed_stops) > 0 else 0
+        rival_pre_stops = int(laps_df[laps_df["lap_number"] < from_lap].groupby("driver_code")["is_pit_in_lap"].sum().median()) if from_lap > 1 else 0
 
         for sim_i in range(n_mc):
             cur_comp = init_comp
@@ -264,10 +358,13 @@ class StrategySimulator:
             sc_active = False
             ar_err_ms = 0.0
             deg_shock = float(np.clip(rng.normal(1.0, 0.14), 0.7, 1.4))
+            sc_vec = np.zeros(n_rem_laps, dtype=bool)
 
-            for idx, ln in enumerate(range(from_lap, total_laps + 1)):
-                # Persistent Markov Safety Car regime transition
-                if ln > 2 and ln < total_laps - 2:
+            for idx, ln in enumerate(rem_laps_list):
+                # Persistent Markov Safety Car regime transition (or forced SC window)
+                if ln in forced_sc:
+                    sc_active = True
+                elif ln > 2 and ln < total_laps - 2:
                     if sc_active:
                         sc_active = bool(rng.random() < sc_continue_prob)
                     else:
@@ -276,12 +373,11 @@ class StrategySimulator:
                     sc_active = False
 
                 in_sc = sc_active
+                sc_vec[idx] = in_sc
                 b_info = benchmarks.get(cur_comp)
-                deg_slope = (
-                    (b_info["deg_p50_ms_per_lap"] if b_info else DEFAULT_DEG_MS.get(cur_comp, 60.0))
-                    * deg_multiplier
-                    * deg_shock
-                )
+                # Clamp empirical degradation slope >= 0 so cars never accelerate on tyre age
+                raw_deg = b_info["deg_p50_ms_per_lap"] if b_info else DEFAULT_DEG_MS.get(cur_comp, 60.0)
+                deg_slope = max(0.0, float(raw_deg)) * deg_multiplier * deg_shock
                 typ_max = b_info["typical_max_stint_laps"] if b_info else 28
                 comp_off = COMPOUND_PACE_OFFSET_MS.get(cur_comp, 0.0) - COMPOUND_PACE_OFFSET_MS.get(init_comp, 0.0)
 
@@ -313,8 +409,16 @@ class StrategySimulator:
                 cur_age += 1
 
             sim_totals[sim_i] = cum_s
-            if len(other_totals) > 0:
-                pos_est = 1 + int(np.sum(other_totals < cum_s))
+            if rival_states:
+                # Paired field simulation under the EXACT SAME sc_vec realization
+                sc_mult = np.where(sc_vec, 1.35, 1.0)
+                rival_pit_s = (pit_loss_s * (0.56 if sc_vec.any() else 1.0)) if rival_stops_remaining and rival_pre_stops == 0 else 0.0
+                rivals_ahead = 0
+                for rv in rival_states:
+                    rv_rem = float(np.sum((rv["base_pace_s"] - fuel_rem_vec + 0.04 * np.arange(n_rem_laps)) * sc_mult))
+                    if rv["elapsed_pre_s"] + rv_rem + rival_pit_s < cum_s:
+                        rivals_ahead += 1
+                pos_est = 1 + rivals_ahead
             else:
                 pos_est = start_pos
             sim_positions[sim_i] = pos_est
@@ -363,8 +467,11 @@ class StrategySimulator:
             "prob_gain_positions": round(p_gain, 3),
             "prob_lose_positions": round(p_lose, 3),
             "position_distribution": pos_counts,
+            "fia_two_compound_compliant": fia_two_compound_compliant,
+            "regulatory_warnings": regulatory_warnings,
             "assumptions": {
                 "pit_loss_s": pit_loss_s,
+                "pit_loss_basis": pit_loss_basis,
                 "sc_probability_per_lap": sc_probability_per_lap,
                 "traffic_penalty_s": traffic_penalty_s,
                 "deg_multiplier": deg_multiplier,
@@ -372,6 +479,8 @@ class StrategySimulator:
                 "ar1_rho": ar_rho,
                 "n_monte_carlo": n_mc,
                 "base_pace_ms": round(base_pace_ms, 1),
+                "base_pace_is_causal": base_pace_is_causal,
+                "paired_field_simulation": True,
             },
             "lap_trace": trace_summary,
             "_raw_totals": sim_totals.tolist(),
@@ -570,26 +679,52 @@ class StrategySimulator:
             return _unsupported(
                 f"No lap before nominal pit lap {nominal_pit_lap} is available for the opportunistic SC branch."
             )
+        sc_window = {early_sc_lap, early_sc_lap + 1, early_sc_lap + 2}
+        # Model actual SC lap slowdown on BOTH branches conditioned on the SC occurring
+        # (paired comparison: opportunistic SC box vs rigid nominal box under the SAME SC window).
         sc_branch = self.simulate_race_strategy(
             season, round_number, driver_code,
             pit_stops=[{"pit_lap": early_sc_lap, "next_compound": nominal_compound}],
-            from_lap=effective_from, pit_loss_s=12.5, sc_probability_per_lap=0.0, n_monte_carlo=100, seed=42,
+            from_lap=effective_from, sc_probability_per_lap=0.0, n_monte_carlo=100, seed=42,
+            forced_sc_laps=sc_window,
         )
         if not sc_branch.get("supported"):
             return _unsupported(sc_branch.get("reason") or "Insufficient data for adaptive tree SC branch.")
+        rigid_under_sc = self.simulate_race_strategy(
+            season, round_number, driver_code,
+            pit_stops=[{"pit_lap": nominal_pit_lap, "next_compound": nominal_compound}],
+            from_lap=effective_from, sc_probability_per_lap=0.0, n_monte_carlo=100, seed=42,
+            forced_sc_laps=sc_window,
+        )
+        if not rigid_under_sc.get("supported"):
+            return _unsupported(rigid_under_sc.get("reason") or "Insufficient data for adaptive tree rigid-under-SC branch.")
 
-        ev_adaptive = (1.0 - sc_opportunity_prob) * nominal["expected_total_time_s"] + sc_opportunity_prob * sc_branch["expected_total_time_s"]
+        ev_adaptive = (
+            (1.0 - sc_opportunity_prob) * nominal["expected_total_time_s"]
+            + sc_opportunity_prob * sc_branch["expected_total_time_s"]
+        )
+        ev_rigid = (
+            (1.0 - sc_opportunity_prob) * nominal["expected_total_time_s"]
+            + sc_opportunity_prob * rigid_under_sc["expected_total_time_s"]
+        )
         return {
             "supported": True,
             "season": season,
             "round_number": round_number,
             "driver_code": driver_code.upper(),
             "sc_opportunity_prob": sc_opportunity_prob,
+            "sc_window_laps": sorted(sc_window),
             "nominal_green_branch": {
                 "pit_lap": nominal_pit_lap,
                 "compound": nominal_compound,
                 "expected_time_s": nominal["expected_total_time_s"],
                 "cvar90_s": nominal["cvar90_s"],
+            },
+            "rigid_under_sc_branch": {
+                "pit_lap": nominal_pit_lap,
+                "compound": nominal_compound,
+                "expected_time_s": rigid_under_sc["expected_total_time_s"],
+                "cvar90_s": rigid_under_sc["cvar90_s"],
             },
             "opportunistic_sc_branch": {
                 "trigger_lap": early_sc_lap,
@@ -598,7 +733,11 @@ class StrategySimulator:
                 "cvar90_s": sc_branch["cvar90_s"],
             },
             "adaptive_expected_time_s": round(ev_adaptive, 2),
-            "expected_saving_vs_rigid_s": round(nominal["expected_total_time_s"] - ev_adaptive, 2),
+            "rigid_expected_time_s": round(ev_rigid, 2),
+            "expected_saving_vs_rigid_s": round(ev_rigid - ev_adaptive, 2),
+            "sc_conditional_saving_s": round(
+                rigid_under_sc["expected_total_time_s"] - sc_branch["expected_total_time_s"], 2
+            ),
         }
 
     def forecast_championship(

@@ -95,6 +95,50 @@ def _rounded(value: Optional[float], digits: int = 3) -> Optional[float]:
     return round(float(value), digits)
 
 
+def _load_lap_metadata(season: int, round_number: int, session_code: str) -> Dict[tuple[str, int], Dict[str, Any]]:
+    """Read-only DuckDB lookup for track status, pit flags, compound, tyre_life, and interval_s.
+
+    Never creates a DuckDB file if one does not already exist under settings.apex_data_dir.
+    """
+    db_path = settings.duckdb_path
+    if not db_path.is_file():
+        return {}
+    try:
+        import duckdb
+
+        con = duckdb.connect(str(db_path), read_only=True)
+        try:
+            rows = con.execute(
+                """
+                SELECT driver_code, lap_number, track_status, is_pit_in_lap, is_pit_out_lap,
+                       compound, tyre_life, stint, interval_s
+                FROM laps
+                WHERE season=? AND round_number=? AND session_code=?
+                """,
+                [int(season), int(round_number), str(session_code)],
+            ).fetchall()
+        finally:
+            con.close()
+    except Exception:
+        return {}
+
+    meta: Dict[tuple[str, int], Dict[str, Any]] = {}
+    for drv, ln, ts, pit_in, pit_out, comp, tlife, stint, intv in rows:
+        ts_str = str(ts).strip() if ts is not None else ""
+        if ts_str.endswith(".0") and ts_str[:-2].isdigit():
+            ts_str = ts_str[:-2]
+        meta[(str(drv).upper(), int(ln))] = {
+            "track_status": ts_str,
+            "is_pit_in_lap": bool(pit_in) if pit_in is not None else False,
+            "is_pit_out_lap": bool(pit_out) if pit_out is not None else False,
+            "compound": str(comp).upper() if comp is not None else None,
+            "tyre_life": int(tlife) if tlife is not None and math.isfinite(float(tlife)) else None,
+            "stint": int(stint) if stint is not None and math.isfinite(float(stint)) else None,
+            "interval_s": float(intv) if intv is not None and math.isfinite(float(intv)) else None,
+        }
+    return meta
+
+
 def _resolve_telemetry_path(season: int, round_number: int, session_code: str) -> Optional[Path]:
     """Resolve only through settings.parquet_dir; never creates files or directories."""
     code = validate_session_code(session_code)
@@ -477,6 +521,22 @@ def build_counterfactual(
         )
 
     eligible: List[Dict[str, Any]] = list(telemetry["eligible_laps"])
+    lap_meta = _load_lap_metadata(season, round_number, session_code) if telemetry_path is None else {}
+    lap_meta_excluded = 0
+    if lap_meta:
+        cross_filtered: List[Dict[str, Any]] = []
+        for lap in eligible:
+            lm = lap_meta.get((lap["driver_code"], lap["lap_number"]))
+            if lm is None:
+                # Preserve only laps verified clean in DuckDB when metadata covers this session
+                lap_meta_excluded += 1
+                continue
+            if lm["track_status"] != "1" or lm["is_pit_in_lap"] or lm["is_pit_out_lap"]:
+                lap_meta_excluded += 1
+                continue
+            cross_filtered.append({**lap, "_meta": lm})
+        eligible = cross_filtered
+
     available_drivers = sorted({lap["driver_code"] for lap in eligible})
     dataset = _dataset_block(
         path=path,
@@ -485,6 +545,13 @@ def build_counterfactual(
         session_code=session_code,
         telemetry=telemetry,
     )
+    if lap_meta:
+        dataset["eligible_lap_count"] = len(eligible)
+        dataset["eligible_driver_count"] = len(available_drivers)
+        dataset["lap_metadata_cross_checked"] = True
+        dataset["lap_metadata_excluded_count"] = lap_meta_excluded
+    else:
+        dataset["lap_metadata_cross_checked"] = False
 
     if telemetry["reference_length_m"] is None:
         return _abstain(
@@ -554,8 +621,12 @@ def build_counterfactual(
             driver_clean_laps=driver_lap_summaries,
         )
 
-    # Match on the two boundary speeds only.  The extract has no tyre, fuel, weather or
-    # traffic channels to match on, and those limitations are reported explicitly.
+    base_meta = baseline.get("_meta") or {}
+    base_compound = base_meta.get("compound")
+    base_tyre_life = base_meta.get("tyre_life")
+    base_interval = base_meta.get("interval_s")
+
+    # Match on boundary speeds, enriched with DuckDB compound/traffic/fuel/stint metadata when available.
     pool: List[Dict[str, Any]] = []
     for lap in driver_laps:
         if lap["lap_number"] == baseline["lap_number"]:
@@ -566,6 +637,10 @@ def build_counterfactual(
         if abs(d_entry) <= match_tolerance_kmh and abs(d_exit) <= match_tolerance_kmh:
             if not (math.isfinite(m["time_s"]) and m["time_s"] > 0.0):
                 continue
+            lm = lap.get("_meta") or {}
+            d_comp = lm.get("compound")
+            d_tlife = lm.get("tyre_life")
+            d_intv = lm.get("interval_s")
             pool.append(
                 {
                     "lap_number": lap["lap_number"],
@@ -579,12 +654,25 @@ def build_counterfactual(
                     "distance_span_m": lap["span_m"],
                     "telemetry_lap_time_s": lap["duration_s"],
                     "provenance": lap["provenance"],
+                    "compound": d_comp,
+                    "compound_matched": (base_compound is not None and d_comp == base_compound),
+                    "tyre_age_gap_laps": (d_tlife - base_tyre_life) if (d_tlife is not None and base_tyre_life is not None) else None,
+                    "fuel_lap_gap": int(lap["lap_number"] - baseline["lap_number"]),
+                    "in_traffic": (0.0 < d_intv <= 1.5) if d_intv is not None else None,
+                    "interval_s": d_intv,
                     "_lap": lap,
                 }
             )
 
-    pool.sort(key=lambda r: (r["window_time_s"], r["max_abs_boundary_speed_mismatch_kmh"], r["lap_number"]))
     minimum_required = max(1, int(min_donors))
+    # Prefer/filter matching compound when enough same-compound donors exist
+    same_comp_pool = [r for r in pool if r["compound_matched"]] if base_compound is not None else []
+    compound_filter_applied = False
+    if len(same_comp_pool) >= minimum_required:
+        pool = same_comp_pool
+        compound_filter_applied = True
+
+    pool.sort(key=lambda r: (r["window_time_s"], r["max_abs_boundary_speed_mismatch_kmh"], r["lap_number"]))
     if len(pool) < minimum_required:
         return _abstain(
             "insufficient_matched_donors",
@@ -610,24 +698,43 @@ def build_counterfactual(
     delta_s = donor_choice["delta_s"]
     cf_lap_time_s = baseline["duration_s"] + delta_s
 
-    # Cut-point sensitivity: interior boundaries move by +/- CUT_POINT_JITTER_M; lap
-    # endpoints (fraction 0 or 1) remain fixed.  The same shifts are applied to the
-    # baseline and donor before comparing window times.
+    # Cut-point sensitivity across BOTH selected donor and entire matched pool
     start_shifts = (-CUT_POINT_JITTER_M, 0.0, CUT_POINT_JITTER_M) if 0.0 < start_frac < 1.0 else (0.0,)
     end_shifts = (-CUT_POINT_JITTER_M, 0.0, CUT_POINT_JITTER_M) if 0.0 < end_frac < 1.0 else (0.0,)
     jitter_deltas: List[float] = []
-    for ss in start_shifts:
-        for es in end_shifts:
-            bm = _window_metrics(baseline, start_frac, end_frac, ss, es)
-            dm = _window_metrics(donor, start_frac, end_frac, ss, es)
+    pool_jitter_deltas: List[float] = []
+    base_shifted = [
+        _window_metrics(baseline, start_frac, end_frac, ss, es)
+        for ss in start_shifts
+        for es in end_shifts
+    ]
+    for p_row in pool:
+        d_lap = p_row["_lap"]
+        is_sel = d_lap["lap_number"] == donor["lap_number"]
+        for bm, (ss, es) in zip(
+            base_shifted,
+            [(ss, es) for ss in start_shifts for es in end_shifts],
+        ):
+            dm = _window_metrics(d_lap, start_frac, end_frac, ss, es)
             if bm["time_s"] > 0.0 and dm["time_s"] > 0.0:
-                jitter_deltas.append(dm["time_s"] - bm["time_s"])
+                val = dm["time_s"] - bm["time_s"]
+                pool_jitter_deltas.append(val)
+                if is_sel:
+                    jitter_deltas.append(val)
     if not jitter_deltas:
         jitter_deltas = [delta_s]
+    if not pool_jitter_deltas:
+        pool_jitter_deltas = list(jitter_deltas)
     jitter_min, jitter_max = min(jitter_deltas), max(jitter_deltas)
+    pool_jitter_min, pool_jitter_max = min(pool_jitter_deltas), max(pool_jitter_deltas)
 
     donor_deltas = [row["delta_s"] for row in pool]
     donor_min, donor_max = min(donor_deltas), max(donor_deltas)
+    donor_p25 = float(np.percentile(donor_deltas, 25))
+    donor_median = float(np.median(donor_deltas))
+    donor_p75 = float(np.percentile(donor_deltas, 75))
+    donor_iqr = donor_p75 - donor_p25
+    winners_curse_gap = donor_median - donor_min
     combined_min = min(donor_min, jitter_min)
     combined_max = max(donor_max, jitter_max)
     sign_robust = bool(combined_max < 0.0 or combined_min > 0.0)
@@ -649,6 +756,12 @@ def build_counterfactual(
                 "max_abs_boundary_speed_mismatch_kmh": _rounded(row["max_abs_boundary_speed_mismatch_kmh"], 1),
                 "selected": row["lap_number"] == donor["lap_number"],
                 "telemetry_lap_time_s": _rounded(row["telemetry_lap_time_s"], 3),
+                "compound": row["compound"],
+                "compound_matched": row["compound_matched"],
+                "tyre_age_gap_laps": row["tyre_age_gap_laps"],
+                "fuel_lap_gap": row["fuel_lap_gap"],
+                "in_traffic": row["in_traffic"],
+                "interval_s": _rounded(row["interval_s"], 3),
             }
         )
 
@@ -711,14 +824,32 @@ def build_counterfactual(
             "boundary_speed_tolerance_kmh": _rounded(match_tolerance_kmh, 2),
             "matched_donor_count": len(pool),
             "min_required_donors": minimum_required,
-            "matched_fields": ["driver_code", "entry and exit speeds at the two normalized window boundaries"],
-            "unmatched_confounders": ["fuel load", "tyre compound/age", "weather", "track evolution", "traffic", "driver adaptation"],
+            "lap_metadata_cross_checked": bool(lap_meta),
+            "compound_filter_applied": compound_filter_applied,
+            "baseline_compound": base_compound,
+            "baseline_tyre_life": base_tyre_life,
+            "baseline_in_traffic": (0.0 < base_interval <= 1.5) if base_interval is not None else None,
+            "baseline_interval_s": _rounded(base_interval, 3),
+            "donor_tyre_age_gap_laps": donor_choice["tyre_age_gap_laps"],
+            "donor_fuel_lap_gap": donor_choice["fuel_lap_gap"],
+            "donor_in_traffic": donor_choice["in_traffic"],
+            "matched_fields": (
+                ["driver_code", "entry and exit speeds at the two normalized window boundaries"]
+                + (["green-flag non-pit DuckDB laps", "compound"] if compound_filter_applied else (["green-flag non-pit DuckDB laps"] if lap_meta else []))
+            ),
+            "unmatched_confounders": ["fuel load", "tyre compound/age" if not compound_filter_applied else "tyre thermal/wear age", "weather", "track evolution", "traffic", "driver adaptation"],
         },
         "uncertainty": {
             "kind": "sensitivity_envelope_not_confidence_interval",
             "donor_delta_range_s": [_rounded(donor_min, 3), _rounded(donor_max, 3)],
+            "donor_delta_median_s": _rounded(donor_median, 3),
+            "donor_delta_p25_s": _rounded(donor_p25, 3),
+            "donor_delta_p75_s": _rounded(donor_p75, 3),
+            "donor_delta_iqr_s": _rounded(donor_iqr, 3),
+            "winners_curse_gap_s": _rounded(winners_curse_gap, 3),
             "cut_point_jitter_m": CUT_POINT_JITTER_M,
             "cut_point_delta_range_s": [_rounded(jitter_min, 3), _rounded(jitter_max, 3)],
+            "pool_cut_point_delta_range_s": [_rounded(pool_jitter_min, 3), _rounded(pool_jitter_max, 3)],
             "combined_sensitivity_range_s": [_rounded(combined_min, 3), _rounded(combined_max, 3)],
             "n_faster_donors": n_faster,
             "n_slower_donors": n_slower,
@@ -729,7 +860,7 @@ def build_counterfactual(
                 if sign_robust
                 else "The sign is not robust: the matched donor pool and/or cut-point perturbations include both faster and slower outcomes. Treat the point delta as a best-matched observed traversal, not a reliable expected gain."
             ),
-            "note": "Envelope over the finite observed donor pool and +/-10 m interior cut-point jitter for the selected donor pair. It is not a sampling confidence interval and excludes unobserved confounders and any boundary-transient penalty.",
+            "note": "Envelope over the finite observed donor pool (min/IQR/median/max exposing winner's-curse selection) and +/-10 m interior cut-point jitter across the full matched pool. It is not a sampling confidence interval and excludes unobserved confounders and any boundary-transient penalty.",
         },
         "donor_pool": pool_public,
         "driver_clean_laps": driver_lap_summaries,

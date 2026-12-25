@@ -187,10 +187,12 @@ class TyreIntelligenceEngine:
             benchmarks_all = {x["compound"]: x for x in self.get_compound_benchmarks(None)}
             b = benchmarks_all.get(compound.upper())
 
-        # Honest fallback priors only if compound unobserved in DB
-        deg_p50 = b["deg_p50_ms_per_lap"] if b else {"SOFT": 95.0, "MEDIUM": 58.0, "HARD": 36.0}.get(compound.upper(), 60.0)
-        deg_lo = b["deg_p25_ms_per_lap"] if b else deg_p50 * 0.65
-        deg_hi = b["deg_p75_ms_per_lap"] if b else deg_p50 * 1.45
+        # Honest fallback priors only if compound unobserved in DB; clamp deg_slope >= 0 so
+        # cars never accelerate past the tyre cliff on noisy negative empirical slopes.
+        raw_p50 = b["deg_p50_ms_per_lap"] if b else {"SOFT": 95.0, "MEDIUM": 58.0, "HARD": 36.0}.get(compound.upper(), 60.0)
+        deg_p50 = max(0.0, float(raw_p50))
+        deg_lo = max(0.0, float(b["deg_p25_ms_per_lap"])) if b else deg_p50 * 0.65
+        deg_hi = max(deg_lo, float(b["deg_p75_ms_per_lap"])) if b else deg_p50 * 1.45
         typical_max = b["typical_max_stint_laps"] if b else {"SOFT": 18, "MEDIUM": 28, "HARD": 38}.get(compound.upper(), 25)
 
         trajectory = []
@@ -198,7 +200,7 @@ class TyreIntelligenceEngine:
             age = current_tyre_age + k
             # Nonlinear wear acceleration beyond 85% of typical max stint length
             cliff_mult = 1.0 + max(0.0, (age - typical_max * 0.85) / 8.0) ** 1.4 * 0.35
-            net_deg = (deg_p50 - FUEL_CORRECTION_MS_PER_LAP) * cliff_mult
+            net_deg = deg_p50 * cliff_mult - FUEL_CORRECTION_MS_PER_LAP
             pred_ms = base_lap_ms + net_deg * k
             spread = max(120.0, abs(deg_hi - deg_lo) * k * 0.85 + 90.0 * np.sqrt(k))
             trajectory.append(
