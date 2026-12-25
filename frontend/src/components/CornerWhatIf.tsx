@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, FlaskConical, ShieldCheck } from "lucide-react";
 import { apiGet } from "../api/client";
+import { AnimatedNumber } from "./AnimatedNumber";
+import { InfoTooltip, MetricLabel } from "./InfoTooltip";
 import { TyrePill } from "./StatusBadge";
 
 interface DonorRow {
@@ -117,18 +119,22 @@ function DonorPoolRangeChart({
   const jitHiX = jitterValid ? pct(poolJitterRange![1]) : 0;
 
   return (
-    <div className="apex-well p-3.5 space-y-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono-num uppercase tracking-wider text-[#64748B]">
-        <span>Donor-Pool Delta Distribution (vs 0.000s baseline)</span>
-        <span className="flex flex-wrap items-center gap-3 normal-case tracking-normal text-[#94A3B8]">
+    <div className="apex-well p-3.5 space-y-2.5 apex-enter">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono-num uppercase tracking-wider text-[#71717A]">
+        <MetricLabel
+          label="Donor-Pool Delta Distribution (vs 0.000s baseline)"
+          title="Donor-Pool Delta Distribution"
+          tip="Empirical distribution across all entry/exit boundary-matched same-driver laps. Showing Best (min), P25–P75 interquartile range (IQR), Median (P50), and Slowest (max), plus outer cut-point jitter sensitivity."
+        />
+        <span className="flex flex-wrap items-center gap-3 normal-case tracking-normal text-[#A1A1AA]">
           <span className="inline-flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-[#00D2BE]" /> Best ({signedSeconds(minVal)})
+            <span className="w-2 h-2 rounded-full bg-[#00D67D]" /> Best ({signedSeconds(minVal)})
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="w-2.5 h-2 rounded-[2px] bg-[#38BDF8]/30 border border-[#38BDF8]/70" /> P25–P75
+            <span className="w-2.5 h-2 rounded-[2px] bg-[#2D9CDB]/30 border border-[#2D9CDB]/70" /> P25–P75
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="w-0.5 h-3 bg-[#F59E0B]" /> Med ({signedSeconds(median)})
+            <span className="w-0.5 h-3 bg-[#F5C518]" /> Med ({signedSeconds(median)})
           </span>
         </span>
       </div>
@@ -137,7 +143,7 @@ function DonorPoolRangeChart({
       <div className="relative h-12 w-full">
         <svg viewBox="0 0 1000 64" preserveAspectRatio="none" className="w-full h-full overflow-visible">
           {/* Axis baseline */}
-          <line x1="0" y1="32" x2="1000" y2="32" stroke="#1E2631" strokeWidth="2" />
+          <line x1="0" y1="32" x2="1000" y2="32" stroke="#26262E" strokeWidth="2" />
 
           {/* Pool cut-point jitter outer envelope */}
           {jitterValid && (
@@ -146,7 +152,7 @@ function DonorPoolRangeChart({
               y1="32"
               x2={jitHiX * 10}
               y2="32"
-              stroke="#64748B"
+              stroke="#71717A"
               strokeWidth="4"
               strokeOpacity="0.45"
               strokeDasharray="6 4"
@@ -159,15 +165,15 @@ function DonorPoolRangeChart({
             y1="8"
             x2={zeroX * 10}
             y2="56"
-            stroke="#94A3B8"
+            stroke="#A1A1AA"
             strokeWidth="1.5"
             strokeDasharray="4 3"
           />
 
           {/* Min -> Max donor range whisker */}
-          <line x1={minX * 10} y1="32" x2={maxX * 10} y2="32" stroke="#475569" strokeWidth="3" />
-          <line x1={minX * 10} y1="22" x2={minX * 10} y2="42" stroke="#00D2BE" strokeWidth="2.5" />
-          <line x1={maxX * 10} y1="24" x2={maxX * 10} y2="40" stroke="#94A3B8" strokeWidth="2" />
+          <line x1={minX * 10} y1="32" x2={maxX * 10} y2="32" stroke="#52525B" strokeWidth="3" />
+          <line x1={minX * 10} y1="22" x2={minX * 10} y2="42" stroke="#00D67D" strokeWidth="2.5" />
+          <line x1={maxX * 10} y1="24" x2={maxX * 10} y2="40" stroke="#A1A1AA" strokeWidth="2" />
 
           {/* P25–P75 IQR Box */}
           <rect
@@ -176,41 +182,43 @@ function DonorPoolRangeChart({
             width={Math.max(4, (p75X - p25X) * 10)}
             height="28"
             rx="3"
-            fill="#38BDF8"
+            fill="#2D9CDB"
             fillOpacity="0.22"
-            stroke="#38BDF8"
+            stroke="#2D9CDB"
             strokeWidth="1.8"
+            className="apex-bar-sweep"
+            style={{ transformBox: "fill-box", transformOrigin: "left center" }}
           />
 
           {/* Median marker */}
-          <line x1={medX * 10} y1="12" x2={medX * 10} y2="52" stroke="#F59E0B" strokeWidth="3.2" />
+          <line x1={medX * 10} y1="12" x2={medX * 10} y2="52" stroke="#F5C518" strokeWidth="3.2" />
 
           {/* Best donor point (min) */}
-          <circle cx={minX * 10} cy="32" r="5" fill="#00D2BE" stroke="#080A0D" strokeWidth="1.8" />
+          <circle cx={minX * 10} cy="32" r="5" fill="#00D67D" stroke="#09090B" strokeWidth="1.8" />
         </svg>
       </div>
 
       {/* Numeric scale labels */}
-      <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 text-[10.5px] font-mono-num pt-0.5 border-t border-[#1E2631]/70">
+      <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 text-[10.5px] font-mono-num pt-0.5 border-t border-[#26262E]">
         <div>
-          <span className="text-[#64748B] block">Best (min)</span>
-          <strong className="text-[#00D2BE]">{signedSeconds(minVal)}</strong>
+          <span className="text-[#71717A] block">Best (min)</span>
+          <strong className="text-[#00D67D]">{signedSeconds(minVal)}</strong>
         </div>
         <div>
-          <span className="text-[#64748B] block">P25</span>
-          <strong className="text-[#CBD5E1]">{signedSeconds(p25)}</strong>
+          <span className="text-[#71717A] block">P25</span>
+          <strong className="text-[#D4D4D8]">{signedSeconds(p25)}</strong>
         </div>
         <div>
-          <span className="text-[#64748B] block">Median (P50)</span>
-          <strong className="text-[#F59E0B]">{signedSeconds(median)}</strong>
+          <span className="text-[#71717A] block">Median (P50)</span>
+          <strong className="text-[#F5C518]">{signedSeconds(median)}</strong>
         </div>
         <div>
-          <span className="text-[#64748B] block">P75</span>
-          <strong className="text-[#CBD5E1]">{signedSeconds(p75)}</strong>
+          <span className="text-[#71717A] block">P75</span>
+          <strong className="text-[#D4D4D8]">{signedSeconds(p75)}</strong>
         </div>
         <div>
-          <span className="text-[#64748B] block">Slowest (max)</span>
-          <strong className="text-[#CBD5E1]">{signedSeconds(maxVal)}</strong>
+          <span className="text-[#71717A] block">Slowest (max)</span>
+          <strong className="text-[#D4D4D8]">{signedSeconds(maxVal)}</strong>
         </div>
       </div>
     </div>
@@ -308,23 +316,32 @@ export function CornerWhatIf({
               <FlaskConical size={17} /> Lap-time what-if
             </h2>
             {result?.supported && unc && (
-              <span
-                className={`apex-tier-pill ${
+              <InfoTooltip
+                title={unc.sign_robust ? "Sign-Robust Counterfactual" : "Sign-Mixed Counterfactual"}
+                content={
                   unc.sign_robust
-                    ? "text-[#10B981] border-[#10B981]/40 bg-[#10B981]/10"
-                    : "text-[#F59E0B] border-[#F59E0B]/40 bg-[#F59E0B]/10"
-                }`}
+                    ? "100% of matched donor corner traversals produced the same direction of lap-time change (zero sign flips across the donor pool)."
+                    : "Matched donor laps disagree in direction: some faster, some slower. Expect higher uncertainty around any single-donor gain."
+                }
               >
-                {unc.sign_robust ? (
-                  <>
-                    <ShieldCheck className="w-3 h-3" /> SIGN ROBUST
-                  </>
-                ) : (
-                  <>
-                    <AlertTriangle className="w-3 h-3" /> SIGN MIXED
-                  </>
-                )}
-              </span>
+                <span
+                  className={`apex-tier-pill cursor-help ${
+                    unc.sign_robust
+                      ? "text-[#00D67D] border-[#00D67D]/40 bg-[#00D67D]/10"
+                      : "text-[#F5C518] border-[#F5C518]/40 bg-[#F5C518]/10"
+                  }`}
+                >
+                  {unc.sign_robust ? (
+                    <>
+                      <ShieldCheck className="w-3 h-3" /> SIGN ROBUST
+                    </>
+                  ) : (
+                    <>
+                      <AlertTriangle className="w-3 h-3" /> SIGN MIXED
+                    </>
+                  )}
+                </span>
+              </InfoTooltip>
             )}
           </div>
           <p>
@@ -362,20 +379,24 @@ export function CornerWhatIf({
             placeholder="Auto"
           />
         </label>
-        <button type="submit" className="apex-action apex-action-primary" disabled={loading}>
+        <button
+          type="submit"
+          className="px-3.5 py-2 rounded font-mono-num text-xs font-semibold bg-[#E10600] text-white border border-[#E10600] hover:bg-[#c80500] disabled:opacity-60 transition-colors cursor-pointer"
+          disabled={loading}
+        >
           {loading ? "Matching laps…" : "Compare approaches"}
         </button>
       </form>
 
       {error && (
-        <p className="apex-evidence-note text-[#F87171]" role="alert">
+        <p className="apex-evidence-note text-[#FF3333]" role="alert">
           Could not load the telemetry comparison.
         </p>
       )}
       {result && !result.supported && (
         <div className="px-5 pb-4">
-          <div className="apex-well p-3 border-[#F59E0B]/30 text-xs text-[#CBD5E1]" role="status">
-            <span className="font-mono-num uppercase text-[10px] text-[#F59E0B] block mb-0.5">
+          <div className="apex-well p-3 border-[#F5C518]/30 text-xs text-[#D4D4D8]" role="status">
+            <span className="font-mono-num uppercase text-[10px] text-[#F5C518] block mb-0.5">
               Abstained · {result.abstention?.code || "insufficient_evidence"}
             </span>
             {result.abstention?.message ?? "Too little matched evidence for an estimate."}
@@ -384,44 +405,68 @@ export function CornerWhatIf({
       )}
 
       {result?.supported && comparison && (
-        <div className="px-5 pb-4 space-y-3" aria-live="polite">
+        <div className="px-5 pb-4 space-y-3 apex-enter" aria-live="polite">
           {/* Headline KPI Row */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 font-mono-num">
             <div className="apex-well p-2.5">
-              <div className="apex-label">Observed Lap</div>
-              <div className="text-sm font-bold text-[#EDF2F7] mt-0.5">
-                {comparison.observed_lap_time_s.toFixed(3)}s
+              <MetricLabel
+                label="Observed Lap"
+                tip="Actual telemetry-measured whole lap time for the selected baseline lap."
+              />
+              <div className="text-sm font-bold text-[#FAFAFA] mt-0.5">
+                <AnimatedNumber value={comparison.observed_lap_time_s} decimals={3} suffix="s" />
               </div>
-              <div className="text-[10px] text-[#64748B]">Lap {result.baseline?.lap_number}</div>
+              <div className="text-[10px] text-[#71717A]">Lap {result.baseline?.lap_number}</div>
             </div>
             <div className="apex-well p-2.5">
-              <div className="apex-label">Best-Donor CF</div>
-              <div className="text-sm font-bold text-[#00D2BE] mt-0.5">
-                {comparison.counterfactual_lap_time_s.toFixed(3)}s
+              <MetricLabel
+                label="Best-Donor CF"
+                tip="Counterfactual lap time when substituting the corner segment from the fastest boundary-matched donor lap."
+              />
+              <div className="text-sm font-bold text-[#00D67D] mt-0.5">
+                <AnimatedNumber value={comparison.counterfactual_lap_time_s} decimals={3} suffix="s" />
               </div>
-              <div className="text-[10px] text-[#64748B]">Donor L{result.alternate?.donor_lap_number}</div>
+              <div className="text-[10px] text-[#71717A]">Donor L{result.alternate?.donor_lap_number}</div>
             </div>
             <div className="apex-well p-2.5">
-              <div className="apex-label">Best Delta</div>
+              <MetricLabel
+                label="Best Delta"
+                tip="Best achievable lap-time shift from substituting this single corner segment (negative = faster)."
+              />
               <div
                 className={`text-sm font-bold mt-0.5 ${
-                  comparison.delta_s < 0 ? "text-[#00D2BE]" : "text-[#F87171]"
+                  comparison.delta_s < 0 ? "text-[#00D67D]" : "text-[#FF3333]"
                 }`}
               >
-                {signedSeconds(comparison.delta_s)}
+                <AnimatedNumber
+                  value={comparison.delta_s}
+                  decimals={3}
+                  prefix={comparison.delta_s > 0 ? "+" : ""}
+                  suffix="s"
+                />
               </div>
-              <div className="text-[10px] text-[#64748B]">
+              <div className="text-[10px] text-[#71717A]">
                 {match?.matched_donor_count ?? 0} matched donors
               </div>
             </div>
             <div className="apex-well p-2.5">
-              <div className="apex-label">Median Donor</div>
-              <div className="text-sm font-bold text-[#F59E0B] mt-0.5">
-                {unc?.donor_delta_median_s != null && Number.isFinite(unc.donor_delta_median_s)
-                  ? signedSeconds(unc.donor_delta_median_s)
-                  : "N/A"}
+              <MetricLabel
+                label="Median Donor"
+                tip="Median (P50) lap-time delta across the entire matched donor pool — robust against single-lap selection optimism."
+              />
+              <div className="text-sm font-bold text-[#F5C518] mt-0.5">
+                {unc?.donor_delta_median_s != null && Number.isFinite(unc.donor_delta_median_s) ? (
+                  <AnimatedNumber
+                    value={unc.donor_delta_median_s}
+                    decimals={3}
+                    prefix={unc.donor_delta_median_s > 0 ? "+" : ""}
+                    suffix="s"
+                  />
+                ) : (
+                  "N/A"
+                )}
               </div>
-              <div className="text-[10px] text-[#64748B]">
+              <div className="text-[10px] text-[#71717A]">
                 {unc?.n_faster_donors ?? 0} faster / {unc?.n_slower_donors ?? 0} slower
               </div>
             </div>
@@ -429,17 +474,24 @@ export function CornerWhatIf({
 
           {/* Winner's-Curse Callout */}
           {unc?.winners_curse_gap_s != null && Number.isFinite(unc.winners_curse_gap_s) && (
-            <div className="rounded-md border border-[#F59E0B]/35 bg-[#F59E0B]/[0.06] p-3 flex items-start gap-2.5 text-xs">
-              <AlertTriangle className="w-4 h-4 text-[#F59E0B] shrink-0 mt-0.5" />
+            <div className="rounded-md border border-[#F5C518]/35 bg-[#F5C518]/[0.06] p-3 flex items-start gap-2.5 text-xs">
+              <AlertTriangle className="w-4 h-4 text-[#F5C518] shrink-0 mt-0.5" />
               <div className="space-y-0.5 min-w-0">
-                <div className="font-semibold text-[#FDE68A] font-mono-num">
-                  Winner&apos;s-curse gap: {unc.winners_curse_gap_s.toFixed(3)}s{" "}
-                  <span className="font-normal text-[#CBD5E1]">
+                <div className="font-semibold text-[#FDE68A] font-mono-num flex flex-wrap items-center gap-1.5">
+                  <InfoTooltip
+                    title="Winner's-Curse Bias"
+                    content="The gap between the single fastest matched donor lap and the pool median (P50). Cherry-picking the best traversal overstates expected repeatable corner gain."
+                  >
+                    <span className="cursor-help underline decoration-dotted decoration-[#F5C518]/60 underline-offset-2">
+                      Winner&apos;s-curse gap: {unc.winners_curse_gap_s.toFixed(3)}s
+                    </span>
+                  </InfoTooltip>
+                  <span className="font-normal text-[#D4D4D8]">
                     ({signedSeconds(donorRange?.[0] ?? comparison.delta_s)} best vs{" "}
                     {signedSeconds(unc.donor_delta_median_s ?? 0)} median)
                   </span>
                 </div>
-                <p className="text-[11px] text-[#CBD5E1] leading-relaxed">
+                <p className="text-[11px] text-[#D4D4D8] leading-relaxed">
                   Selecting the single fastest matched traversal exaggerates expected gain relative to the median
                   donor. {unc.sign_interpretation ?? ""}
                 </p>
@@ -463,66 +515,87 @@ export function CornerWhatIf({
           {match && (
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 text-[11px] font-mono-num">
               <div className="apex-well p-2">
-                <span className="apex-label block">Compound Filter</span>
+                <MetricLabel
+                  label="Compound Filter"
+                  tip="Whether donor laps were strictly restricted to the exact same Pirelli tyre compound as the baseline lap."
+                />
                 <span
                   className={`inline-block mt-1 px-1.5 py-0.5 rounded text-[10px] border ${
                     match.compound_filter_applied
-                      ? "text-[#10B981] border-[#10B981]/40 bg-[#10B981]/10"
-                      : "text-[#F59E0B] border-[#F59E0B]/40 bg-[#F59E0B]/10"
+                      ? "text-[#00D67D] border-[#00D67D]/40 bg-[#00D67D]/10"
+                      : "text-[#F5C518] border-[#F5C518]/40 bg-[#F5C518]/10"
                   }`}
                 >
                   {match.compound_filter_applied ? "APPLIED" : "UNFILTERED"}
                 </span>
               </div>
               <div className="apex-well p-2">
-                <span className="apex-label block">Baseline Compound</span>
+                <MetricLabel
+                  label="Baseline Compound"
+                  tip="Pirelli compound and tyre age (laps completed on this set) for the baseline lap."
+                />
                 <div className="mt-1">
                   {match.baseline_compound ? (
                     <TyrePill compound={match.baseline_compound} age={match.baseline_tyre_life ?? null} />
                   ) : (
-                    <span className="text-[#64748B]">UNKNOWN</span>
+                    <span className="text-[#71717A]">UNKNOWN</span>
                   )}
                 </div>
               </div>
               <div className="apex-well p-2">
-                <span className="apex-label block">Tyre Age Gap</span>
-                <strong className="text-[#EDF2F7] block mt-1">{signedLaps(match.donor_tyre_age_gap_laps)}</strong>
+                <MetricLabel
+                  label="Tyre Age Gap"
+                  tip="Difference in tyre life (laps) between donor and baseline. Large gaps confound grip comparisons."
+                />
+                <strong className="text-[#FAFAFA] block mt-1">{signedLaps(match.donor_tyre_age_gap_laps)}</strong>
               </div>
               <div className="apex-well p-2">
-                <span className="apex-label block">Fuel Lap Gap</span>
-                <strong className="text-[#EDF2F7] block mt-1">{signedLaps(match.donor_fuel_lap_gap)}</strong>
+                <MetricLabel
+                  label="Fuel Lap Gap"
+                  tip="Race lap difference between donor and baseline — proxy for residual fuel mass (~0.03s/lap effect)."
+                />
+                <strong className="text-[#FAFAFA] block mt-1">{signedLaps(match.donor_fuel_lap_gap)}</strong>
               </div>
               <div className="apex-well p-2">
-                <span className="apex-label block">Baseline Traffic</span>
+                <MetricLabel
+                  label="Baseline Traffic"
+                  tip="Whether the baseline car was within dirty-air wake (<2.0s behind a car ahead; interval 0.0s leader = clear)."
+                />
                 <strong
                   className={`block mt-1 ${
                     match.baseline_in_traffic === true
-                      ? "text-[#F59E0B]"
+                      ? "text-[#F5C518]"
                       : match.baseline_in_traffic === false
-                        ? "text-[#10B981]"
-                        : "text-[#64748B]"
+                        ? "text-[#00D67D]"
+                        : "text-[#71717A]"
                   }`}
                 >
                   {trafficLabel(match.baseline_in_traffic)}
                 </strong>
               </div>
               <div className="apex-well p-2">
-                <span className="apex-label block">Donor Traffic</span>
+                <MetricLabel
+                  label="Donor Traffic"
+                  tip="Whether the selected best donor traversal experienced dirty-air traffic ahead."
+                />
                 <strong
                   className={`block mt-1 ${
                     match.donor_in_traffic === true
-                      ? "text-[#F59E0B]"
+                      ? "text-[#F5C518]"
                       : match.donor_in_traffic === false
-                        ? "text-[#10B981]"
-                        : "text-[#64748B]"
+                        ? "text-[#00D67D]"
+                        : "text-[#71717A]"
                   }`}
                 >
                   {trafficLabel(match.donor_in_traffic)}
                 </strong>
               </div>
               <div className="apex-well p-2 col-span-2">
-                <span className="apex-label block">Pool Cut-Point Jitter Range</span>
-                <strong className="text-[#CBD5E1] block mt-1">
+                <MetricLabel
+                  label="Pool Cut-Point Jitter Range"
+                  tip="Full sensitivity envelope when shifting window entry/exit cut points ±15 m across the entire donor pool."
+                />
+                <strong className="text-[#D4D4D8] block mt-1">
                   {poolJitter?.every(Number.isFinite)
                     ? `${signedSeconds(poolJitter[0])} → ${signedSeconds(poolJitter[1])}`
                     : range?.every(Number.isFinite)
@@ -536,12 +609,12 @@ export function CornerWhatIf({
           {/* Optional expandable matched donor pool */}
           {result.donor_pool && result.donor_pool.length > 0 && (
             <details className="text-xs">
-              <summary className="cursor-pointer font-mono-num text-[11px] text-[#8EE2D8] hover:underline select-none">
+              <summary className="cursor-pointer font-mono-num text-[11px] text-[#E10600] hover:underline select-none">
                 Inspect {result.donor_pool.length} matched donor laps
               </summary>
               <div className="mt-2 max-h-48 overflow-auto apex-scrollbar apex-well">
                 <table className="w-full text-[11px] font-mono-num border-collapse">
-                  <thead className="sticky top-0 bg-[#080A0D] text-[10px] text-[#64748B] uppercase border-b border-[#1E2631]">
+                  <thead className="sticky top-0 bg-[#09090B] text-[10px] text-[#71717A] uppercase border-b border-[#26262E]">
                     <tr>
                       <th className="px-2.5 py-1.5 text-left">Lap</th>
                       <th className="px-2 py-1.5 text-right">Delta</th>
@@ -552,30 +625,30 @@ export function CornerWhatIf({
                       <th className="px-2.5 py-1.5 text-right">Max V-err</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#1E2631]/60">
+                  <tbody className="divide-y divide-[#26262E]">
                     {result.donor_pool.map((row) => (
                       <tr
                         key={row.lap_number}
-                        className={row.selected ? "bg-[#00D2BE]/10" : "hover:bg-[#141920]"}
+                        className={row.selected ? "bg-[#00D67D]/10" : "hover:bg-[#1A1A20]"}
                       >
-                        <td className="px-2.5 py-1 text-[#EDF2F7]">
+                        <td className="px-2.5 py-1 text-[#FAFAFA]">
                           L{row.lap_number}
-                          {row.selected && <span className="ml-1 text-[9px] text-[#00D2BE]">BEST</span>}
+                          {row.selected && <span className="ml-1 text-[9px] text-[#00D67D]">BEST</span>}
                         </td>
                         <td
                           className={`px-2 py-1 text-right font-semibold ${
-                            row.delta_s < 0 ? "text-[#00D2BE]" : "text-[#F87171]"
+                            row.delta_s < 0 ? "text-[#00D67D]" : "text-[#FF3333]"
                           }`}
                         >
                           {signedSeconds(row.delta_s)}
                         </td>
                         <td className="px-2 py-1">
-                          {row.compound ? <TyrePill compound={row.compound} /> : <span className="text-[#64748B]">—</span>}
+                          {row.compound ? <TyrePill compound={row.compound} /> : <span className="text-[#71717A]">—</span>}
                         </td>
-                        <td className="px-2 py-1 text-right text-[#94A3B8]">{signedLaps(row.tyre_age_gap_laps)}</td>
-                        <td className="px-2 py-1 text-right text-[#94A3B8]">{signedLaps(row.fuel_lap_gap)}</td>
-                        <td className="px-2 py-1 text-center text-[#94A3B8]">{trafficLabel(row.in_traffic)}</td>
-                        <td className="px-2.5 py-1 text-right text-[#94A3B8]">
+                        <td className="px-2 py-1 text-right text-[#A1A1AA]">{signedLaps(row.tyre_age_gap_laps)}</td>
+                        <td className="px-2 py-1 text-right text-[#A1A1AA]">{signedLaps(row.fuel_lap_gap)}</td>
+                        <td className="px-2 py-1 text-center text-[#A1A1AA]">{trafficLabel(row.in_traffic)}</td>
+                        <td className="px-2.5 py-1 text-right text-[#A1A1AA]">
                           {row.max_abs_boundary_speed_mismatch_kmh.toFixed(1)} km/h
                         </td>
                       </tr>
@@ -588,7 +661,7 @@ export function CornerWhatIf({
         </div>
       )}
 
-      <details className="apex-evidence-note border-t border-[#1E2631]/70">
+      <details className="apex-evidence-note border-t border-[#26262E]">
         <summary className="cursor-pointer select-none">Method and limits</summary>
         <p className="mt-1.5">
           Matches entry and exit speeds at the ends of a bounded ~240 m window. It is a sensitivity envelope, not a
@@ -596,7 +669,7 @@ export function CornerWhatIf({
           driver could repeat it.
         </p>
         {result?.fixed_assumptions?.length ? (
-          <ul className="list-disc pl-5 mt-1 space-y-0.5 text-[11px] text-[#94A3B8]">
+          <ul className="list-disc pl-5 mt-1 space-y-0.5 text-[11px] text-[#A1A1AA]">
             {result.fixed_assumptions.map((value) => (
               <li key={value}>{value}</li>
             ))}

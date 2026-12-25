@@ -3,13 +3,13 @@
 }
 
 .lpw-panel-enter {
-  animation: lpw-fade-slide 220ms var(--lpw-ease) both;
+  animation: lpw-fade-slide 280ms var(--lpw-ease) both;
 }
 
 @keyframes lpw-fade-slide {
   from {
     opacity: 0;
-    transform: translate3d(0, 5px, 0);
+    transform: translate3d(0, 8px, 0);
   }
   to {
     opacity: 1;
@@ -26,7 +26,7 @@
 }
 
 .lpw-live-dot--active {
-  background-color: #10b981;
+  background-color: #e10600;
 }
 
 .lpw-live-dot--active::after {
@@ -34,34 +34,34 @@
   position: absolute;
   inset: 0;
   border-radius: 9999px;
-  background-color: #10b981;
-  animation: lpw-live-ping 2.2s var(--lpw-ease) infinite;
+  background-color: #e10600;
+  animation: lpw-live-ping 2s var(--lpw-ease) infinite;
 }
 
 .lpw-live-dot--replay {
-  background-color: #00d2be;
+  background-color: #00d67d;
 }
 
 .lpw-live-dot--warn {
-  background-color: #f59e0b;
+  background-color: #f5c518;
 }
 
 .lpw-live-dot--down {
-  background-color: #ef4444;
+  background-color: #ff3333;
 }
 
 .lpw-live-dot--idle {
-  background-color: #64748b;
+  background-color: #71717a;
 }
 
 @keyframes lpw-live-ping {
   0% {
     transform: scale(1);
-    opacity: 0.72;
+    opacity: 0.78;
   }
   75%,
   100% {
-    transform: scale(2.5);
+    transform: scale(2.6);
     opacity: 0;
   }
 }
@@ -72,12 +72,12 @@
 }
 
 .lpw-row:hover {
-  background-color: #141920;
+  background-color: #1a1a20;
 }
 
 .lpw-row[data-selected="true"] {
-  background-color: rgba(0, 210, 190, 0.08);
-  box-shadow: inset 2px 0 0 #00d2be;
+  background-color: rgba(225, 6, 0, 0.08);
+  box-shadow: inset 2px 0 0 #e10600;
 }
 
 .lpw-btn {
@@ -93,8 +93,8 @@
   height: 5px;
   width: 100%;
   border-radius: 9999px;
-  background-color: #080a0d;
-  border: 1px solid #1e2631;
+  background-color: #09090b;
+  border: 1px solid #26262e;
   overflow: hidden;
 }
 

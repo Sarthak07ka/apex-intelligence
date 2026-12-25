@@ -129,8 +129,8 @@ export const CommandPalette: React.FC = () => {
         className="w-full max-w-xl apex-panel shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center gap-2 px-3 py-2.5 border-b border-[#1E2631]">
-          <Search className="w-4 h-4 text-[#00D2BE]" />
+        <div className="flex items-center gap-2 px-3 py-2.5 border-b border-[#26262E]">
+          <Search className="w-4 h-4 text-[#E10600]" />
           <input
             autoFocus
             aria-label="Search workspaces and races"
@@ -149,13 +149,13 @@ export const CommandPalette: React.FC = () => {
               }
             }}
             placeholder="Jump to workspace, Grand Prix, circuit, or live Pit Wall..."
-            className="flex-1 bg-transparent outline-none text-sm text-[#EDF2F7] placeholder:text-[#64748B]"
+            className="flex-1 bg-transparent outline-none text-sm text-[#FAFAFA] placeholder:text-[#71717A]"
           />
-          <button type="button" onClick={close} aria-label="Close command palette" className="text-[#64748B] hover:text-[#EDF2F7]">
+          <button type="button" onClick={close} aria-label="Close command palette" className="text-[#71717A] hover:text-[#FAFAFA]">
             <X className="w-4 h-4" />
           </button>
         </div>
-        <div role="listbox" aria-label="Matching workspaces and races" className="max-h-80 overflow-y-auto apex-scrollbar divide-y divide-[#1E2631]/60">
+        <div role="listbox" aria-label="Matching workspaces and races" className="max-h-80 overflow-y-auto apex-scrollbar divide-y divide-[#26262E]/60">
           {matches.map((item: any, idx) => (
             <button
               key={idx}
@@ -165,15 +165,15 @@ export const CommandPalette: React.FC = () => {
               onClick={() => pickItem(item)}
               onMouseEnter={() => setActiveIdx(idx)}
               className={`w-full flex items-center justify-between px-3.5 py-2 text-left transition-colors ${
-                idx === activeIdx ? "bg-[#141920]" : "hover:bg-[#141920]"
+                idx === activeIdx ? "bg-[#1A1A20]" : "hover:bg-[#1A1A20]"
               }`}
             >
-              <span className="text-xs font-medium text-[#EDF2F7]">{item.label}</span>
-              <span className="text-[10px] font-mono-num uppercase text-[#64748B]">{item.group}</span>
+              <span className="text-xs font-medium text-[#FAFAFA]">{item.label}</span>
+              <span className="text-[10px] font-mono-num uppercase text-[#71717A]">{item.group}</span>
             </button>
           ))}
           {matches.length === 0 && (
-            <div className="px-3.5 py-6 text-center text-xs text-[#64748B]">
+            <div className="px-3.5 py-6 text-center text-xs text-[#71717A]">
               No matching workspaces or races for &ldquo;{query}&rdquo;.
             </div>
           )}

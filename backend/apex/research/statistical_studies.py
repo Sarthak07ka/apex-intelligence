@@ -134,11 +134,15 @@ class ResearchPublicationEngine:
 
         sig = pval is not None and pval < 0.05 and n_f >= 10
         status = "VALIDATED" if sig else "INCONCLUSIVE_OR_NEGATIVE"
+        censored_label = ", ".join(
+            f"{int(v):,} { {'INTERRUPTED_PIT': 'pit-interrupted', 'RACE_END_OR_DNF': 'race-end/DNF'}.get(str(k), str(k).lower().replace('_', ' ')) }"
+            for k, v in censored_counts.items()
+        )
         summary = (
-            f"Across {len(enc_res)} resolved on-track battles ({n_censored} censored: {censored_counts}), "
+            f"Across {len(enc_res):,} resolved on-track battles ({n_censored:,} excluded: {censored_label}), "
             f"attackers with >=5 laps fresher tyres converted "
-            f"{r_f*100:.1f}% (n={n_f}, 95% CI [{ci_f[0]*100:.1f}%, {ci_f[1]*100:.1f}%]) vs "
-            f"{r_e*100:.1f}% on comparable-age tyres (n={n_e}, 95% CI [{ci_e[0]*100:.1f}%, {ci_e[1]*100:.1f}%]). "
+            f"{r_f*100:.1f}% (n={n_f:,}, 95% CI [{ci_f[0]*100:.1f}%, {ci_f[1]*100:.1f}%]) vs "
+            f"{r_e*100:.1f}% on comparable-age tyres (n={n_e:,}, 95% CI [{ci_e[0]*100:.1f}%, {ci_e[1]*100:.1f}%]). "
             f"Race-clustered permutation p={pval} (within-race mean lift {mean_race_lift or round((r_f-r_e)*100,1):+.1f} pp)."
         )
         return {
@@ -312,12 +316,16 @@ class ResearchPublicationEngine:
                 }
             )
         overall_rate = round(float(enc_res["defended"].mean()), 4)
+        censored_label = ", ".join(
+            f"{int(v):,} { {'INTERRUPTED_PIT': 'pit-interrupted', 'RACE_END_OR_DNF': 'race-end/DNF'}.get(str(k), str(k).lower().replace('_', ' ')) }"
+            for k, v in censored_counts.items()
+        )
         return {
             "finding_id": "RES-003",
             "title": "Driver Defensive Retention Under Competitive Encounters",
             "category": "DRIVERS",
             "question": "Which drivers retain position most reliably across sustained defensive encounters (<2.2s gap)?",
-            "executive_summary": f"Overall defensive retention across {len(enc_res)} resolved encounters ({n_censored} censored: {censored_counts}) is {overall_rate*100:.1f}%. Top defenders with >=4 encounters reach {top[0]['retention_rate']*100:.1f}% ({top[0]['driver']}) though small-sample Wilson intervals remain wide.",
+            "executive_summary": f"Overall defensive retention across {len(enc_res):,} resolved encounters ({n_censored:,} excluded: {censored_label}) is {overall_rate*100:.1f}%. Top defenders with >=4 encounters reach {top[0]['retention_rate']*100:.1f}% ({top[0]['driver']}) though small-sample Wilson intervals remain wide.",
             "methodology": "Encounter-level survival aggregation on resolved battles (CONVERTED_PASS vs SUCCESSFUL_DEFENCE; censored pit/race-end rows excluded from denominator and reported separately), ranked with Wilson 95% intervals.",
             "dataset_scope": f"{int(enc_res['season'].nunique())} seasons",
             "sample_size": int(len(enc_res)),

@@ -11,10 +11,12 @@ import React, {
 } from "react";
 import { RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
 import type { CircuitRecord } from "../types/apex";
-import { COMPOUND_COLORS } from "./StatusBadge";
+import { getCompoundColor, getTeamColor } from "../utils/teamColors";
+import { InfoTooltip } from "./InfoTooltip";
 
 export interface MapCarMarker {
   driver_code: string;
+  constructor_id?: string | null;
   x: number | null;
   y: number | null;
   position?: number | null;
@@ -50,6 +52,9 @@ interface CircuitMapCanvasProps {
   overtakeCountsByCorner?: Record<number, number | null> | null;
   showSpeedHeat?: boolean;
   showNetwork?: boolean;
+  showTracer?: boolean;
+  onToggleSpeedHeat?: () => void;
+  onToggleNetwork?: () => void;
   height?: number;
   /** Legacy CSS transition fallback (used only when tweenMs=0 and not driven imperatively). */
   carMotionMs?: number;
@@ -65,10 +70,10 @@ function rotatePoint(x: number, y: number, deg: number): [number, number] {
 }
 
 function speedToColor(spd: number): string {
-  if (spd < 110) return "#EF4444";
-  if (spd < 185) return "#F59E0B";
-  if (spd < 255) return "#00D2BE";
-  return "#38BDF8";
+  if (spd < 110) return "#FF3333";
+  if (spd < 185) return "#F5C518";
+  if (spd < 255) return "#00D67D";
+  return "#2D9CDB";
 }
 
 function prefersReducedMotion(): boolean {
@@ -81,26 +86,26 @@ function easeOutCubic(t: number): number {
   return 1 - inv * inv * inv;
 }
 
-/** Slate -> Amber -> Crimson corner overtake density scale. */
+/** Obsidian -> Amber -> Crimson corner overtake density scale. */
 function overtakeDensityColors(count: number | null | undefined, maxCount: number): {
   fill: string;
   stroke: string;
   text: string;
 } {
   if (count === null || count === undefined) {
-    return { fill: "#0E1217", stroke: "#334155", text: "#94A3B8" };
+    return { fill: "#0F0F12", stroke: "#3F3F46", text: "#A1A1AA" };
   }
   if (count <= 0) {
-    return { fill: "#131922", stroke: "#475569", text: "#CBD5E1" };
+    return { fill: "#141418", stroke: "#52525B", text: "#E4E4E7" };
   }
   const ratio = Math.min(1, count / Math.max(1, maxCount));
   if (ratio < 0.34) {
-    return { fill: "#2B2111", stroke: "#F59E0B", text: "#FDE68A" };
+    return { fill: "#2B240A", stroke: "#F5C518", text: "#FEF08A" };
   }
   if (ratio < 0.7) {
-    return { fill: "#3B1B12", stroke: "#F97316", text: "#FFEDD5" };
+    return { fill: "#381812", stroke: "#F97316", text: "#FFEDD5" };
   }
-  return { fill: "#451218", stroke: "#EF4444", text: "#FEE2E2" };
+  return { fill: "#3F0A0A", stroke: "#E10600", text: "#FEE2E2" };
 }
 
 const TrackLayer = React.memo(function TrackLayer({
@@ -127,13 +132,14 @@ const TrackLayer = React.memo(function TrackLayer({
   const scale = Math.sqrt(zoom);
   return (
     <g fill="none" strokeLinecap="round" strokeLinejoin="round">
-      <polyline points={polyline} stroke="#1B232E" strokeWidth={10.5 / scale} />
+      <polyline points={polyline} stroke="#1F1F26" strokeWidth={11.5 / scale} />
+      <polyline points={polyline} stroke="#09090B" strokeWidth={7.5 / scale} />
       {showHeat ? (
         heatPaths.map(([color, path]) => (
-          <path key={color} d={path} stroke={color} strokeWidth={3.1 / scale} strokeOpacity={0.92} />
+          <path key={color} d={path} stroke={color} strokeWidth={3.1 / scale} strokeOpacity={0.94} />
         ))
       ) : (
-        <polyline points={polyline} stroke="#475569" strokeWidth={3.1 / scale} />
+        <polyline points={polyline} stroke="#52525B" strokeWidth={3.1 / scale} />
       )}
     </g>
   );
@@ -174,9 +180,8 @@ const CarMarker = React.memo(function CarMarker({
   }, [x, y]);
 
   const scale = Math.sqrt(zoom);
-  const color = highlighted
-    ? "#00D2BE"
-    : COMPOUND_COLORS[(car.compound || "UNKNOWN").toUpperCase()] || "#00D2BE";
+  const teamColor = getTeamColor(car.constructor_id, car.driver_code);
+  const compoundRing = car.compound ? getCompoundColor(car.compound) : "#09090B";
   const shouldAnimateCss =
     !useImperative && motionMs > 0 && Number.isFinite(distance) && distance <= teleportThreshold;
 
@@ -198,27 +203,40 @@ const CarMarker = React.memo(function CarMarker({
     >
       {highlighted && (
         <circle
-          r={11.5 / scale}
+          r={12.5 / scale}
           fill="none"
-          stroke="#00D2BE"
-          strokeWidth={1.3 / scale}
-          strokeOpacity={0.55}
+          stroke="#E10600"
+          strokeWidth={1.6 / scale}
+          strokeOpacity={0.85}
+          className="apex-corner-pulse-ring"
         />
       )}
       <circle
-        r={(highlighted ? 7.5 : 5.4) / scale}
-        fill={color}
-        stroke="#080A0D"
-        strokeWidth={1.5 / scale}
+        r={(highlighted ? 7.8 : 5.8) / scale}
+        fill={teamColor}
+        stroke={highlighted ? "#FAFAFA" : compoundRing}
+        strokeWidth={(highlighted ? 2.0 : 1.5) / scale}
         strokeDasharray={car.provenance === "interpolated" ? "2 1.5" : undefined}
       />
+      <rect
+        x={7.2 / scale}
+        y={-5.4 / scale}
+        width={25 / scale}
+        height={10.5 / scale}
+        rx={2 / scale}
+        fill="#09090B"
+        fillOpacity={highlighted ? 0.96 : 0.78}
+        stroke={highlighted ? teamColor : "#26262E"}
+        strokeWidth={0.75 / scale}
+      />
       <text
-        x={8.2 / scale}
-        y={3 / scale}
-        fontSize={8.5 / scale}
+        x={19.7 / scale}
+        y={2.9 / scale}
+        textAnchor="middle"
+        fontSize={7.8 / scale}
         fontWeight={highlighted ? 700 : 600}
         fontFamily="JetBrains Mono Variable, JetBrains Mono, monospace"
-        fill={highlighted ? "#00D2BE" : "#EDF2F7"}
+        fill={highlighted ? "#FAFAFA" : "#E4E4E7"}
       >
         {car.driver_code}
       </text>
@@ -249,6 +267,9 @@ export const CircuitMapCanvas = forwardRef<CircuitMapCanvasHandle, CircuitMapCan
       overtakeCountsByCorner = null,
       showSpeedHeat = true,
       showNetwork = true,
+      showTracer = true,
+      onToggleSpeedHeat,
+      onToggleNetwork,
       height = 420,
       carMotionMs = 155,
       tweenMs = 0,
@@ -257,14 +278,24 @@ export const CircuitMapCanvas = forwardRef<CircuitMapCanvasHandle, CircuitMapCan
   ) {
     const [zoom, setZoom] = useState(1);
     const [pan, setPan] = useState({ x: 0, y: 0 });
+    const [localHoverCorner, setLocalHoverCorner] = useState<number | null>(null);
     const svgRef = useRef<SVGSVGElement | null>(null);
     const markerId = `apexArrow-${useId().replace(/:/g, "")}`;
+    const tracerGlowId = `apexTracerGlow-${useId().replace(/:/g, "")}`;
     const panRafRef = useRef<number | null>(null);
     const carNodesRef = useRef<Map<string, SVGGElement>>(new Map());
     const tweenStatesRef = useRef<Map<string, TweenState>>(new Map());
     const imperativeCoordsRef = useRef<Map<string, { x: number; y: number }>>(new Map());
     const tweenRafRef = useRef<number | null>(null);
     const imperativeActiveRef = useRef(false);
+    const tracerSplineRef = useRef<SVGPathElement | null>(null);
+    const tracerTrailRef = useRef<SVGPathElement | null>(null);
+    const tracerHaloRef = useRef<SVGPathElement | null>(null);
+    const tracerDotRef = useRef<SVGCircleElement | null>(null);
+    const tracerDotHaloRef = useRef<SVGCircleElement | null>(null);
+    const tracerRafRef = useRef<number | null>(null);
+    const zoomRef = useRef(zoom);
+    zoomRef.current = zoom;
 
     const dragRef = useRef<{
       active: boolean;
@@ -523,8 +554,106 @@ export const CircuitMapCanvas = forwardRef<CircuitMapCanvasHandle, CircuitMapCan
       return cancelTween;
     }, [cars, proj, tweenMs, cancelTween]);
 
+    // Precompute closed SVG spline path for the 60fps imperative racing-line tracer comet
+    const closedSplineD = useMemo(() => {
+      if (!proj || proj.trackPts.length < 3) return "";
+      const pts = proj.trackPts;
+      return (
+        pts
+          .map((p, idx) => `${idx === 0 ? "M" : "L"}${p.sx.toFixed(1)},${p.sy.toFixed(1)}`)
+          .join(" ") + " Z"
+      );
+    }, [proj]);
+
+    const hasActiveCars = useMemo(
+      () => cars.some((c) => c.x != null && c.y != null && Number.isFinite(c.x) && Number.isFinite(c.y)),
+      [cars]
+    );
+    const hasActiveCarsRef = useRef(hasActiveCars);
+    hasActiveCarsRef.current = hasActiveCars;
+
+    // 60fps imperative racing-line tracer comet — ZERO React re-renders, disabled under prefers-reduced-motion
+    useEffect(() => {
+      if (!showTracer || !closedSplineD) return;
+      if (prefersReducedMotion()) return;
+      const spline = tracerSplineRef.current;
+      if (!spline) return;
+
+      let totalLen = 0;
+      try {
+        totalLen = spline.getTotalLength();
+      } catch {
+        return;
+      }
+      if (!Number.isFinite(totalLen) || totalLen < 10) return;
+
+      const trailLen = totalLen * 0.085;
+      const haloLen = totalLen * 0.14;
+      const trailGap = Math.max(1, totalLen - trailLen);
+      const haloGap = Math.max(1, totalLen - haloLen);
+      const lapDurationMs = 10500;
+      const startTime = performance.now();
+
+      if (tracerTrailRef.current) {
+        tracerTrailRef.current.setAttribute("stroke-dasharray", `${trailLen.toFixed(1)} ${trailGap.toFixed(1)}`);
+      }
+      if (tracerHaloRef.current) {
+        tracerHaloRef.current.setAttribute("stroke-dasharray", `${haloLen.toFixed(1)} ${haloGap.toFixed(1)}`);
+      }
+
+      const tick = (now: number) => {
+        const t = ((now - startTime) % lapDurationMs) / lapDurationMs;
+        const headLen = totalLen * t;
+        const scale = Math.sqrt(Math.max(0.5, zoomRef.current));
+        const subtle = hasActiveCarsRef.current;
+
+        const trail = tracerTrailRef.current;
+        const halo = tracerHaloRef.current;
+        const dot = tracerDotRef.current;
+        const dotHalo = tracerDotHaloRef.current;
+
+        if (trail) {
+          trail.setAttribute("stroke-dashoffset", `${(trailLen - headLen).toFixed(1)}`);
+          trail.setAttribute("stroke-width", `${(subtle ? 2.6 : 3.8) / scale}`);
+          trail.setAttribute("stroke-opacity", subtle ? "0.24" : "0.95");
+        }
+        if (halo) {
+          halo.setAttribute("stroke-dashoffset", `${(haloLen - headLen).toFixed(1)}`);
+          halo.setAttribute("stroke-width", `${(subtle ? 6.5 : 10.5) / scale}`);
+          halo.setAttribute("stroke-opacity", subtle ? "0.08" : "0.28");
+        }
+        try {
+          const pt = spline.getPointAtLength(headLen);
+          if (dot) {
+            dot.setAttribute("cx", pt.x.toFixed(2));
+            dot.setAttribute("cy", pt.y.toFixed(2));
+            dot.setAttribute("r", `${(subtle ? 2.8 : 4.2) / scale}`);
+            dot.setAttribute("fill-opacity", subtle ? "0.32" : "1");
+          }
+          if (dotHalo) {
+            dotHalo.setAttribute("cx", pt.x.toFixed(2));
+            dotHalo.setAttribute("cy", pt.y.toFixed(2));
+            dotHalo.setAttribute("r", `${(subtle ? 6 : 10.5) / scale}`);
+            dotHalo.setAttribute("fill-opacity", subtle ? "0.1" : "0.32");
+          }
+        } catch {
+          // Ignore transient SVG geometry errors
+        }
+
+        tracerRafRef.current = window.requestAnimationFrame(tick);
+      };
+
+      tracerRafRef.current = window.requestAnimationFrame(tick);
+      return () => {
+        if (tracerRafRef.current !== null) {
+          window.cancelAnimationFrame(tracerRafRef.current);
+          tracerRafRef.current = null;
+        }
+      };
+    }, [showTracer, closedSplineD]);
+
     // Precompute track-progress highlight segment around selected or hovered corner
-    const focusCornerNum = hoveredCorner ?? selectedCorner ?? null;
+    const focusCornerNum = hoveredCorner ?? localHoverCorner ?? selectedCorner ?? null;
     const focusHighlightPath = useMemo(() => {
       if (!proj || focusCornerNum == null) return null;
       const corner = proj.cornersSvg.find((c) => c.number === focusCornerNum);
@@ -567,9 +696,9 @@ export const CircuitMapCanvas = forwardRef<CircuitMapCanvasHandle, CircuitMapCan
       return (
         <div
           style={{ height }}
-          className="apex-well flex flex-col items-center justify-center text-center p-6 text-[#94A3B8]"
+          className="bg-[#09090B] border border-[#26262E] rounded flex flex-col items-center justify-center text-center p-6 text-[#A1A1AA]"
         >
-          <div className="text-xs font-mono-num uppercase tracking-wider text-[#64748B] mb-1">
+          <div className="text-xs font-mono-num uppercase tracking-wider text-[#71717A] mb-1">
             Circuit Geometry Unavailable
           </div>
           <div className="text-xs max-w-sm">
@@ -582,86 +711,171 @@ export const CircuitMapCanvas = forwardRef<CircuitMapCanvasHandle, CircuitMapCan
 
     const cornerLookup = new Map(proj.cornersSvg.map((c) => [c.number, c]));
     const useImperativeCars = tweenMs > 0 || carMotionMs === 0;
+    const hoveredCornerObj =
+      localHoverCorner != null ? cornerLookup.get(localHoverCorner) ?? null : null;
 
     return (
-      <div className="relative apex-well overflow-hidden select-none" style={{ height }}>
-        {/* Provenance & Controls Overlay */}
+      <div
+        className="relative bg-[#09090B] border border-[#26262E] rounded overflow-hidden select-none"
+        style={{ height }}
+      >
+        {/* Provenance & Metadata Overlay */}
         <div className="absolute top-2.5 left-3 z-10 flex items-center gap-2 pointer-events-none">
-          <span className="px-2 py-0.5 rounded bg-[#080A0D]/88 border border-[#1E2631] text-[10px] font-mono-num text-[#94A3B8]">
-            {circuit.circuit_name} ·{" "}
+          <span className="px-2 py-0.5 rounded bg-[#0F0F12]/92 border border-[#26262E] text-[10px] font-mono-num text-[#A1A1AA]">
+            <strong className="text-[#FAFAFA] font-semibold">{circuit.circuit_name}</strong> ·{" "}
             {circuit.length_m != null && Number.isFinite(circuit.length_m)
               ? `${(circuit.length_m / 1000).toFixed(3)} km`
               : "Length N/A"}{" "}
             · {circuit.overtaking_assistance_type}
           </span>
           {circuit.registration_uncertainty_m && (
-            <span className="px-2 py-0.5 rounded bg-[#080A0D]/88 border border-[#1E2631] text-[10px] font-mono-num text-[#64748B]">
+            <span className="px-2 py-0.5 rounded bg-[#0F0F12]/92 border border-[#26262E] text-[10px] font-mono-num text-[#71717A]">
               ±{circuit.registration_uncertainty_m}m reg
             </span>
           )}
         </div>
 
+        {/* Interactive Toolbar with Glow & Tooltips */}
         <div className="absolute top-2.5 right-3 z-10 flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => setZoom((z) => Math.min(4, z * 1.25))}
-            aria-label="Zoom in circuit map"
-            className="p-1.5 rounded bg-[#0E1217]/90 border border-[#1E2631] text-[#94A3B8] hover:text-[#EDF2F7] hover:border-[#2C3746] transition-colors"
-          >
-            <ZoomIn className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setZoom((z) => Math.max(0.75, z * 0.8))}
-            aria-label="Zoom out circuit map"
-            className="p-1.5 rounded bg-[#0E1217]/90 border border-[#1E2631] text-[#94A3B8] hover:text-[#EDF2F7] hover:border-[#2C3746] transition-colors"
-          >
-            <ZoomOut className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setZoom(1);
-              setPan({ x: 0, y: 0 });
-            }}
-            aria-label="Reset circuit map view"
-            className="p-1.5 rounded bg-[#0E1217]/90 border border-[#1E2631] text-[#94A3B8] hover:text-[#EDF2F7] hover:border-[#2C3746] transition-colors"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-          </button>
+          {onToggleSpeedHeat && (
+            <InfoTooltip
+              title="Speed Heatmap"
+              content="Color-code the circuit spline by reference lap speed: red braking zones (<110 km/h) up to blue high-speed straights (255+ km/h)."
+              side="bottom"
+            >
+              <button
+                type="button"
+                onClick={onToggleSpeedHeat}
+                aria-pressed={showSpeedHeat}
+                className={`px-2 py-1 rounded border text-[10px] font-mono-num uppercase tracking-wider transition-all duration-150 ${
+                  showSpeedHeat
+                    ? "bg-[#E10600]/15 border-[#E10600]/60 text-[#FAFAFA] shadow-[0_0_12px_rgba(225,6,0,0.22)]"
+                    : "bg-[#0F0F12]/92 border-[#26262E] text-[#A1A1AA] hover:text-[#FAFAFA] hover:border-[#3F3F46]"
+                }`}
+              >
+                Heat
+              </button>
+            </InfoTooltip>
+          )}
+          {onToggleNetwork && (
+            <InfoTooltip
+              title="Opportunity Network"
+              content="Show curved arrows linking setup corners (where drivers close the gap) to conversion corners (where the pass is completed)."
+              side="bottom"
+            >
+              <button
+                type="button"
+                onClick={onToggleNetwork}
+                aria-pressed={showNetwork}
+                className={`px-2 py-1 rounded border text-[10px] font-mono-num uppercase tracking-wider transition-all duration-150 ${
+                  showNetwork
+                    ? "bg-[#00D67D]/15 border-[#00D67D]/55 text-[#00D67D] shadow-[0_0_12px_rgba(0,214,125,0.2)]"
+                    : "bg-[#0F0F12]/92 border-[#26262E] text-[#A1A1AA] hover:text-[#FAFAFA] hover:border-[#3F3F46]"
+                }`}
+              >
+                Net
+              </button>
+            </InfoTooltip>
+          )}
+          <InfoTooltip title="Zoom In" content="Magnify track layout (or Ctrl/⌘ + scroll)." side="bottom">
+            <button
+              type="button"
+              onClick={() => setZoom((z) => Math.min(4, z * 1.25))}
+              aria-label="Zoom in circuit map"
+              className="p-1.5 rounded bg-[#0F0F12]/92 border border-[#26262E] text-[#A1A1AA] hover:text-[#FAFAFA] hover:border-[#E10600]/60 hover:shadow-[0_0_12px_rgba(225,6,0,0.2)] transition-all duration-150"
+            >
+              <ZoomIn className="w-3.5 h-3.5" />
+            </button>
+          </InfoTooltip>
+          <InfoTooltip title="Zoom Out" content="Shrink track layout back toward full view." side="bottom">
+            <button
+              type="button"
+              onClick={() => setZoom((z) => Math.max(0.75, z * 0.8))}
+              aria-label="Zoom out circuit map"
+              className="p-1.5 rounded bg-[#0F0F12]/92 border border-[#26262E] text-[#A1A1AA] hover:text-[#FAFAFA] hover:border-[#E10600]/60 hover:shadow-[0_0_12px_rgba(225,6,0,0.2)] transition-all duration-150"
+            >
+              <ZoomOut className="w-3.5 h-3.5" />
+            </button>
+          </InfoTooltip>
+          <InfoTooltip title="Reset View" content="Center circuit map and reset zoom to 100%." side="bottom">
+            <button
+              type="button"
+              onClick={() => {
+                setZoom(1);
+                setPan({ x: 0, y: 0 });
+              }}
+              aria-label="Reset circuit map view"
+              className="p-1.5 rounded bg-[#0F0F12]/92 border border-[#26262E] text-[#A1A1AA] hover:text-[#FAFAFA] hover:border-[#E10600]/60 hover:shadow-[0_0_12px_rgba(225,6,0,0.2)] transition-all duration-150"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+            </button>
+          </InfoTooltip>
         </div>
 
+        {/* Bottom Legend with Interactive Tooltips */}
         <div className="absolute bottom-2.5 left-3 right-3 z-10 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
           {showSpeedHeat ? (
-            <div className="flex items-center gap-2 px-2 py-1 rounded bg-[#080A0D]/88 border border-[#1E2631] text-[10px] font-mono-num text-[#94A3B8]">
-              <span className="flex items-center gap-1">
-                <span className="w-2 h-1.5 bg-[#EF4444] inline-block rounded-[1px]" /> &lt;110
-              </span>
-              <span className="flex items-center gap-1">
-                <span className="w-2 h-1.5 bg-[#F59E0B] inline-block rounded-[1px]" /> 110–185
-              </span>
-              <span className="flex items-center gap-1">
-                <span className="w-2 h-1.5 bg-[#00D2BE] inline-block rounded-[1px]" /> 185–255
-              </span>
-              <span className="flex items-center gap-1">
-                <span className="w-2 h-1.5 bg-[#38BDF8] inline-block rounded-[1px]" /> 255+ km/h
-              </span>
+            <div className="pointer-events-auto flex items-center gap-2.5 px-2.5 py-1 rounded bg-[#0F0F12]/92 border border-[#26262E] text-[10px] font-mono-num text-[#A1A1AA]">
+              <InfoTooltip
+                title="Slow / Braking (<110 km/h)"
+                content="Heavy braking zones, hairpins, and tight chicanes where mechanical grip and late braking dominate."
+                side="top"
+              >
+                <span className="flex items-center gap-1 cursor-help hover:text-[#FAFAFA] transition-colors">
+                  <span className="w-2 h-1.5 bg-[#FF3333] inline-block rounded-[1px]" /> &lt;110
+                </span>
+              </InfoTooltip>
+              <InfoTooltip
+                title="Medium Speed (110–185 km/h)"
+                content="Technical corners requiring balanced front-end rotation and early traction out of the apex."
+                side="top"
+              >
+                <span className="flex items-center gap-1 cursor-help hover:text-[#FAFAFA] transition-colors">
+                  <span className="w-2 h-1.5 bg-[#F5C518] inline-block rounded-[1px]" /> 110–185
+                </span>
+              </InfoTooltip>
+              <InfoTooltip
+                title="Fast Corners (185–255 km/h)"
+                content="High-downforce sweepers and fast acceleration zones where aero stability counts."
+                side="top"
+              >
+                <span className="flex items-center gap-1 cursor-help hover:text-[#FAFAFA] transition-colors">
+                  <span className="w-2 h-1.5 bg-[#00D67D] inline-block rounded-[1px]" /> 185–255
+                </span>
+              </InfoTooltip>
+              <InfoTooltip
+                title="Full Throttle (255+ km/h)"
+                content="High-speed straights, DRS/active-aero zones, and flat-out kinks."
+                side="top"
+              >
+                <span className="flex items-center gap-1 cursor-help hover:text-[#FAFAFA] transition-colors">
+                  <span className="w-2 h-1.5 bg-[#2D9CDB] inline-block rounded-[1px]" /> 255+ km/h
+                </span>
+              </InfoTooltip>
             </div>
           ) : (
             <span />
           )}
 
           {hasCornerHeat && (
-            <div className="flex items-center gap-2 px-2 py-1 rounded bg-[#080A0D]/88 border border-[#1E2631] text-[10px] font-mono-num text-[#94A3B8]">
-              <span className="text-[#64748B] uppercase tracking-wider">Passes</span>
+            <div className="pointer-events-auto flex items-center gap-2 px-2.5 py-1 rounded bg-[#0F0F12]/92 border border-[#26262E] text-[10px] font-mono-num text-[#A1A1AA]">
+              <InfoTooltip
+                title="Corner Pass Density"
+                content="Total genuine on-track overtakes attributed within 260m of each registered corner apex in the selected sample."
+                side="top"
+              >
+                <span className="text-[#71717A] uppercase tracking-wider cursor-help hover:text-[#FAFAFA]">
+                  Passes
+                </span>
+              </InfoTooltip>
               <span className="flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-[#131922] border border-[#475569]" /> 0
+                <span className="w-2 h-2 rounded-full bg-[#141418] border border-[#52525B]" /> 0
               </span>
               <span className="flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-[#2B2111] border border-[#F59E0B]" /> Low
+                <span className="w-2 h-2 rounded-full bg-[#2B240A] border border-[#F5C518]" /> Low
               </span>
               <span className="flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-[#451218] border border-[#EF4444]" />{" "}
+                <span className="w-2 h-2 rounded-full bg-[#3F0A0A] border border-[#E10600]" />{" "}
                 {maxOvertakeCount > 0 ? maxOvertakeCount : "Peak"}
               </span>
             </div>
@@ -733,28 +947,73 @@ export const CircuitMapCanvas = forwardRef<CircuitMapCanvasHandle, CircuitMapCan
         >
           <defs>
             <marker id={markerId} markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
-              <path d="M0,0 L6,3 L0,6 Z" fill="#10B981" opacity="0.85" />
+              <path d="M0,0 L6,3 L0,6 Z" fill="#00D67D" opacity="0.88" />
             </marker>
+            <filter id={tracerGlowId} x="-40%" y="-40%" width="180%" height="180%">
+              <feGaussianBlur stdDeviation="3.2" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
           </defs>
           <g
             transform={`translate(${pan.x}, ${pan.y}) translate(${proj.vbW / 2}, ${proj.vbH / 2}) scale(${zoom}) translate(${-proj.vbW / 2}, ${-proj.vbH / 2})`}
           >
             <TrackLayer points={proj.trackPts} zoom={zoom} showHeat={showSpeedHeat} />
 
+            {/* Continuous 60fps imperative racing-line tracer comet */}
+            {showTracer && closedSplineD && (
+              <g pointerEvents="none" fill="none" strokeLinecap="round" strokeLinejoin="round">
+                <path ref={tracerSplineRef} d={closedSplineD} stroke="none" />
+                <path
+                  ref={tracerHaloRef}
+                  d={closedSplineD}
+                  stroke="#E10600"
+                  strokeWidth={10.5 / Math.sqrt(zoom)}
+                  strokeOpacity={0.28}
+                  filter={`url(#${tracerGlowId})`}
+                />
+                <path
+                  ref={tracerTrailRef}
+                  d={closedSplineD}
+                  stroke="#FF3333"
+                  strokeWidth={3.8 / Math.sqrt(zoom)}
+                  strokeOpacity={0.95}
+                />
+                <circle
+                  ref={tracerDotHaloRef}
+                  cx={proj.trackPts[0]?.sx ?? 0}
+                  cy={proj.trackPts[0]?.sy ?? 0}
+                  r={10.5 / Math.sqrt(zoom)}
+                  fill="#E10600"
+                  fillOpacity={0.32}
+                />
+                <circle
+                  ref={tracerDotRef}
+                  cx={proj.trackPts[0]?.sx ?? 0}
+                  cy={proj.trackPts[0]?.sy ?? 0}
+                  r={4.2 / Math.sqrt(zoom)}
+                  fill="#FAFAFA"
+                  fillOpacity={1}
+                />
+              </g>
+            )}
+
             {/* Subtle Track-Progress Highlight Around Selected / Hovered Corner */}
             {focusHighlightPath && (
               <g fill="none" strokeLinecap="round" strokeLinejoin="round" pointerEvents="none">
                 <polyline
                   points={focusHighlightPath}
-                  stroke="#00D2BE"
+                  stroke="#E10600"
                   strokeWidth={13 / Math.sqrt(zoom)}
-                  strokeOpacity={0.18}
+                  strokeOpacity={0.2}
                 />
                 <polyline
                   points={focusHighlightPath}
-                  stroke="#00D2BE"
-                  strokeWidth={4.4 / Math.sqrt(zoom)}
-                  strokeOpacity={0.85}
+                  stroke="#FAFAFA"
+                  strokeWidth={3.8 / Math.sqrt(zoom)}
+                  strokeOpacity={0.9}
                 />
               </g>
             )}
@@ -772,32 +1031,32 @@ export const CircuitMapCanvas = forwardRef<CircuitMapCanvasHandle, CircuitMapCan
                     key={`${e.origin_corner}-${e.conversion_corner}-${i}`}
                     d={`M ${orig.sx} ${orig.sy} Q ${mx} ${my} ${conv.sx} ${conv.sy}`}
                     fill="none"
-                    stroke="#10B981"
+                    stroke="#00D67D"
                     strokeWidth={1.6 / Math.sqrt(zoom)}
                     strokeDasharray="4 3"
-                    opacity={0.72}
+                    opacity={0.78}
                     markerEnd={`url(#${markerId})`}
                   />
                 );
               })}
 
-            {/* Clickable Corner Nodes */}
+            {/* Clickable Corner Nodes with Animated Heat Ring Transitions */}
             {proj.cornersSvg.map((c) => {
               const isSel = selectedCorner === c.number;
-              const isHover = hoveredCorner === c.number;
+              const isHover = hoveredCorner === c.number || localHoverCorner === c.number;
               const count = overtakeCountsByCorner ? overtakeCountsByCorner[c.number] : undefined;
               const heatColors = hasCornerHeat ? overtakeDensityColors(count, maxOvertakeCount) : null;
-              const baseR = isSel ? 11.2 : isHover ? 10.2 : hasCornerHeat && (count ?? 0) > 0 ? 9.4 : 8.5;
+              const baseR = isSel ? 11.4 : isHover ? 10.4 : hasCornerHeat && (count ?? 0) > 0 ? 9.5 : 8.6;
               const r = baseR / Math.sqrt(zoom);
-              const fill = isSel ? "#00D2BE" : heatColors ? heatColors.fill : "#0E1217";
+              const fill = isSel ? "#E10600" : heatColors ? heatColors.fill : "#141418";
               const stroke = isSel
-                ? "#EDF2F7"
+                ? "#FAFAFA"
                 : isHover
-                  ? "#00D2BE"
+                  ? "#E10600"
                   : heatColors
                     ? heatColors.stroke
-                    : "#38BDF8";
-              const textFill = isSel ? "#080A0D" : heatColors ? heatColors.text : "#EDF2F7";
+                    : "#52525B";
+              const textFill = isSel ? "#FAFAFA" : heatColors ? heatColors.text : "#FAFAFA";
               const passLabel =
                 count === null || count === undefined ? "" : ` (${count} ${count === 1 ? "pass" : "passes"})`;
 
@@ -809,6 +1068,8 @@ export const CircuitMapCanvas = forwardRef<CircuitMapCanvasHandle, CircuitMapCan
                   aria-label={`Inspect Turn ${c.number}${c.letter || ""}${passLabel}`}
                   aria-pressed={isSel}
                   className="cursor-pointer focus:outline-none apex-corner-node-hover"
+                  onMouseEnter={() => setLocalHoverCorner(c.number)}
+                  onMouseLeave={() => setLocalHoverCorner((prev) => (prev === c.number ? null : prev))}
                   onClick={(ev) => {
                     ev.stopPropagation();
                     onSelectCorner?.(c.number);
@@ -827,10 +1088,11 @@ export const CircuitMapCanvas = forwardRef<CircuitMapCanvasHandle, CircuitMapCan
                       cy={c.sy}
                       r={r}
                       fill="none"
-                      stroke={isSel ? "#00D2BE" : "#38BDF8"}
+                      stroke={isSel ? "#E10600" : "#FAFAFA"}
                       strokeWidth={1.6 / Math.sqrt(zoom)}
                       className={isSel ? "apex-corner-pulse-ring" : undefined}
-                      opacity={isSel ? 0.75 : 0.45}
+                      style={{ transition: "opacity 220ms ease, r 220ms ease" }}
+                      opacity={isSel ? 0.85 : 0.45}
                     />
                   )}
                   <circle
@@ -839,7 +1101,8 @@ export const CircuitMapCanvas = forwardRef<CircuitMapCanvasHandle, CircuitMapCan
                     r={r}
                     fill={fill}
                     stroke={stroke}
-                    strokeWidth={(isSel || isHover ? 1.8 : 1.4) / Math.sqrt(zoom)}
+                    strokeWidth={(isSel || isHover ? 1.9 : 1.4) / Math.sqrt(zoom)}
+                    style={{ transition: "fill 260ms ease, stroke 260ms ease, r 220ms ease" }}
                   />
                   <text
                     x={c.sx}
@@ -856,6 +1119,43 @@ export const CircuitMapCanvas = forwardRef<CircuitMapCanvasHandle, CircuitMapCan
                 </g>
               );
             })}
+
+            {/* Crisp SVG Hover Tooltip for Active Corner Node */}
+            {hoveredCornerObj && (() => {
+              const s = Math.sqrt(zoom);
+              const count = overtakeCountsByCorner ? overtakeCountsByCorner[hoveredCornerObj.number] : undefined;
+              const label = `T${hoveredCornerObj.number}${hoveredCornerObj.letter || ""}${
+                count != null ? ` · ${count} ${count === 1 ? "pass" : "passes"}` : ""
+              }`;
+              const w = Math.max(46, label.length * 5.8 + 14) / s;
+              const h = 18 / s;
+              return (
+                <g pointerEvents="none">
+                  <rect
+                    x={hoveredCornerObj.sx - w / 2}
+                    y={hoveredCornerObj.sy - 28 / s}
+                    width={w}
+                    height={h}
+                    rx={3 / s}
+                    fill="#0F0F12"
+                    fillOpacity={0.96}
+                    stroke="#E10600"
+                    strokeWidth={0.9 / s}
+                  />
+                  <text
+                    x={hoveredCornerObj.sx}
+                    y={hoveredCornerObj.sy - 16 / s}
+                    textAnchor="middle"
+                    fontSize={8.2 / s}
+                    fontWeight={600}
+                    fontFamily="JetBrains Mono Variable, JetBrains Mono, monospace"
+                    fill="#FAFAFA"
+                  >
+                    {label}
+                  </text>
+                </g>
+              );
+            })()}
 
             {/* Live / Replay Car Markers */}
             {cars.map((car) => {

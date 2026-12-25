@@ -37,12 +37,12 @@ class WorkspaceErrorBoundary extends React.Component<{ children: React.ReactNode
   render() {
     if (this.state.error) {
       return (
-        <div className="apex-panel p-6 border-[#EF4444]/40 space-y-2 text-xs">
-          <div className="font-mono-num text-[#F87171] font-semibold uppercase tracking-wider">Workspace Render Error</div>
-          <div className="text-[#CBD5E1]">{this.state.error.message || "An unexpected rendering error occurred."}</div>
+        <div className="apex-panel p-6 border-[#FF3333]/40 space-y-2 text-xs">
+          <div className="font-mono-num text-[#FF3333] font-semibold uppercase tracking-wider">Workspace Render Error</div>
+          <div className="text-[#E4E4E7]">{this.state.error.message || "An unexpected rendering error occurred."}</div>
           <button
             onClick={() => this.setState({ error: null })}
-            className="px-3 py-1 rounded bg-[#141920] border border-[#2C3746] hover:border-[#00D2BE] text-[#EDF2F7]"
+            className="px-3 py-1 rounded bg-[#141418] border border-[#26262E] hover:border-[#E10600] text-[#FAFAFA]"
           >
             Retry Workspace
           </button>

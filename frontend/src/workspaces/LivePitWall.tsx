@@ -15,8 +15,10 @@ import {
 } from "lucide-react";
 import { ApiError, apiGet, apiPost, getLiveWsUrl } from "../api/client";
 import { CircuitMapCanvas, type MapCarMarker } from "../components/CircuitMapCanvas";
+import { InfoTooltip, MetricLabel } from "../components/InfoTooltip";
 import { StatusBadge, TyrePill } from "../components/StatusBadge";
 import { useApex } from "../state/ApexContext";
+import { getTeamColor } from "../utils/teamColors";
 import "./LivePitWall.css";
 
 type WsStatus = "DISCONNECTED" | "RECONNECTING" | "CONNECTED" | "ERROR";
@@ -225,34 +227,48 @@ const TimingTowerPanel = memo<{
 }>(({ tower, selectedDriver, onSelectDriver, weather }) => {
   return (
     <div className="xl:col-span-6 apex-panel overflow-hidden lpw-panel-enter">
-      <div className="px-3.5 py-2.5 border-b border-[#1E2631] flex items-center justify-between gap-2">
+      <div className="px-3.5 py-2.5 border-b border-[#26262E] flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="apex-label text-[#EDF2F7]">TIMING TOWER</span>
-          <span className="text-[10px] font-mono-num text-[#64748B]">{tower.length} CARS</span>
+          <MetricLabel
+            label="TIMING TOWER"
+            tip="Live 1 Hz race order colored by constructor livery stripe. Click any driver row to inspect live speed, gear, throttle/brake, and causal track location."
+            className="text-[#FAFAFA]"
+          />
+          <span className="text-[10px] font-mono-num text-[#71717A]">{tower.length} CARS</span>
         </div>
-        <div className="flex items-center gap-3 text-[10px] font-mono-num text-[#94A3B8]">
+        <div className="flex items-center gap-3 text-[10px] font-mono-num text-[#A1A1AA]">
           {weather?.track_temp_c != null && <span>TRK {Number(weather.track_temp_c).toFixed(1)}°C</span>}
           {weather?.air_temp_c != null && <span>AIR {Number(weather.air_temp_c).toFixed(1)}°C</span>}
-          {weather?.rainfall === true && <span className="text-[#38BDF8] font-semibold">WET</span>}
+          {weather?.rainfall === true && <span className="text-[#2D9CDB] font-semibold">WET</span>}
         </div>
       </div>
 
       <div className="max-h-[470px] overflow-auto apex-scrollbar">
         <table className="w-full text-xs font-mono-num tabular border-collapse">
-          <thead className="sticky top-0 z-10 bg-[#080A0D] text-[10px] text-[#64748B] uppercase border-b border-[#1E2631]">
+          <thead className="sticky top-0 z-10 bg-[#09090B] text-[10px] text-[#71717A] uppercase border-b border-[#26262E]">
             <tr>
               <th className="px-2.5 py-1.5 text-left">P</th>
               <th className="px-2 py-1.5 text-left">Driver</th>
               <th className="px-2 py-1.5 text-right">Lap</th>
               <th className="px-2 py-1.5 text-right">Last</th>
-              <th className="px-2 py-1.5 text-right">Int</th>
-              <th className="px-2 py-1.5 text-left">Tyre</th>
-              <th className="px-2 py-1.5 text-right">Spd</th>
-              <th className="px-2 py-1.5 text-center">Gear</th>
-              <th className="px-2.5 py-1.5 text-right">Loc</th>
+              <th className="px-2 py-1.5 text-right">
+                <MetricLabel label="Int" tip="Interval behind the car immediately ahead on track." />
+              </th>
+              <th className="px-2 py-1.5 text-left">
+                <MetricLabel label="Tyre" tip="Current Pirelli tyre compound and stint age in laps." />
+              </th>
+              <th className="px-2 py-1.5 text-right">
+                <MetricLabel label="Spd" tip="Instantaneous car ground speed (km/h)." />
+              </th>
+              <th className="px-2 py-1.5 text-center">
+                <MetricLabel label="Gear" tip="Live gearbox selection (N, G1–G8)." />
+              </th>
+              <th className="px-2.5 py-1.5 text-right">
+                <MetricLabel label="Loc" tip="Matched corner & phase (e.g. T9 APEX) or XY track coordinates." />
+              </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#1E2631]/60">
+          <tbody className="divide-y divide-[#26262E]">
             {tower.map((d) => {
               const isLeader = d.position === 1;
               const lastLap = formatLapTimeMs(d.last_lap_ms);
@@ -261,6 +277,7 @@ const TimingTowerPanel = memo<{
               const gearLabel = formatGear(d.gear);
               const locLabel = formatLocation(d);
               const isSelected = selectedDriver === d.driver_code;
+              const stripe = getTeamColor(d.constructor_id, d.driver_code);
 
               return (
                 <tr
@@ -269,34 +286,37 @@ const TimingTowerPanel = memo<{
                   onClick={() => onSelectDriver(d.driver_code)}
                   className="lpw-row"
                 >
-                  <td className="px-2.5 py-1.5 text-[#94A3B8]">{d.position ?? "—"}</td>
-                  <td className="px-2 py-1.5">
+                  <td className="px-2.5 py-1.5 text-[#A1A1AA]">{d.position ?? "—"}</td>
+                  <td
+                    className="px-2 py-1.5"
+                    style={{ borderLeft: `3px solid ${stripe}` }}
+                  >
                     <div className="flex items-center gap-1.5">
-                      <span className="font-semibold text-[#EDF2F7]">{d.driver_code}</span>
+                      <span className="font-semibold text-[#FAFAFA]">{d.driver_code}</span>
                       {d.in_pit && (
-                        <span className="px-1 py-0.2 rounded bg-[#F59E0B]/15 border border-[#F59E0B]/40 text-[9px] text-[#F59E0B]">
+                        <span className="px-1 py-0.2 rounded bg-[#F5C518]/15 border border-[#F5C518]/40 text-[9px] text-[#F5C518]">
                           PIT
                         </span>
                       )}
                     </div>
                   </td>
-                  <td className="px-2 py-1.5 text-right text-[#94A3B8]">{d.lap_number ?? "—"}</td>
-                  <td className="px-2 py-1.5 text-right text-[#EDF2F7]">{lastLap ?? "—"}</td>
-                  <td className={`px-2 py-1.5 text-right ${isLeader ? "text-[#00D2BE]" : "text-[#94A3B8]"}`}>
+                  <td className="px-2 py-1.5 text-right text-[#A1A1AA]">{d.lap_number ?? "—"}</td>
+                  <td className="px-2 py-1.5 text-right text-[#FAFAFA]">{lastLap ?? "—"}</td>
+                  <td className={`px-2 py-1.5 text-right ${isLeader ? "text-[#C084FC] font-semibold" : "text-[#A1A1AA]"}`}>
                     {intLabel ?? "—"}
                   </td>
                   <td className="px-2 py-1.5">
                     <TyrePill compound={d.compound} age={d.tyre_life} />
                   </td>
-                  <td className="px-2 py-1.5 text-right text-[#00D2BE]">{spdLabel ?? "—"}</td>
-                  <td className="px-2 py-1.5 text-center text-[#EDF2F7]">{gearLabel ?? "—"}</td>
-                  <td className="px-2.5 py-1.5 text-right text-[#94A3B8]">{locLabel ?? "—"}</td>
+                  <td className="px-2 py-1.5 text-right text-[#00D67D]">{spdLabel ?? "—"}</td>
+                  <td className="px-2 py-1.5 text-center text-[#FAFAFA]">{gearLabel ?? "—"}</td>
+                  <td className="px-2.5 py-1.5 text-right text-[#A1A1AA]">{locLabel ?? "—"}</td>
                 </tr>
               );
             })}
             {tower.length === 0 && (
               <tr>
-                <td colSpan={9} className="px-4 py-8 text-center text-xs text-[#64748B]">
+                <td colSpan={9} className="px-4 py-8 text-center text-xs text-[#71717A]">
                   Awaiting timing tower events from stream...
                 </td>
               </tr>
@@ -317,38 +337,42 @@ const SelectedCarStrip = memo<{ car: TimingDriver | null }>(({ car }) => {
   const loc = formatLocation(car);
   const lastLap = formatLapTimeMs(car.last_lap_ms);
   const gap = formatGapSeconds(car.gap_to_leader_s, car.position === 1);
+  const stripe = getTeamColor(car.constructor_id, car.driver_code);
 
   return (
-    <div className="apex-panel p-3 lpw-panel-enter">
+    <div
+      className="apex-panel p-3 lpw-panel-enter"
+      style={{ borderLeft: `3px solid ${stripe}` }}
+    >
       <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
         <div className="flex items-center gap-2">
-          <Gauge className="w-3.5 h-3.5 text-[#00D2BE]" />
-          <span className="apex-label text-[#EDF2F7]">CAR TELEMETRY · {car.driver_code}</span>
+          <Gauge className="w-3.5 h-3.5 text-[#E10600]" />
+          <span className="apex-label text-[#FAFAFA]">CAR TELEMETRY · {car.driver_code}</span>
           {car.position != null && (
-            <span className="text-[11px] font-mono-num text-[#94A3B8]">P{car.position}</span>
+            <span className="text-[11px] font-mono-num text-[#A1A1AA]">P{car.position}</span>
           )}
           {car.provenance && <StatusBadge status={car.provenance} />}
         </div>
-        <div className="flex items-center gap-3 text-[11px] font-mono-num text-[#94A3B8]">
-          <span>Last: <strong className="text-[#EDF2F7]">{lastLap ?? "—"}</strong></span>
-          <span>Gap: <strong className="text-[#EDF2F7]">{gap ?? "—"}</strong></span>
+        <div className="flex items-center gap-3 text-[11px] font-mono-num text-[#A1A1AA]">
+          <span>Last: <strong className="text-[#FAFAFA]">{lastLap ?? "—"}</strong></span>
+          <span>Gap: <strong className="text-[#FAFAFA]">{gap ?? "—"}</strong></span>
         </div>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 font-mono-num text-xs">
         <div className="apex-well px-2.5 py-2">
-          <div className="text-[10px] text-[#64748B] uppercase">Speed</div>
-          <div className="text-sm font-semibold text-[#00D2BE] mt-0.5">{spd ? `${spd} km/h` : "—"}</div>
+          <MetricLabel label="Speed" tip="Live ground speed (km/h)." />
+          <div className="text-sm font-semibold text-[#00D67D] mt-0.5">{spd ? `${spd} km/h` : "—"}</div>
         </div>
         <div className="apex-well px-2.5 py-2">
-          <div className="text-[10px] text-[#64748B] uppercase">Gear</div>
-          <div className="text-sm font-semibold text-[#EDF2F7] mt-0.5">{gear ?? "—"}</div>
+          <MetricLabel label="Gear" tip="Current forward gear or Neutral." />
+          <div className="text-sm font-semibold text-[#FAFAFA] mt-0.5">{gear ?? "—"}</div>
         </div>
         <div className="apex-well px-2.5 py-2">
-          <div className="text-[10px] text-[#64748B] uppercase flex items-center justify-between">
+          <div className="text-[10px] text-[#71717A] uppercase flex items-center justify-between">
             <span>Throttle / Brake</span>
             {brake !== null && (
-              <span className={brake ? "text-[#EF4444] font-semibold" : "text-[#64748B]"}>
+              <span className={brake ? "text-[#FF3333] font-semibold" : "text-[#71717A]"}>
                 {brake ? "BRK" : "OFF"}
               </span>
             )}
@@ -356,20 +380,20 @@ const SelectedCarStrip = memo<{ car: TimingDriver | null }>(({ car }) => {
           <div className="mt-1.5 flex items-center gap-2">
             <div className="lpw-telemetry-track flex-1">
               <div
-                className="lpw-telemetry-fill bg-[#10B981]"
+                className="lpw-telemetry-fill bg-[#00D67D]"
                 style={{ transform: `scaleX(${throttle != null ? throttle / 100 : 0})` }}
               />
             </div>
-            <span className="text-[11px] text-[#94A3B8] w-9 text-right">
+            <span className="text-[11px] text-[#A1A1AA] w-9 text-right">
               {throttle != null ? `${Math.round(throttle)}%` : "—"}
             </span>
           </div>
         </div>
         <div className="apex-well px-2.5 py-2">
-          <div className="text-[10px] text-[#64748B] uppercase flex items-center gap-1">
+          <div className="text-[10px] text-[#71717A] uppercase flex items-center gap-1">
             <MapPin className="w-3 h-3" /> Track Loc
           </div>
-          <div className="text-sm font-semibold text-[#EDF2F7] mt-0.5 truncate">{loc ?? "—"}</div>
+          <div className="text-sm font-semibold text-[#FAFAFA] mt-0.5 truncate">{loc ?? "—"}</div>
         </div>
       </div>
     </div>
@@ -379,22 +403,27 @@ const SelectedCarStrip = memo<{ car: TimingDriver | null }>(({ car }) => {
 const OvertakeRadarPanel = memo<{ forecasts: any[] }>(({ forecasts }) => (
   <div className="apex-panel p-3.5 space-y-2 lpw-panel-enter">
     <div className="flex items-center justify-between">
-      <span className="apex-label">OVERTAKE RADAR (3-LAP MODEL)</span>
+      <MetricLabel
+        label="OVERTAKE RADAR (3-LAP MODEL)"
+        tip="Streaming probability of an on-track overtake within the next 3 green-flag laps for closely spaced (<3.0s) car pairs."
+      />
       <StatusBadge status="OPERATIONAL" />
     </div>
     <div className="space-y-1.5 max-h-40 overflow-y-auto apex-scrollbar">
       {forecasts.slice(0, 6).map((f, i) => (
         <div
           key={`${f.attacker}-${f.defender}-${i}`}
+          style={{ borderLeft: `3px solid ${getTeamColor(null, f.attacker)}` }}
           className="apex-well px-2.5 py-1.5 flex items-center justify-between text-xs font-mono-num"
         >
           <span>
-            <strong className="text-[#00D2BE]">{f.attacker}</strong> &gt; {f.defender}{" "}
-            <span className="text-[#94A3B8]">
+            <strong className="text-[#FAFAFA]">{f.attacker}</strong>{" "}
+            <span className="text-[#00D67D]">&gt;</span> {f.defender}{" "}
+            <span className="text-[#A1A1AA]">
               ({f.interval_s != null && Number.isFinite(Number(f.interval_s)) ? `${Number(f.interval_s).toFixed(2)}s` : "—"})
             </span>
           </span>
-          <span className={`font-bold ${(f.predicted_prob ?? 0) >= 0.52 ? "text-[#10B981]" : "text-[#94A3B8]"}`}>
+          <span className={`font-bold ${(f.predicted_prob ?? 0) >= 0.52 ? "text-[#00D67D]" : "text-[#A1A1AA]"}`}>
             {f.predicted_prob != null && Number.isFinite(Number(f.predicted_prob))
               ? `${(Number(f.predicted_prob) * 100).toFixed(1)}%`
               : "—"}
@@ -402,7 +431,7 @@ const OvertakeRadarPanel = memo<{ forecasts: any[] }>(({ forecasts }) => (
         </div>
       ))}
       {forecasts.length === 0 && (
-        <div className="text-xs text-[#64748B]">Waiting for eligible green-flag &lt;3.0s encounters.</div>
+        <div className="text-xs text-[#71717A]">Waiting for eligible green-flag &lt;3.0s encounters.</div>
       )}
     </div>
   </div>
@@ -420,8 +449,8 @@ const AlertsAndRaceControlPanel = memo<{ alerts: any[]; raceControl: any[] }>(({
             onClick={() => setTab("alerts")}
             className={`lpw-btn px-2 py-0.5 rounded text-[10px] font-mono-num uppercase tracking-wider border ${
               tab === "alerts"
-                ? "bg-[#141920] border-[#2C3746] text-[#EDF2F7]"
-                : "border-transparent text-[#64748B] hover:text-[#94A3B8]"
+                ? "bg-[#E10600]/15 border-[#E10600]/50 text-[#FAFAFA]"
+                : "border-transparent text-[#71717A] hover:text-[#A1A1AA]"
             }`}
           >
             Alerts ({alerts.length})
@@ -431,17 +460,17 @@ const AlertsAndRaceControlPanel = memo<{ alerts: any[]; raceControl: any[] }>(({
             onClick={() => setTab("rc")}
             className={`lpw-btn px-2 py-0.5 rounded text-[10px] font-mono-num uppercase tracking-wider border ${
               tab === "rc"
-                ? "bg-[#141920] border-[#2C3746] text-[#EDF2F7]"
-                : "border-transparent text-[#64748B] hover:text-[#94A3B8]"
+                ? "bg-[#2D9CDB]/15 border-[#2D9CDB]/50 text-[#FAFAFA]"
+                : "border-transparent text-[#71717A] hover:text-[#A1A1AA]"
             }`}
           >
             Race Control ({raceControl.length})
           </button>
         </div>
         {tab === "alerts" ? (
-          <AlertTriangle className="w-3.5 h-3.5 text-[#F59E0B]" />
+          <AlertTriangle className="w-3.5 h-3.5 text-[#F5C518]" />
         ) : (
-          <Flag className="w-3.5 h-3.5 text-[#38BDF8]" />
+          <Flag className="w-3.5 h-3.5 text-[#2D9CDB]" />
         )}
       </div>
 
@@ -449,26 +478,26 @@ const AlertsAndRaceControlPanel = memo<{ alerts: any[]; raceControl: any[] }>(({
         {tab === "alerts" ? (
           alerts.length > 0 ? (
             alerts.map((a) => (
-              <div key={a.alert_id} className="apex-well p-2 text-xs border-l-2 border-l-[#F59E0B]">
-                <div className="font-semibold text-[#EDF2F7]">{a.title}</div>
-                <div className="text-[11px] text-[#94A3B8] mt-0.5">{a.message}</div>
+              <div key={a.alert_id} className="apex-well p-2 text-xs border-l-2 border-l-[#F5C518]">
+                <div className="font-semibold text-[#FAFAFA]">{a.title}</div>
+                <div className="text-[11px] text-[#A1A1AA] mt-0.5">{a.message}</div>
               </div>
             ))
           ) : (
-            <div className="text-xs text-[#64748B]">No deduplicated threshold alerts triggered yet.</div>
+            <div className="text-xs text-[#71717A]">No deduplicated threshold alerts triggered yet.</div>
           )
         ) : raceControl.length > 0 ? (
           raceControl.slice(0, 10).map((rc, i) => (
-            <div key={`${rc.lap_number ?? "x"}-${i}`} className="apex-well p-2 text-xs border-l-2 border-l-[#38BDF8]">
-              <div className="flex items-center justify-between text-[10px] font-mono-num text-[#94A3B8]">
+            <div key={`${rc.lap_number ?? "x"}-${i}`} className="apex-well p-2 text-xs border-l-2 border-l-[#2D9CDB]">
+              <div className="flex items-center justify-between text-[10px] font-mono-num text-[#A1A1AA]">
                 <span>{rc.category || "RACE CONTROL"}</span>
                 <span>{rc.lap_number != null ? `LAP ${rc.lap_number}` : "—"}</span>
               </div>
-              <div className="text-[11px] text-[#EDF2F7] mt-0.5">{rc.message || "—"}</div>
+              <div className="text-[11px] text-[#FAFAFA] mt-0.5">{rc.message || "—"}</div>
             </div>
           ))
         ) : (
-          <div className="text-xs text-[#64748B]">No race control messages received.</div>
+          <div className="text-xs text-[#71717A]">No race control messages received.</div>
         )}
       </div>
     </div>
@@ -476,7 +505,7 @@ const AlertsAndRaceControlPanel = memo<{ alerts: any[]; raceControl: any[] }>(({
 });
 
 export const LivePitWall: React.FC = () => {
-  const { telemetryRaces, races } = useApex();
+  const { telemetryRaces, races, season: ctxSeason } = useApex();
   const [detectInfo, setDetectInfo] = useState<any>(null);
   const [checkingOnline, setCheckingOnline] = useState(false);
   const [liveState, setLiveState] = useState<any>(null);
@@ -780,7 +809,35 @@ export const LivePitWall: React.FC = () => {
     [liveState?.provider_health?.channel_errors],
   );
 
-  const regulations = liveState ? liveState.regulations : detectInfo?.regulations;
+  const selectedEmulMeta = useMemo(() => {
+    const [s, r] = emulRace.split(":").map(Number);
+    if (!s || !r) return null;
+    return candidates.find((c) => c.season === s && c.round_number === r) ?? null;
+  }, [candidates, emulRace]);
+
+  const regulations = useMemo(() => {
+    if (liveState?.regulations) return liveState.regulations;
+    const standbySeason = selectedEmulMeta?.season ?? ctxSeason ?? null;
+    if (standbySeason != null && Number.isFinite(standbySeason)) {
+      if (standbySeason >= 2026) {
+        return {
+          era: `${standbySeason} Active Aero & 50/50 Hybrid`,
+          overtaking_assistance: "ACTIVE_AERO",
+        };
+      }
+      if (standbySeason >= 2022) {
+        return {
+          era: `${standbySeason} Ground Effect Era`,
+          overtaking_assistance: "DRS",
+        };
+      }
+      return {
+        era: `${standbySeason} Spec Regulations`,
+        overtaking_assistance: "DRS",
+      };
+    }
+    return detectInfo?.regulations ?? null;
+  }, [liveState?.regulations, selectedEmulMeta?.season, ctxSeason, detectInfo?.regulations]);
   const showDiagnosticBanner =
     Boolean(liveState) &&
     (streamStatus.healthBadge === "UNAVAILABLE" ||
@@ -790,12 +847,17 @@ export const LivePitWall: React.FC = () => {
   return (
     <div className="lpw-root space-y-4">
       {/* Top Operator Control Strip */}
-      <div className="apex-panel p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+      <div className="apex-panel p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-3 apex-enter">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <span className={`lpw-live-dot ${streamStatus.dotClass}`} />
-            <Radio className="w-3.5 h-3.5 text-[#94A3B8]" />
-            <span className="apex-label text-[#EDF2F7]">PIT WALL TELEMETRY</span>
+            <Radio className="w-3.5 h-3.5 text-[#A1A1AA]" />
+            <MetricLabel
+              label="PIT WALL TELEMETRY"
+              title="Live Telemetry Ingestion Engine"
+              tip="Connects over 1 Hz WebSockets to replay recorded Grands Prix through live deduplication and out-of-order protection, or subscribes directly to OpenF1 live sessions."
+              className="text-[#FAFAFA]"
+            />
             <StatusBadge
               status={streamStatus.isEmulated ? "SIMULATED" : streamStatus.isLiveNow ? "OPERATIONAL" : "BASELINE"}
               label={streamStatus.modeBadge}
@@ -809,7 +871,7 @@ export const LivePitWall: React.FC = () => {
               <button
                 type="button"
                 onClick={handleManualReconnect}
-                className="lpw-btn px-2 py-0.5 rounded bg-[#141920] border border-[#2C3746] hover:border-[#00D2BE] text-[10px] font-mono-num text-[#00D2BE] inline-flex items-center gap-1"
+                className="lpw-btn px-2 py-0.5 rounded bg-[#141418] border border-[#26262E] hover:border-[#E10600] text-[10px] font-mono-num text-[#FAFAFA] inline-flex items-center gap-1"
               >
                 <RefreshCw className="w-2.5 h-2.5" />
                 Reconnect
@@ -817,7 +879,7 @@ export const LivePitWall: React.FC = () => {
             )}
           </div>
 
-          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#EDF2F7] mt-2">
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#FAFAFA] mt-2">
             {liveState?.session?.race_name
               ? `${liveState.session.season ?? ""} ${liveState.session.race_name}`
               : liveState?.session?.session_name
@@ -825,17 +887,21 @@ export const LivePitWall: React.FC = () => {
                 : "Pit Wall Stream & Historical Race Emulator"}
           </h1>
 
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] font-mono-num text-[#94A3B8] mt-0.5">
-            {regulations && <span>{regulations.era} · {regulations.overtaking_assistance === "DRS" ? "DRS" : "Active aero"}</span>}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] font-mono-num text-[#A1A1AA] mt-0.5">
+            {regulations && (
+              <span>
+                {regulations.era} · {regulations.overtaking_assistance === "DRS" ? "DRS" : "Active aero"}
+              </span>
+            )}
             {liveState?.session?.progress_pct != null && <span>Replay {liveState.session.progress_pct}%</span>}
             {detectInfo?.live_session && (
-              <span className={detectInfo.live_session.is_currently_live ? "text-[#10B981]" : "text-[#94A3B8]"}>
+              <span className={detectInfo.live_session.is_currently_live ? "text-[#00D67D]" : "text-[#A1A1AA]"}>
                 OpenF1: {detectInfo.live_session.session_phase || "UNKNOWN"}
                 {detectInfo.live_session.circuit_short_name ? ` (${detectInfo.live_session.circuit_short_name})` : ""}
               </span>
             )}
             {detectInfo?.online_error && (
-              <span className="text-[#F59E0B]">OpenF1 check: {detectInfo.online_error}</span>
+              <span className="text-[#F5C518]">OpenF1 check: {detectInfo.online_error}</span>
             )}
           </div>
         </div>
@@ -846,7 +912,7 @@ export const LivePitWall: React.FC = () => {
             value={emulRace}
             disabled={candidates.length === 0 || connecting}
             onChange={(e) => setEmulRace(e.target.value)}
-            className="bg-[#080A0D] border border-[#1E2631] rounded px-2 py-1.5 text-xs font-mono-num max-w-[220px] disabled:opacity-60"
+            className="bg-[#09090B] border border-[#26262E] rounded px-2 py-1.5 text-xs font-mono-num text-[#FAFAFA] max-w-[220px] disabled:opacity-60 focus:border-[#E10600] outline-none"
           >
             {candidates.length === 0 && <option value="">No processed races</option>}
             {candidates.map((r) => (
@@ -866,50 +932,64 @@ export const LivePitWall: React.FC = () => {
                 setSpeedMult(sp);
               }
             }}
-            className="bg-[#080A0D] border border-[#1E2631] rounded px-2 py-1.5 text-xs font-mono-num"
+            className="bg-[#09090B] border border-[#26262E] rounded px-2 py-1.5 text-xs font-mono-num text-[#FAFAFA] focus:border-[#E10600] outline-none"
           >
             <option value={1}>1x</option>
             <option value={10}>10x</option>
             <option value={25}>25x</option>
             <option value={60}>60x</option>
           </select>
-          <button
-            type="button"
-            onClick={startEmulator}
-            disabled={!emulRace || connecting}
-            className="lpw-btn px-3 py-1.5 rounded bg-[#00D2BE]/15 border border-[#00D2BE]/50 hover:bg-[#00D2BE]/25 text-[#00D2BE] text-xs font-mono-num font-semibold disabled:opacity-50"
+          <InfoTooltip
+            title="Historical Stream Emulator"
+            content="Replays the selected archived Grand Prix tick-by-tick over live WebSockets to validate timing towers, deduplication, and overtake forecasting."
           >
-            Start Emulator
-          </button>
-          <button
-            type="button"
-            onClick={checkOnlineSessions}
-            disabled={checkingOnline}
-            title="Probe OpenF1 for active live sessions"
-            className="lpw-btn px-2.5 py-1.5 rounded bg-[#141920] border border-[#2C3746] hover:border-[#38BDF8] text-xs font-mono-num text-[#94A3B8] hover:text-[#EDF2F7] inline-flex items-center gap-1.5 disabled:opacity-50"
+            <button
+              type="button"
+              onClick={startEmulator}
+              disabled={!emulRace || connecting}
+              className="lpw-btn px-3.5 py-1.5 rounded bg-[#E10600] border border-[#E10600] hover:bg-[#c80500] text-white text-xs font-mono-num font-semibold disabled:opacity-50"
+            >
+              Start Emulator
+            </button>
+          </InfoTooltip>
+          <InfoTooltip
+            title="Probe Live OpenF1 Sessions"
+            content="Checks OpenF1's live feed status for active F1 sessions without resetting any currently running emulator."
           >
-            <RefreshCw className="w-3 h-3" />
-            Check OpenF1
-          </button>
-          <button
-            type="button"
-            onClick={connectOpenF1Live}
-            disabled={connecting}
-            className="lpw-btn px-3 py-1.5 rounded bg-[#141920] border border-[#2C3746] hover:border-[#10B981] text-xs font-mono-num text-[#EDF2F7] disabled:opacity-50"
+            <button
+              type="button"
+              onClick={checkOnlineSessions}
+              disabled={checkingOnline}
+              className="lpw-btn px-2.5 py-1.5 rounded bg-[#141418] border border-[#26262E] hover:border-[#2D9CDB] text-xs font-mono-num text-[#A1A1AA] hover:text-[#FAFAFA] inline-flex items-center gap-1.5 disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3 h-3 ${checkingOnline ? "animate-spin" : ""}`} />
+              Check OpenF1
+            </button>
+          </InfoTooltip>
+          <InfoTooltip
+            title="Subscribe OpenF1 Live Feed"
+            content="Streams live or most-recent OpenF1 race telemetry channels into the pit wall timing tower."
           >
-            Connect OpenF1
-          </button>
+            <button
+              type="button"
+              onClick={connectOpenF1Live}
+              disabled={connecting}
+              className="lpw-btn px-3 py-1.5 rounded bg-[#141418] border border-[#26262E] hover:border-[#00D67D] text-xs font-mono-num text-[#FAFAFA] disabled:opacity-50"
+            >
+              Connect OpenF1
+            </button>
+          </InfoTooltip>
         </div>
       </div>
 
       {error && (
-        <div className="apex-panel p-3 border-[#EF4444]/40 text-xs text-[#F87171] flex items-center justify-between gap-3 lpw-panel-enter">
+        <div className="apex-panel p-3 border-[#FF3333]/40 text-xs text-[#FF3333] flex items-center justify-between gap-3 lpw-panel-enter">
           <div className="flex items-center gap-2 min-w-0">
-            <AlertTriangle className="w-4 h-4 shrink-0 text-[#EF4444]" />
+            <AlertTriangle className="w-4 h-4 shrink-0 text-[#FF3333]" />
             <span className="truncate">{error.message}</span>
           </div>
           {(error.status || error.code) && (
-            <span className="text-[10px] font-mono-num px-1.5 py-0.5 rounded bg-[#EF4444]/15 border border-[#EF4444]/30 shrink-0">
+            <span className="text-[10px] font-mono-num px-1.5 py-0.5 rounded bg-[#FF3333]/15 border border-[#FF3333]/30 shrink-0">
               {error.status ? `HTTP ${error.status}` : ""}
               {error.status && error.code ? " · " : ""}
               {error.code || ""}
@@ -920,13 +1000,13 @@ export const LivePitWall: React.FC = () => {
 
       {/* Honest Stream / Staleness / Channel Diagnostic Banner */}
       {showDiagnosticBanner && streamStatus.reason && (
-        <div className="apex-panel px-3.5 py-2.5 border-[#F59E0B]/40 text-xs flex flex-col gap-1 lpw-panel-enter">
-          <div className="flex items-center gap-2 text-[#F59E0B] font-medium">
+        <div className="apex-panel px-3.5 py-2.5 border-[#F5C518]/40 text-xs flex flex-col gap-1 lpw-panel-enter">
+          <div className="flex items-center gap-2 text-[#F5C518] font-medium">
             <Activity className="w-3.5 h-3.5 shrink-0" />
             <span>{streamStatus.reason}</span>
           </div>
           {channelErrors.length > 0 && (
-            <div className="text-[11px] font-mono-num text-[#94A3B8] pl-5">
+            <div className="text-[11px] font-mono-num text-[#A1A1AA] pl-5">
               Channel issues: {channelErrors.map(([ch, msg]) => `${ch} (${msg})`).join(" · ")}
             </div>
           )}
@@ -941,21 +1021,21 @@ export const LivePitWall: React.FC = () => {
               <button
                 type="button"
                 onClick={() => controlEmulator({ action: liveState.provider_health?.paused ? "resume" : "pause" })}
-                className="lpw-btn px-2.5 py-1 rounded bg-[#141920] border border-[#1E2631] hover:border-[#2C3746] inline-flex items-center gap-1"
+                className="lpw-btn px-2.5 py-1 rounded bg-[#141418] border border-[#26262E] hover:border-[#3F3F46] text-[#FAFAFA] inline-flex items-center gap-1"
               >
                 {liveState.provider_health?.paused ? (
-                  <Play className="w-3 h-3 text-[#10B981]" />
+                  <Play className="w-3 h-3 text-[#00D67D]" />
                 ) : (
-                  <Pause className="w-3 h-3 text-[#F59E0B]" />
+                  <Pause className="w-3 h-3 text-[#F5C518]" />
                 )}
                 {liveState.provider_health?.paused ? "Resume" : "Pause"}
               </button>
               <button
                 type="button"
                 onClick={() => controlEmulator({ action: "step", step_seconds: 30 })}
-                className="lpw-btn px-2.5 py-1 rounded bg-[#141920] border border-[#1E2631] hover:border-[#2C3746] inline-flex items-center gap-1"
+                className="lpw-btn px-2.5 py-1 rounded bg-[#141418] border border-[#26262E] hover:border-[#3F3F46] text-[#FAFAFA] inline-flex items-center gap-1"
               >
-                <SkipForward className="w-3 h-3 text-[#94A3B8]" /> +30s
+                <SkipForward className="w-3 h-3 text-[#A1A1AA]" /> +30s
               </button>
               <form
                 onSubmit={(e) => {
@@ -975,84 +1055,104 @@ export const LivePitWall: React.FC = () => {
                   aria-label="Seek to lap"
                   value={seekLapInput}
                   onChange={(e) => setSeekLapInput(e.target.value)}
-                  className="w-14 bg-[#080A0D] border border-[#1E2631] rounded px-1.5 py-1 text-xs"
+                  className="w-14 bg-[#09090B] border border-[#26262E] rounded px-1.5 py-1 text-xs text-[#FAFAFA]"
                 />
                 <button
                   type="submit"
                   disabled={faultOutage || !seekLapInput}
-                  className="lpw-btn px-2 py-1 rounded bg-[#141920] border border-[#1E2631] text-[#94A3B8] hover:text-[#EDF2F7] disabled:opacity-40"
+                  className="lpw-btn px-2 py-1 rounded bg-[#141418] border border-[#26262E] text-[#A1A1AA] hover:text-[#FAFAFA] disabled:opacity-40"
                 >
                   Seek
                 </button>
               </form>
-              <button
-                type="button"
-                onClick={() => {
-                  const next = !faultOutage;
-                  controlEmulator({ action: "fault_inject", outage_active: next });
-                }}
-                className={`lpw-btn px-2.5 py-1 rounded border inline-flex items-center gap-1 ${
-                  faultOutage
-                    ? "bg-[#EF4444]/20 border-[#EF4444] text-[#F87171]"
-                    : "bg-[#141920] border-[#1E2631] text-[#94A3B8]"
-                }`}
+              <InfoTooltip
+                title="Simulated Provider Outage"
+                content="Toggles an artificial telemetry feed blackout to verify staleness banners, holdover status, and safe recovery."
               >
-                <WifiOff className="w-3 h-3" /> {faultOutage ? "End Outage" : "Outage Sim"}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const next = !faultDup;
-                  controlEmulator({
-                    action: "fault_inject",
-                    duplicate_rate: next ? 0.25 : 0.0,
-                    out_of_order_rate: next ? 0.2 : 0.0,
-                  });
-                }}
-                className={`lpw-btn px-2.5 py-1 rounded border inline-flex items-center gap-1 ${
-                  faultDup
-                    ? "bg-[#F59E0B]/20 border-[#F59E0B] text-[#F59E0B]"
-                    : "bg-[#141920] border-[#1E2631] text-[#94A3B8]"
-                }`}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !faultOutage;
+                    controlEmulator({ action: "fault_inject", outage_active: next });
+                  }}
+                  className={`lpw-btn px-2.5 py-1 rounded border inline-flex items-center gap-1 ${
+                    faultOutage
+                      ? "bg-[#FF3333]/20 border-[#FF3333] text-[#FF3333]"
+                      : "bg-[#141418] border-[#26262E] text-[#A1A1AA] hover:text-[#FAFAFA]"
+                  }`}
+                >
+                  <WifiOff className="w-3 h-3" /> {faultOutage ? "End Outage" : "Outage Sim"}
+                </button>
+              </InfoTooltip>
+              <InfoTooltip
+                title="Duplicate & Out-of-Order Fault Injection"
+                content="Injects 25% duplicate packets and 20% out-of-order messages to test sequence-key ingestion guards live."
               >
-                <ShieldAlert className="w-3 h-3" /> {faultDup ? "Faults Active" : "Dup/OOO Sim"}
-              </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !faultDup;
+                    controlEmulator({
+                      action: "fault_inject",
+                      duplicate_rate: next ? 0.25 : 0.0,
+                      out_of_order_rate: next ? 0.2 : 0.0,
+                    });
+                  }}
+                  className={`lpw-btn px-2.5 py-1 rounded border inline-flex items-center gap-1 ${
+                    faultDup
+                      ? "bg-[#F5C518]/20 border-[#F5C518] text-[#F5C518]"
+                      : "bg-[#141418] border-[#26262E] text-[#A1A1AA] hover:text-[#FAFAFA]"
+                  }`}
+                >
+                  <ShieldAlert className="w-3 h-3" /> {faultDup ? "Faults Active" : "Dup/OOO Sim"}
+                </button>
+              </InfoTooltip>
             </div>
           ) : (
-            <div className="flex items-center gap-3 text-[11px] text-[#94A3B8]">
+            <div className="flex items-center gap-3 text-[11px] text-[#A1A1AA]">
               <span>
-                Session Key: <strong className="text-[#EDF2F7]">{liveState.provider_health?.active_session_key ?? "—"}</strong>
+                Session Key: <strong className="text-[#FAFAFA]">{liveState.provider_health?.active_session_key ?? "—"}</strong>
               </span>
               <span>
-                Phase: <strong className="text-[#EDF2F7]">{liveState.provider_health?.session_phase ?? "—"}</strong>
+                Phase: <strong className="text-[#FAFAFA]">{liveState.provider_health?.session_phase ?? "—"}</strong>
               </span>
             </div>
           )}
 
-          <div className="flex flex-wrap items-center gap-4 text-[11px] text-[#94A3B8]">
-            <span>
-              Events: <strong className="text-[#EDF2F7]">{liveState.stats?.events_processed ?? 0}</strong>
-            </span>
-            <span>
-              Dedup: <strong className="text-[#F59E0B]">{liveState.stats?.duplicates_dropped ?? 0}</strong>
-            </span>
-            <span>
-              OOO: <strong className="text-[#F59E0B]">{liveState.stats?.out_of_order_dropped ?? 0}</strong>
-            </span>
-            <span>
-              Proc:{" "}
-              <strong className="text-[#00D2BE]">
-                {liveState.stats?.last_process_latency_ms != null
-                  ? `${liveState.stats.last_process_latency_ms} ms`
-                  : "—"}
-              </strong>
-            </span>
-            <span>
-              Freshness:{" "}
-              <strong className={liveState.staleness?.is_stale ? "text-[#EF4444]" : "text-[#EDF2F7]"}>
-                {freshnessLabel ?? "Awaiting"}
-              </strong>
-            </span>
+          <div className="flex flex-wrap items-center gap-4 text-[11px] text-[#A1A1AA]">
+            <InfoTooltip content="Total telemetry/timing messages ingested during this live session.">
+              <span className="cursor-help">
+                Events: <strong className="text-[#FAFAFA]">{liveState.stats?.events_processed ?? 0}</strong>
+              </span>
+            </InfoTooltip>
+            <InfoTooltip content="Exact duplicate stream frames suppressed cleanly without double-counting.">
+              <span className="cursor-help">
+                Dedup: <strong className="text-[#F5C518]">{liveState.stats?.duplicates_dropped ?? 0}</strong>
+              </span>
+            </InfoTooltip>
+            <InfoTooltip content="Late or out-of-order frames safely dropped to protect timing state monotonicity.">
+              <span className="cursor-help">
+                OOO: <strong className="text-[#F5C518]">{liveState.stats?.out_of_order_dropped ?? 0}</strong>
+              </span>
+            </InfoTooltip>
+            <InfoTooltip content="End-to-end backend event tick processing latency (ms).">
+              <span className="cursor-help">
+                Proc:{" "}
+                <strong className="text-[#00D67D]">
+                  {liveState.stats?.last_process_latency_ms != null
+                    ? `${liveState.stats.last_process_latency_ms} ms`
+                    : "—"}
+                </strong>
+              </span>
+            </InfoTooltip>
+            <InfoTooltip content="Elapsed wall seconds since the newest telemetry payload arrived.">
+              <span className="cursor-help">
+                Freshness:{" "}
+                <strong className={liveState.staleness?.is_stale ? "text-[#FF3333]" : "text-[#FAFAFA]"}>
+                  {freshnessLabel ?? "Awaiting"}
+                </strong>
+              </span>
+            </InfoTooltip>
           </div>
         </div>
       )}
@@ -1072,8 +1172,11 @@ export const LivePitWall: React.FC = () => {
 
             <div className="apex-panel p-3 lpw-panel-enter">
               <div className="flex items-center justify-between mb-2">
-                <span className="apex-label">CIRCUIT POSITION MAP</span>
-                <span className="text-[10px] font-mono-num text-[#64748B]">
+                <MetricLabel
+                  label="CIRCUIT POSITION MAP"
+                  tip="Live 60fps interpolated car markers overlayed on circuit track spline geometry."
+                />
+                <span className="text-[10px] font-mono-num text-[#71717A]">
                   {hasAnyCarCoordinates
                     ? selectedDriver
                       ? `Focused: ${selectedDriver}`
@@ -1100,13 +1203,75 @@ export const LivePitWall: React.FC = () => {
           </div>
         </div>
       ) : (
-        <div className="apex-panel p-10 text-center space-y-2 lpw-panel-enter">
-          <div className="text-sm font-semibold text-[#EDF2F7]">Pit Wall Telemetry Standby</div>
-          <p className="text-xs text-[#94A3B8] max-w-lg mx-auto">
-            Start the <strong>Historical Stream Emulator</strong> to replay a processed Grand Prix through real-time
-            ingestion, deduplication, and overtake forecasting — or click <strong>Check OpenF1</strong> /{" "}
-            <strong>Connect OpenF1</strong> during an active live session.
-          </p>
+        <div className="relative overflow-hidden apex-panel p-8 sm:p-10 lpw-panel-enter">
+          <div className="apex-hero-sweep" aria-hidden="true" />
+          <div className="relative z-10 max-w-2xl mx-auto text-center space-y-5">
+            <div className="inline-flex items-center gap-2.5 px-3 py-1 rounded-full bg-[#09090B]/90 border border-[#26262E]">
+              <span className="apex-waveform" aria-hidden="true">
+                <span />
+                <span />
+                <span />
+                <span />
+                <span />
+              </span>
+              <span className="apex-label text-[#FAFAFA]">PIT WALL TELEMETRY STANDBY</span>
+            </div>
+
+            <div className="space-y-2">
+              <h2 className="text-lg sm:text-xl font-semibold text-[#FAFAFA]">
+                {selectedEmulMeta
+                  ? `Queued Replay · ${selectedEmulMeta.season} ${selectedEmulMeta.race_name}`
+                  : "Live Stream & Historical Replay Engine Ready"}
+              </h2>
+              <p className="text-xs text-[#A1A1AA] max-w-lg mx-auto leading-relaxed">
+                Start the <strong>Historical Stream Emulator</strong> to broadcast recorded telemetry tick-by-tick
+                through sequence deduplication, track interpolation, and live overtake probability scoring — or probe{" "}
+                <strong>OpenF1</strong> during an active F1 session.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
+              <button
+                type="button"
+                onClick={startEmulator}
+                disabled={!emulRace || connecting}
+                className="lpw-btn px-4 py-2 rounded bg-[#E10600] border border-[#E10600] hover:bg-[#c80500] text-white text-xs font-mono-num font-semibold inline-flex items-center gap-2 disabled:opacity-50"
+              >
+                <Play className="w-3.5 h-3.5 fill-current" />
+                {connecting ? "Connecting Stream..." : "Launch Replay Stream"}
+              </button>
+              <button
+                type="button"
+                onClick={checkOnlineSessions}
+                disabled={checkingOnline}
+                className="lpw-btn px-3.5 py-2 rounded bg-[#09090B]/90 border border-[#26262E] hover:border-[#2D9CDB] text-xs font-mono-num text-[#D4D4D8] hover:text-[#FAFAFA] inline-flex items-center gap-1.5 disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${checkingOnline ? "animate-spin" : ""}`} />
+                Probe OpenF1 Live
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-left pt-2">
+              <div className="apex-well p-3 bg-[#09090B]/85">
+                <div className="apex-label text-[#00D67D]">1 HZ TIMING TOWER</div>
+                <div className="text-[11px] text-[#A1A1AA] mt-1">
+                  Team livery stripes, live speed/gear/throttle telemetry & corner matching.
+                </div>
+              </div>
+              <div className="apex-well p-3 bg-[#09090B]/85">
+                <div className="apex-label text-[#2D9CDB]">3-LAP PASS RADAR</div>
+                <div className="text-[11px] text-[#A1A1AA] mt-1">
+                  Point-in-time pass forecasts logged to a tamper-evident hash chain.
+                </div>
+              </div>
+              <div className="apex-well p-3 bg-[#09090B]/85">
+                <div className="apex-label text-[#F5C518]">FAULT TOLERANCE</div>
+                <div className="text-[11px] text-[#A1A1AA] mt-1">
+                  Live outage holds, duplicate packet filtering, and auto-reconnecting WebSockets.
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </div>

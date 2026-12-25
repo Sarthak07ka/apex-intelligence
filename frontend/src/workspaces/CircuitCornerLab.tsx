@@ -7,7 +7,9 @@ import {
   type CornerOvertakeStudyData,
 } from "../components/CornerOvertakeStudy";
 import { CornerWhatIf } from "../components/CornerWhatIf";
+import { InfoTooltip, MetricLabel } from "../components/InfoTooltip";
 import { useApex } from "../state/ApexContext";
+import { getTeamColor } from "../utils/teamColors";
 
 export const CircuitCornerLab: React.FC = () => {
   const { selectedCircuitId, setSelectedCircuitId, selectedCorner, setSelectedCorner, racesLoading } = useApex();
@@ -131,7 +133,7 @@ export const CircuitCornerLab: React.FC = () => {
             value={selectedCircuitId}
             disabled={circuits.length === 0}
             onChange={(e) => setSelectedCircuitId(e.target.value)}
-            className="max-w-full min-w-0 w-full sm:w-auto bg-[#080A0D] border border-[#1E2631] rounded px-2.5 py-1.5 text-xs text-[#EDF2F7] disabled:opacity-60"
+            className="max-w-full min-w-0 w-full sm:w-auto bg-[#09090B] border border-[#26262E] rounded px-2.5 py-1.5 text-xs text-[#FAFAFA] disabled:opacity-60 focus:border-[#E10600] outline-none"
           >
             {circuits.length === 0 && <option value="">No circuits available</option>}
             {circuits.map((c) => (
@@ -140,33 +142,45 @@ export const CircuitCornerLab: React.FC = () => {
               </option>
             ))}
           </select>
-          <button
-            type="button"
-            onClick={() => setShowHeat((v) => !v)}
-            className={`px-2.5 py-1.5 rounded text-xs font-mono-num border transition-colors ${
-              showHeat
-                ? "bg-[#00D2BE]/15 border-[#00D2BE]/40 text-[#00D2BE]"
-                : "bg-[#141920] border-[#1E2631] text-[#94A3B8] hover:border-[#2C3746]"
-            }`}
+          <InfoTooltip
+            title="Speed Heatmap Overlay"
+            content="Colors each track segment by telemetry speed percentiles (purple/fast straights down to red/slow braking zones)."
           >
-            Speed Heatmap
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowNetwork((v) => !v)}
-            className={`px-2.5 py-1.5 rounded text-xs font-mono-num border transition-colors ${
-              showNetwork
-                ? "bg-[#10B981]/15 border-[#10B981]/40 text-[#10B981]"
-                : "bg-[#141920] border-[#1E2631] text-[#94A3B8] hover:border-[#2C3746]"
-            }`}
+            <button
+              type="button"
+              onClick={() => setShowHeat((v) => !v)}
+              aria-pressed={showHeat}
+              className={`px-2.5 py-1.5 rounded text-xs font-mono-num border transition-colors ${
+                showHeat
+                  ? "bg-[#E10600]/15 border-[#E10600]/60 text-[#FAFAFA]"
+                  : "bg-[#141418] border-[#26262E] text-[#A1A1AA] hover:border-[#3F3F46]"
+              }`}
+            >
+              Speed Heatmap
+            </button>
+          </InfoTooltip>
+          <InfoTooltip
+            title="Opportunity Network Overlay"
+            content="Draws causal corner-to-corner links showing where setup exits turn into downstream overtake conversions."
           >
-            Opportunity Network
-          </button>
+            <button
+              type="button"
+              onClick={() => setShowNetwork((v) => !v)}
+              aria-pressed={showNetwork}
+              className={`px-2.5 py-1.5 rounded text-xs font-mono-num border transition-colors ${
+                showNetwork
+                  ? "bg-[#00D67D]/15 border-[#00D67D]/50 text-[#00D67D]"
+                  : "bg-[#141418] border-[#26262E] text-[#A1A1AA] hover:border-[#3F3F46]"
+              }`}
+            >
+              Opportunity Network
+            </button>
+          </InfoTooltip>
         </div>
       </div>
 
       {error && (
-        <div className="apex-panel p-3 border-[#EF4444]/40 text-xs text-[#F87171]">{error}</div>
+        <div className="apex-panel p-3 border-[#FF3333]/40 text-xs text-[#FF3333]">{error}</div>
       )}
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
@@ -183,12 +197,12 @@ export const CircuitCornerLab: React.FC = () => {
               showNetwork={showNetwork}
               height={430}
             />
-            <div className="mt-2 text-[11px] text-[#94A3B8] flex flex-wrap items-center justify-between gap-2">
+            <div className="mt-2 text-[11px] text-[#A1A1AA] flex flex-wrap items-center justify-between gap-2">
               <span>
                 Click any numbered corner node (or hover a row below) to inspect physics, overtake density, and
                 incidents.
               </span>
-              <span className="font-mono-num text-[#64748B]">Source: {detail?.circuit?.source || "--"}</span>
+              <span className="font-mono-num text-[#71717A]">Source: {detail?.circuit?.source || "--"}</span>
             </div>
           </div>
         </div>
@@ -196,15 +210,19 @@ export const CircuitCornerLab: React.FC = () => {
         {/* Corner Investigation Panel */}
         <div className="xl:col-span-5 space-y-4">
           <div className="apex-panel p-4 apex-enter apex-enter-next">
-            <div className="flex items-center justify-between border-b border-[#1E2631] pb-2.5 mb-3">
+            <div className="flex items-center justify-between border-b border-[#26262E] pb-2.5 mb-3">
               <div>
-                <span className="apex-label">CORNER RESEARCH OBJECT</span>
-                <h2 className="text-base font-semibold text-[#EDF2F7]">
+                <MetricLabel
+                  label="CORNER RESEARCH OBJECT"
+                  title="Corner Research Object"
+                  tip="Multi-lap aggregated kinematics, attributed overtakes, and stewarded incident counts anchored to the selected corner apex."
+                />
+                <h2 className="text-base font-semibold text-[#FAFAFA] mt-0.5">
                   Turn {selectedCorner ?? "--"} {cornerDetail?.corner_meta?.letter || ""}
                 </h2>
               </div>
               {cornerDetail?.corner_meta && (
-                <span className="font-mono-num text-xs text-[#94A3B8]">
+                <span className="font-mono-num text-xs text-[#A1A1AA]">
                   @{cornerDetail.corner_meta.distance_m?.toFixed(0)} m
                 </span>
               )}
@@ -215,71 +233,101 @@ export const CircuitCornerLab: React.FC = () => {
                 {[
                   {
                     l: "ENTRY P50",
+                    tip: "Median telemetry speed approaching the corner braking zone (~100 m before apex).",
                     v: activeCornerAgg.entry_speed_p50
                       ? `${activeCornerAgg.entry_speed_p50.toFixed(0)} km/h`
                       : "--",
                   },
                   {
                     l: "APEX MIN",
+                    tip: "Median minimum speed reached at the geometric apex across recorded laps.",
                     v: activeCornerAgg.min_speed_p50 ? `${activeCornerAgg.min_speed_p50.toFixed(0)} km/h` : "--",
                   },
                   {
                     l: "EXIT P50",
+                    tip: "Median exit acceleration speed downstream of the apex toward the following straight.",
                     v: activeCornerAgg.exit_speed_p50 ? `${activeCornerAgg.exit_speed_p50.toFixed(0)} km/h` : "--",
                   },
                   {
                     l: "PEAK BRAKE",
+                    tip: "Peak longitudinal deceleration measured in g across braking traversals at this corner.",
                     v: activeCornerAgg.braking_peak_g ? `${activeCornerAgg.braking_peak_g.toFixed(2)} g` : "--",
                   },
-                  { l: "PASSAGES", v: activeCornerAgg.passages ?? 0 },
-                  { l: "GENUINE PASSES", v: activeCornerAgg.genuine_overtakes ?? 0 },
+                  {
+                    l: "PASSAGES",
+                    tip: "Total telemetry corner traversals aggregated into these speed and braking quantiles.",
+                    v: activeCornerAgg.passages ?? 0,
+                  },
+                  {
+                    l: "GENUINE PASSES",
+                    tip: "On-track green-flag overtakes attributed to this corner (excluding pit-lane and lap-1 anomalies).",
+                    v: activeCornerAgg.genuine_overtakes ?? 0,
+                  },
                 ].map((m) => (
                   <div key={m.l} className="apex-well p-2">
-                    <div className="apex-label">{m.l}</div>
-                    <div className="text-sm font-mono-num font-bold text-[#EDF2F7] mt-0.5">{m.v}</div>
+                    <MetricLabel label={m.l} tip={m.tip} />
+                    <div className="text-sm font-mono-num font-bold text-[#FAFAFA] mt-0.5">{m.v}</div>
                   </div>
                 ))}
               </div>
             ) : (
-              <div className="text-xs text-[#94A3B8] mb-3">
+              <div className="text-xs text-[#A1A1AA] mb-3">
                 Select a corner from a telemetry-processed circuit to view aggregated corner physics.
               </div>
             )}
 
             {/* Overtakes attributed to this corner */}
-            <div className="apex-label mb-1.5">ATTRIBUTED OVERTAKES (ORIGIN OR COMPLETION)</div>
+            <div className="mb-1.5">
+              <MetricLabel
+                label="ATTRIBUTED OVERTAKES (ORIGIN OR COMPLETION)"
+                tip="Telemetry-verified passes that began building gap at this corner (Origin) or completed the pass here (Completion)."
+              />
+            </div>
             <div className="space-y-1.5 max-h-44 overflow-y-auto apex-scrollbar mb-3">
-              {(cornerDetail?.overtakes || []).map((o: any) => (
-                <button
-                  key={o.overtake_id}
-                  type="button"
-                  onClick={() => nav(`/autopsy/${encodeURIComponent(o.overtake_id)}`)}
-                  className="w-full text-left apex-well px-2.5 py-1.5 flex items-center justify-between text-xs hover:border-[#00D2BE]/50 transition-colors"
-                >
-                  <span className="font-mono-num">
-                    <strong className="text-[#00D2BE]">{o.attacker}</strong> &gt; {o.defender} ({o.season} R
-                    {o.round_number} L{o.lap_number})
-                  </span>
-                  <span className="font-mono-num text-[11px] text-[#94A3B8]">
-                    Orig T{o.origin_corner ?? "?"} → T{o.completion_corner ?? "?"}
-                  </span>
-                </button>
-              ))}
+              {(cornerDetail?.overtakes || []).map((o: any) => {
+                const stripe = getTeamColor(o.attacker_constructor_id, o.attacker);
+                return (
+                  <button
+                    key={o.overtake_id}
+                    type="button"
+                    onClick={() => nav(`/autopsy/${encodeURIComponent(o.overtake_id)}`)}
+                    style={{ borderLeft: `3px solid ${stripe}` }}
+                    className="w-full text-left apex-well px-2.5 py-1.5 flex items-center justify-between text-xs hover:border-[#E10600]/60 transition-colors"
+                  >
+                    <span className="font-mono-num">
+                      <strong className="text-[#FAFAFA]">{o.attacker}</strong>{" "}
+                      <span className="text-[#00D67D]">&gt;</span>{" "}
+                      <span className="text-[#A1A1AA]">{o.defender}</span>{" "}
+                      <span className="text-[#71717A]">
+                        ({o.season} R{o.round_number} L{o.lap_number})
+                      </span>
+                    </span>
+                    <span className="font-mono-num text-[11px] text-[#A1A1AA]">
+                      Orig T{o.origin_corner ?? "?"} → T{o.completion_corner ?? "?"}
+                    </span>
+                  </button>
+                );
+              })}
               {(cornerDetail?.overtakes || []).length === 0 && (
-                <div className="text-xs text-[#64748B]">No telemetry-verified passes attributed to this corner yet.</div>
+                <div className="text-xs text-[#71717A]">No telemetry-verified passes attributed to this corner yet.</div>
               )}
             </div>
 
             {/* Opportunity Creation Network Table */}
-            <div className="apex-label mb-1.5">CROSS-CORNER OPPORTUNITY ATTRIBUTION EDGES</div>
+            <div className="mb-1.5">
+              <MetricLabel
+                label="CROSS-CORNER OPPORTUNITY ATTRIBUTION EDGES"
+                tip="Shows how often a close battle emerging from an origin corner converts into a completed pass at a downstream corner."
+              />
+            </div>
             <div className="space-y-1 max-h-32 overflow-y-auto apex-scrollbar mb-3">
               {(detail?.encounter_edges || []).slice(0, 6).map((e: any, idx: number) => (
                 <div key={idx} className="apex-well px-2.5 py-1 flex items-center justify-between text-xs font-mono-num">
                   <span>
-                    Origin <strong className="text-[#10B981]">T{e.origin_corner}</strong> → Conversion{" "}
-                    <strong className="text-[#00D2BE]">T{e.conversion_corner}</strong>
+                    Origin <strong className="text-[#00D67D]">T{e.origin_corner}</strong> → Conversion{" "}
+                    <strong className="text-[#2D9CDB]">T{e.conversion_corner}</strong>
                   </span>
-                  <span className="text-[#94A3B8]">
+                  <span className="text-[#A1A1AA]">
                     {e.converted_count}/{e.total_encounters} conv
                   </span>
                 </div>
@@ -289,17 +337,22 @@ export const CircuitCornerLab: React.FC = () => {
             {/* Seasonal Corner Trend & Incidents */}
             {(cornerDetail?.seasonal_metrics || []).length > 0 && (
               <>
-                <div className="apex-label mb-1.5">SEASONAL CORNER TREND</div>
+                <div className="mb-1.5">
+                  <MetricLabel
+                    label="SEASONAL CORNER TREND"
+                    tip="Year-by-year median apex/exit speeds and genuine overtake counts recorded at this corner."
+                  />
+                </div>
                 <div className="space-y-1 max-h-32 overflow-y-auto apex-scrollbar mb-3">
                   {cornerDetail.seasonal_metrics.map((sm: any) => (
                     <div
                       key={`${sm.season}-${sm.round_number}`}
                       className="apex-well px-2.5 py-1 flex items-center justify-between text-[11px] font-mono-num"
                     >
-                      <span className="text-[#EDF2F7]">
+                      <span className="text-[#FAFAFA]">
                         {sm.season} {sm.race_name}
                       </span>
-                      <span className="text-[#94A3B8]">
+                      <span className="text-[#A1A1AA]">
                         Min {sm.min_speed_p50?.toFixed(0) ?? "--"} · Exit {sm.exit_speed_p50?.toFixed(0) ?? "--"} km/h ·{" "}
                         {sm.genuine_overtakes_count} passes
                       </span>
@@ -311,11 +364,17 @@ export const CircuitCornerLab: React.FC = () => {
 
             {(cornerDetail?.incidents || []).length > 0 && (
               <>
-                <div className="apex-label mb-1.5 text-[#EF4444]">RECORDED CORNER INCIDENTS</div>
+                <div className="mb-1.5">
+                  <MetricLabel
+                    label="RECORDED CORNER INCIDENTS"
+                    className="text-[#FF3333]"
+                    tip="Race-control flagged incidents, offs, or retirements matched to this corner distance."
+                  />
+                </div>
                 <div className="space-y-1 max-h-28 overflow-y-auto apex-scrollbar">
                   {cornerDetail.incidents.map((inc: any) => (
-                    <div key={inc.incident_id} className="apex-well px-2.5 py-1 text-[11px] text-[#94A3B8]">
-                      <span className="font-mono-num text-[#F87171] mr-1.5">
+                    <div key={inc.incident_id} className="apex-well px-2.5 py-1 text-[11px] text-[#A1A1AA]">
+                      <span className="font-mono-num text-[#FF3333] mr-1.5">
                         {inc.season} L{inc.lap_number ?? "?"} {inc.driver_code}
                       </span>
                       {inc.incident_type}
@@ -381,22 +440,39 @@ export const CircuitCornerLab: React.FC = () => {
 
             {fp?.supported && (
               <div className="apex-panel p-4 apex-enter apex-enter-4">
-                <div className="apex-label mb-3">CIRCUIT PERFORMANCE FINGERPRINT</div>
+                <div className="mb-3">
+                  <MetricLabel
+                    label="CIRCUIT PERFORMANCE FINGERPRINT"
+                    title="Circuit Performance Fingerprint"
+                    tip="Normalized 0–100% engineering profile summarizing braking severity, high-speed aerodynamic demand, traction zones, and overtake difficulty."
+                  />
+                </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  {Object.entries(fp.dimensions || {}).map(([k, v]: [string, any]) => (
-                    <div key={k} className="apex-well p-2.5">
-                      <div className="text-[10px] text-[#64748B] uppercase font-mono-num">{k.replace(/_/g, " ")}</div>
-                      <div className="text-sm font-mono-num font-bold text-[#EDF2F7] mt-0.5">
-                        {(Number(v) * 100).toFixed(1)}%
+                  {Object.entries(fp.dimensions || {}).map(([k, v]: [string, any]) => {
+                    const ratio = Math.max(0, Math.min(1, Number(v)));
+                    const barColor =
+                      ratio >= 0.72
+                        ? "#E10600"
+                        : ratio >= 0.5
+                          ? "#C084FC"
+                          : ratio >= 0.3
+                            ? "#2D9CDB"
+                            : "#00D67D";
+                    return (
+                      <div key={k} className="apex-well p-2.5">
+                        <div className="text-[10px] text-[#71717A] uppercase font-mono-num">{k.replace(/_/g, " ")}</div>
+                        <div className="text-sm font-mono-num font-bold text-[#FAFAFA] mt-0.5">
+                          {(ratio * 100).toFixed(1)}%
+                        </div>
+                        <div className="h-1.5 bg-[#26262E] rounded mt-1.5 overflow-hidden">
+                          <div
+                            className="h-full origin-left apex-bar-sweep"
+                            style={{ width: `${(ratio * 100).toFixed(1)}%`, backgroundColor: barColor }}
+                          />
+                        </div>
                       </div>
-                      <div className="h-1 bg-[#1E2631] rounded mt-1.5 overflow-hidden">
-                        <div
-                          className="h-full w-full bg-[#00D2BE] origin-left transition-transform duration-300"
-                          style={{ transform: `scaleX(${Math.max(0, Math.min(1, Number(v)))})` }}
-                        />
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             )}

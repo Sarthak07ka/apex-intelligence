@@ -2,8 +2,10 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { apiGet } from "../api/client";
 import { DriverRadar } from "../components/DriverRadar";
+import { InfoTooltip, MetricLabel } from "../components/InfoTooltip";
 import { useApex } from "../state/ApexContext";
 import type { DriverProfile } from "../types/apex";
+import { getTeamColor } from "../utils/teamColors";
 
 const PILL_PREVIEW_LIMIT = 22;
 
@@ -127,26 +129,28 @@ export const DriverConstructorLab: React.FC<{ initialTab?: "drivers" | "construc
 
   return (
     <div className="space-y-5">
-      <div className="apex-panel p-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="apex-panel p-4 flex flex-wrap items-center justify-between gap-3 apex-enter">
         <div>
           <span className="apex-label">
             {activeTab === "constructors"
               ? "CONSTRUCTOR WEAKNESS PATTERNS & RELIABILITY STRESS"
               : "MULTIDIMENSIONAL DRIVER DNA & TEAMMATE RESIDUALS"}
           </span>
-          <h1 className="text-base font-semibold text-[#EDF2F7]">
+          <h1 className="text-base font-semibold text-[#FAFAFA]">
             {activeTab === "constructors"
               ? `Constructor Weakness Explorer (${season || "All Seasons"})`
               : `Driver Performance DNA & Constructor Explorer (${season || "All Seasons"})`}
           </h1>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5 bg-[#080A0D] p-1 rounded border border-[#1E2631]">
+        <div className="flex flex-wrap items-center gap-1.5 bg-[#09090B] p-1 rounded border border-[#26262E]">
           <button
             type="button"
             onClick={() => switchTab("drivers")}
             aria-pressed={activeTab === "drivers"}
-            className={`px-3 py-1 rounded text-xs font-medium ${
-              activeTab === "drivers" ? "bg-[#00D2BE]/15 text-[#00D2BE]" : "text-[#94A3B8] hover:text-[#EDF2F7]"
+            className={`px-3 py-1 rounded text-xs font-medium transition-colors ${
+              activeTab === "drivers"
+                ? "bg-[#E10600] text-white"
+                : "text-[#A1A1AA] hover:text-[#FAFAFA]"
             }`}
           >
             Drivers ({drivers.length})
@@ -155,8 +159,10 @@ export const DriverConstructorLab: React.FC<{ initialTab?: "drivers" | "construc
             type="button"
             onClick={() => switchTab("constructors")}
             aria-pressed={activeTab === "constructors"}
-            className={`px-3 py-1 rounded text-xs font-medium ${
-              activeTab === "constructors" ? "bg-[#00D2BE]/15 text-[#00D2BE]" : "text-[#94A3B8] hover:text-[#EDF2F7]"
+            className={`px-3 py-1 rounded text-xs font-medium transition-colors ${
+              activeTab === "constructors"
+                ? "bg-[#E10600] text-white"
+                : "text-[#A1A1AA] hover:text-[#FAFAFA]"
             }`}
           >
             Constructors ({constructors.length})
@@ -165,12 +171,12 @@ export const DriverConstructorLab: React.FC<{ initialTab?: "drivers" | "construc
       </div>
 
       {error && (
-        <div role="alert" className="apex-panel p-3 border-[#EF4444]/40 flex flex-wrap items-center justify-between gap-2 text-xs text-[#F87171]">
+        <div role="alert" className="apex-panel p-3 border-[#FF3333]/40 flex flex-wrap items-center justify-between gap-2 text-xs text-[#FF3333]">
           <span>{error}</span>
           <button
             type="button"
             onClick={() => setRetrySeq((n) => n + 1)}
-            className="px-2.5 py-1 rounded bg-[#141920] border border-[#2C3746] hover:border-[#00D2BE] text-[#EDF2F7]"
+            className="px-2.5 py-1 rounded bg-[#141418] border border-[#26262E] hover:border-[#E10600] text-[#FAFAFA]"
           >
             Retry
           </button>
@@ -180,20 +186,31 @@ export const DriverConstructorLab: React.FC<{ initialTab?: "drivers" | "construc
       {activeTab === "drivers" && (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
           {/* Driver DNA Radar & Selector */}
-          <div className="xl:col-span-5 apex-panel p-4 space-y-3">
+          <div className="xl:col-span-5 apex-panel p-4 space-y-3 apex-enter apex-enter-next">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="apex-label">DRIVER DNA FINGERPRINT (UP TO 3)</span>
-              <span className="text-[11px] font-mono-num text-[#64748B]">± uncertainty radius</span>
+              <MetricLabel
+                label="DRIVER DNA FINGERPRINT (UP TO 3)"
+                title="Driver DNA Fingerprint"
+                tip="8-axis normalized telemetry fingerprint colored by constructor livery. Only drivers with processed high-frequency telemetry render on the radar."
+              />
+              <InfoTooltip
+                title="Uncertainty Radius"
+                content="Radial sample dispersion (1 / sqrt(n)) across recorded laps. More telemetry laps shrink the estimation uncertainty."
+              >
+                <span className="text-[11px] font-mono-num text-[#71717A] cursor-help underline decoration-dotted decoration-[#71717A]/60 underline-offset-2">
+                  ± uncertainty radius
+                </span>
+              </InfoTooltip>
             </div>
 
             {compared.length === 0 ? (
-              <div className="apex-well p-6 text-center text-xs text-[#94A3B8]">
+              <div className="apex-well p-6 text-center text-xs text-[#A1A1AA]">
                 Select up to 3 drivers below to compare telemetry DNA scores.
               </div>
             ) : comparedWithDna.length === 0 ? (
               <div className="apex-well p-5 text-center space-y-1.5">
-                <div className="font-mono-num text-xs font-semibold text-[#F59E0B]">N/A · Requires telemetry</div>
-                <div className="text-[11px] text-[#94A3B8]">
+                <div className="font-mono-num text-xs font-semibold text-[#F5C518]">N/A · Requires telemetry</div>
+                <div className="text-[11px] text-[#A1A1AA]">
                   Detailed DNA metrics are unavailable for{" "}
                   {compared.map((d) => `${d.driver_code}${season == null ? ` '${String(d.season ?? "").slice(-2)}` : ""}`).join(", ")}.
                   Select a telemetry-processed season to plot driver radar fingerprints.
@@ -203,7 +220,7 @@ export const DriverConstructorLab: React.FC<{ initialTab?: "drivers" | "construc
               <>
                 <DriverRadar drivers={comparedWithDna} />
                 {comparedWithDna.length < compared.length && (
-                  <div className="text-[11px] text-[#F59E0B] font-mono-num text-center">
+                  <div className="text-[11px] text-[#F5C518] font-mono-num text-center">
                     Omitted drivers without telemetry DNA:{" "}
                     {compared
                       .filter((d) => !hasTelemetryDna(d))
@@ -216,25 +233,32 @@ export const DriverConstructorLab: React.FC<{ initialTab?: "drivers" | "construc
             )}
 
             {compared.length > 0 && (
-              <div className="border-t border-[#1E2631] pt-2.5 space-y-1.5">
-                <div className="apex-label">DNA CHANNEL AVAILABILITY</div>
+              <div className="border-t border-[#26262E] pt-2.5 space-y-1.5">
+                <MetricLabel
+                  label="DNA CHANNEL AVAILABILITY"
+                  tip="Exact numeric values backing the radar axes. Telemetry-only channels explicitly report N/A until high-rate telemetry is ingested."
+                />
                 <div className="overflow-x-auto">
                   <table className="w-full text-[11px] font-mono-num">
-                    <thead className="text-[10px] text-[#64748B] uppercase">
+                    <thead className="text-[10px] text-[#71717A] uppercase">
                       <tr>
                         <th className="py-1 pr-2 text-left">Metric</th>
                         {compared.map((d, i) => (
-                          <th key={`${driverSelectionKey(d)}-${i}`} className="py-1 px-1 text-right text-[#00D2BE]">
+                          <th
+                            key={`${driverSelectionKey(d)}-${i}`}
+                            className="py-1 px-1 text-right font-semibold"
+                            style={{ color: getTeamColor(d.constructor_id, d.driver_code) }}
+                          >
                             {d.driver_code}
                             {season == null && d.season != null ? ` '${String(d.season).slice(-2)}` : ""}
                           </th>
                         ))}
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#1E2631]/40">
+                    <tbody className="divide-y divide-[#26262E]/70">
                       {DNA_FIELDS.map((field) => (
                         <tr key={field.key}>
-                          <td className="py-1 pr-2 text-[#94A3B8]">{field.label}</td>
+                          <td className="py-1 pr-2 text-[#A1A1AA]">{field.label}</td>
                           {compared.map((d, i) => {
                             const val = d[field.key];
                             const avail = isFiniteNum(val);
@@ -242,7 +266,7 @@ export const DriverConstructorLab: React.FC<{ initialTab?: "drivers" | "construc
                               <td
                                 key={`${driverSelectionKey(d)}-${field.key}-${i}`}
                                 title={avail ? undefined : "Requires telemetry"}
-                                className={`py-1 px-1 text-right ${avail ? "text-[#EDF2F7]" : "text-[#64748B]"}`}
+                                className={`py-1 px-1 text-right ${avail ? "text-[#FAFAFA]" : "text-[#71717A]"}`}
                               >
                                 {avail ? formatDnaValue(val, field.kind) : "N/A"}
                               </td>
@@ -256,7 +280,7 @@ export const DriverConstructorLab: React.FC<{ initialTab?: "drivers" | "construc
               </div>
             )}
 
-            <div className="pt-2 border-t border-[#1E2631] space-y-2">
+            <div className="pt-2 border-t border-[#26262E] space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <input
                   type="text"
@@ -267,9 +291,9 @@ export const DriverConstructorLab: React.FC<{ initialTab?: "drivers" | "construc
                   }}
                   aria-label="Filter drivers"
                   placeholder="Filter driver code, team, season..."
-                  className="min-w-0 flex-1 bg-[#080A0D] border border-[#1E2631] rounded px-2 py-1 text-[11px] font-mono-num text-[#EDF2F7] outline-none focus:border-[#00D2BE]"
+                  className="min-w-0 flex-1 bg-[#09090B] border border-[#26262E] rounded px-2 py-1 text-[11px] font-mono-num text-[#FAFAFA] outline-none focus:border-[#E10600]"
                 />
-                <span className="text-[10px] font-mono-num text-[#64748B] shrink-0">
+                <span className="text-[10px] font-mono-num text-[#71717A] shrink-0">
                   Showing {visiblePillDrivers.length} of {filteredDrivers.length}
                 </span>
               </div>
@@ -277,14 +301,18 @@ export const DriverConstructorLab: React.FC<{ initialTab?: "drivers" | "construc
                 {visiblePillDrivers.map((d, idx) => {
                   const selKey = driverSelectionKey(d);
                   const active = selectedDriverKeys.includes(selKey);
+                  const stripe = getTeamColor(d.constructor_id, d.driver_code);
                   return (
                     <button
                       key={`${selKey}-${idx}`}
                       type="button"
                       aria-pressed={active}
                       onClick={() => toggleDriver(selKey)}
-                      className={`px-2 py-0.5 rounded text-[11px] font-mono-num border ${
-                        active ? "bg-[#00D2BE]/15 border-[#00D2BE]/50 text-[#00D2BE]" : "bg-[#141920] border-[#1E2631] text-[#94A3B8]"
+                      style={{ borderLeft: `3px solid ${stripe}` }}
+                      className={`px-2 py-0.5 rounded text-[11px] font-mono-num border transition-colors ${
+                        active
+                          ? "bg-[#E10600]/15 border-[#E10600]/60 text-[#FAFAFA]"
+                          : "bg-[#141418] border-[#26262E] text-[#A1A1AA] hover:border-[#3F3F46]"
                       }`}
                     >
                       {d.driver_code}
@@ -296,7 +324,7 @@ export const DriverConstructorLab: React.FC<{ initialTab?: "drivers" | "construc
                   <button
                     type="button"
                     onClick={() => setShowAllPills((v) => !v)}
-                    className="px-2 py-0.5 rounded text-[11px] font-mono-num border border-[#2C3746] bg-[#080A0D] text-[#00D2BE] hover:border-[#00D2BE]"
+                    className="px-2 py-0.5 rounded text-[11px] font-mono-num border border-[#26262E] bg-[#09090B] text-[#E10600] hover:border-[#E10600]"
                   >
                     {showAllPills ? "Show less" : `+${filteredDrivers.length - PILL_PREVIEW_LIMIT} more`}
                   </button>
@@ -306,28 +334,45 @@ export const DriverConstructorLab: React.FC<{ initialTab?: "drivers" | "construc
           </div>
 
           {/* Driver Metrics Table */}
-          <div className="xl:col-span-7 apex-panel overflow-hidden">
-            <div className="px-4 py-2.5 border-b border-[#1E2631]">
-              <span className="apex-label">EVIDENCE-WEIGHTED DRIVER PROFILES (N={drivers.length})</span>
+          <div className="xl:col-span-7 apex-panel overflow-hidden apex-enter apex-enter-next">
+            <div className="px-4 py-2.5 border-b border-[#26262E] flex items-center justify-between">
+              <MetricLabel
+                label={`EVIDENCE-WEIGHTED DRIVER PROFILES (N=${drivers.length})`}
+                title="Evidence-Weighted Driver Profiles"
+                tip="Click up to 3 drivers to pin them to the DNA Fingerprint Radar. Metrics marked N/A require telemetry ingestion for that season."
+              />
             </div>
             <div className="max-h-[480px] overflow-auto apex-scrollbar">
               <table className="w-full text-xs">
-                <thead className="bg-[#080A0D] text-[10px] font-mono-num text-[#64748B] uppercase">
+                <thead className="sticky top-0 z-10 bg-[#09090B] text-[10px] font-mono-num text-[#71717A] uppercase border-b border-[#26262E]">
                   <tr>
                     <th className="px-3 py-2 text-left">Driver</th>
                     <th className="px-3 py-2 text-left">Constructor</th>
-                    <th className="px-3 py-2 text-right">Race Z</th>
-                    <th className="px-3 py-2 text-right">Quali Z</th>
-                    <th className="px-3 py-2 text-right">Consist</th>
-                    <th className="px-3 py-2 text-right">Conv Rate</th>
-                    <th className="px-3 py-2 text-right">Defence</th>
-                    <th className="px-3 py-2 text-right">Laps (±Unc)</th>
+                    <th className="px-3 py-2 text-right">
+                      <MetricLabel label="Race Z" tip="Normalized race pace z-score vs field/teammate baseline (+ = faster pace)." />
+                    </th>
+                    <th className="px-3 py-2 text-right">
+                      <MetricLabel label="Quali Z" tip="Normalized single-lap qualifying z-score relative to grid peers." />
+                    </th>
+                    <th className="px-3 py-2 text-right">
+                      <MetricLabel label="Consist" tip="Lap-time repeatability score (requires telemetry-processed green-flag laps)." />
+                    </th>
+                    <th className="px-3 py-2 text-right">
+                      <MetricLabel label="Conv Rate" tip="Fraction of close attacking encounters converted into completed on-track overtakes." />
+                    </th>
+                    <th className="px-3 py-2 text-right">
+                      <MetricLabel label="Defence" tip="Fraction of defended track-position encounters successfully held." />
+                    </th>
+                    <th className="px-3 py-2 text-right">
+                      <MetricLabel label="Laps (±Unc)" tip="Representative sample lap count and ± standard-error uncertainty radius." />
+                    </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#1E2631]/60 font-mono-num">
+                <tbody className="divide-y divide-[#26262E] font-mono-num">
                   {drivers.map((d, idx) => {
                     const selKey = driverSelectionKey(d);
                     const active = selectedDriverKeys.includes(selKey);
+                    const stripe = getTeamColor(d.constructor_id, d.driver_code);
                     const raceZ = isFiniteNum(d.race_pace_z) ? d.race_pace_z : null;
                     const qualiZ = isFiniteNum(d.qualifying_pace_z) ? d.qualifying_pace_z : null;
                     const consist = isFiniteNum(d.consistency_score) ? d.consistency_score : null;
@@ -346,32 +391,35 @@ export const DriverConstructorLab: React.FC<{ initialTab?: "drivers" | "construc
                             toggleDriver(selKey);
                           }
                         }}
-                        className={`cursor-pointer hover:bg-[#141920] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-[#00D2BE] ${
-                          active ? "bg-[#00D2BE]/10" : ""
+                        className={`cursor-pointer hover:bg-[#1A1A20] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-[#E10600] ${
+                          active ? "bg-[#E10600]/10" : ""
                         }`}
                       >
-                        <td className="px-3 py-2 font-semibold text-[#00D2BE] whitespace-nowrap">
+                        <td
+                          className="px-3 py-2 font-semibold text-[#FAFAFA] whitespace-nowrap"
+                          style={{ borderLeft: `3px solid ${stripe}` }}
+                        >
                           {d.driver_code}
                           {season == null && d.season != null ? ` '${String(d.season).slice(-2)}` : ""}
                         </td>
-                        <td className="px-3 py-2 text-[#94A3B8]">{d.constructor_id}</td>
+                        <td className="px-3 py-2 text-[#A1A1AA]">{d.constructor_id}</td>
                         <td
                           title={raceZ == null ? "Requires telemetry" : undefined}
                           className={`px-3 py-2 text-right ${
-                            raceZ == null ? "text-[#64748B]" : raceZ >= 0 ? "text-[#10B981]" : "text-[#F59E0B]"
+                            raceZ == null ? "text-[#71717A]" : raceZ >= 0 ? "text-[#00D67D]" : "text-[#F5C518]"
                           }`}
                         >
                           {raceZ != null ? `${raceZ >= 0 ? "+" : ""}${raceZ.toFixed(2)}` : "N/A"}
                         </td>
-                        <td className="px-3 py-2 text-right">
+                        <td className="px-3 py-2 text-right text-[#D4D4D8]">
                           {qualiZ != null ? `${qualiZ >= 0 ? "+" : ""}${qualiZ.toFixed(2)}` : "N/A"}
                         </td>
-                        <td title={consist == null ? "Requires telemetry" : undefined} className="px-3 py-2 text-right">
+                        <td title={consist == null ? "Requires telemetry" : undefined} className="px-3 py-2 text-right text-[#D4D4D8]">
                           {consist != null ? `${(consist * 100).toFixed(0)}%` : "N/A"}
                         </td>
-                        <td className="px-3 py-2 text-right">{conv != null ? `${(conv * 100).toFixed(0)}%` : "N/A"}</td>
-                        <td className="px-3 py-2 text-right">{def != null ? `${(def * 100).toFixed(0)}%` : "N/A"}</td>
-                        <td className="px-3 py-2 text-right text-[#64748B]">
+                        <td className="px-3 py-2 text-right text-[#D4D4D8]">{conv != null ? `${(conv * 100).toFixed(0)}%` : "N/A"}</td>
+                        <td className="px-3 py-2 text-right text-[#D4D4D8]">{def != null ? `${(def * 100).toFixed(0)}%` : "N/A"}</td>
+                        <td className="px-3 py-2 text-right text-[#71717A]">
                           {d.sample_laps ?? 0} (±{unc != null ? unc.toFixed(2) : "N/A"})
                         </td>
                       </tr>
@@ -386,73 +434,104 @@ export const DriverConstructorLab: React.FC<{ initialTab?: "drivers" | "construc
 
       {/* Constructor Weakness Explorer */}
       {activeTab === "constructors" && (
-        <div className="apex-panel p-4 space-y-3">
+        <div className="apex-panel p-4 space-y-3 apex-enter apex-enter-next">
           <div>
-            <span className="apex-label">CONSTRUCTOR WEAKNESS EXPLORER</span>
-            <h2 className="text-sm font-semibold text-[#EDF2F7]">Statistically Flagged Constructor Patterns & Alternative Explanations</h2>
+            <MetricLabel
+              label="CONSTRUCTOR WEAKNESS EXPLORER"
+              tip="Surfaces recurring constructor execution gaps (pit stop loss, reliability, qualifying-to-race fade) alongside explicit alternative hypotheses."
+            />
+            <h2 className="text-sm font-semibold text-[#FAFAFA] mt-0.5">
+              Statistically Flagged Constructor Patterns & Alternative Explanations
+            </h2>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {constructors.map((c, idx) => (
-              <div key={`${c.constructor_id}-${idx}`} className="apex-well p-3.5 space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-1">
-                  <span className="font-semibold text-sm text-[#EDF2F7]">{c.constructor_name}</span>
-                  <span className="font-mono-num text-xs text-[#00D2BE]">{c.total_points} pts · {c.race_entries} starts</span>
-                </div>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] font-mono-num text-[#94A3B8]">
-                  <div>Avg Grid: <strong className="text-[#EDF2F7]">P{c.avg_grid ?? "--"}</strong></div>
-                  <div>Avg Fin: <strong className="text-[#EDF2F7]">P{c.avg_finish ?? "--"}</strong></div>
-                  <div>DNF: <strong className="text-[#F59E0B]">{(c.dnf_rate * 100).toFixed(1)}%</strong></div>
-                  <div>Pit Med: <strong className="text-[#EDF2F7]">{c.median_pit_lane_s ? `${c.median_pit_lane_s}s` : "--"}</strong></div>
-                </div>
-                {c.identified_weaknesses.length > 0 ? (
-                  <div className="space-y-1.5 pt-1">
-                    {c.identified_weaknesses.map((w: any, wi: number) => (
-                      <div key={wi} className="bg-[#0E1217] border border-[#F59E0B]/30 rounded p-2 text-[11px]">
-                        <div className="font-mono-num text-[#F59E0B] font-semibold">{w.area} (n={w.sample_size})</div>
-                        <div className="text-[#EDF2F7] mt-0.5">{w.metric}</div>
-                        <div className="text-[#64748B] mt-0.5">Alt. explanation: {w.alternative_explanation}</div>
-                      </div>
-                    ))}
+            {constructors.map((c, idx) => {
+              const stripe = getTeamColor(c.constructor_id);
+              return (
+                <div
+                  key={`${c.constructor_id}-${idx}`}
+                  style={{ borderLeft: `3px solid ${stripe}` }}
+                  className="apex-well p-3.5 space-y-2 apex-card-lift"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-1">
+                    <span className="font-semibold text-sm text-[#FAFAFA]">{c.constructor_name}</span>
+                    <span className="font-mono-num text-xs text-[#2D9CDB]">{c.total_points} pts · {c.race_entries} starts</span>
                   </div>
-                ) : (
-                  <div className="text-[11px] text-[#10B981]">No statistically flagged recurring weakness above threshold.</div>
-                )}
-              </div>
-            ))}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] font-mono-num text-[#A1A1AA]">
+                    <div>Avg Grid: <strong className="text-[#FAFAFA]">P{c.avg_grid ?? "--"}</strong></div>
+                    <div>Avg Fin: <strong className="text-[#FAFAFA]">P{c.avg_finish ?? "--"}</strong></div>
+                    <div>DNF: <strong className="text-[#F5C518]">{(c.dnf_rate * 100).toFixed(1)}%</strong></div>
+                    <div>Pit Med: <strong className="text-[#FAFAFA]">{c.median_pit_lane_s ? `${c.median_pit_lane_s}s` : "--"}</strong></div>
+                  </div>
+                  {c.identified_weaknesses.length > 0 ? (
+                    <div className="space-y-1.5 pt-1">
+                      {c.identified_weaknesses.map((w: any, wi: number) => (
+                        <div key={wi} className="bg-[#09090B] border border-[#F5C518]/30 rounded p-2 text-[11px]">
+                          <div className="font-mono-num text-[#F5C518] font-semibold">{w.area} (n={w.sample_size})</div>
+                          <div className="text-[#FAFAFA] mt-0.5">{w.metric}</div>
+                          <div className="text-[#71717A] mt-0.5">Alt. explanation: {w.alternative_explanation}</div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="text-[11px] text-[#00D67D]">No statistically flagged recurring weakness above threshold.</div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
       )}
 
       {/* Reliability & PU Component Allocation Intelligence */}
       {activeTab === "constructors" && reliability.length > 0 && (
-        <div className="apex-panel overflow-hidden">
-          <div className="px-4 py-2.5 border-b border-[#1E2631] flex flex-wrap items-center justify-between gap-2">
-            <span className="apex-label">RELIABILITY & POWER-UNIT COMPONENT ALLOCATION STRESS</span>
-            <span className="text-[11px] font-mono-num text-[#64748B]">Mechanical vs Collision DNF Separation</span>
+        <div className="apex-panel overflow-hidden apex-enter apex-enter-last">
+          <div className="px-4 py-2.5 border-b border-[#26262E] flex flex-wrap items-center justify-between gap-2">
+            <MetricLabel
+              label="RELIABILITY & POWER-UNIT COMPONENT ALLOCATION STRESS"
+              tip="Separates mechanical power-unit/gearbox retirements from collision or driver-incident DNFs over car starts."
+            />
+            <span className="text-[11px] font-mono-num text-[#71717A]">Mechanical vs Collision DNF Separation</span>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-xs font-mono-num">
-              <thead className="bg-[#080A0D] text-[10px] text-[#64748B] uppercase">
+              <thead className="bg-[#09090B] text-[10px] text-[#71717A] uppercase border-b border-[#26262E]">
                 <tr>
                   <th className="px-3 py-2 text-left">Constructor</th>
                   <th className="px-3 py-2 text-right">Starts</th>
-                  <th className="px-3 py-2 text-right">Finish Rate</th>
-                  <th className="px-3 py-2 text-right">Mech DNFs</th>
-                  <th className="px-3 py-2 text-right">Mech Rate</th>
-                  <th className="px-3 py-2 text-right">PU Stress Index</th>
+                  <th className="px-3 py-2 text-right">
+                    <MetricLabel label="Finish Rate" tip="Proportion of classified car starts reaching the chequered flag." />
+                  </th>
+                  <th className="px-3 py-2 text-right">
+                    <MetricLabel label="Mech DNFs" tip="Retirements classified as mechanical, PU, hydraulic, or electrical failures." />
+                  </th>
+                  <th className="px-3 py-2 text-right">
+                    <MetricLabel label="Mech Rate" tip="Mechanical DNF rate normalized per car start." />
+                  </th>
+                  <th className="px-3 py-2 text-right">
+                    <MetricLabel label="PU Stress Index" tip="Relative power-unit attrition multiple against fleet median (>1.0x indicates elevated failure exposure)." />
+                  </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#1E2631]/60">
-                {reliability.slice(0, 12).map((r: any, idx: number) => (
-                  <tr key={`${r.season || "all"}-${r.constructor_id}-${idx}`} className="hover:bg-[#141920]">
-                    <td className="px-3 py-1.5 font-semibold text-[#EDF2F7]">{r.constructor_name}</td>
-                    <td className="px-3 py-1.5 text-right">{r.car_starts}</td>
-                    <td className="px-3 py-1.5 text-right text-[#10B981]">{(r.finish_rate * 100).toFixed(1)}%</td>
-                    <td className="px-3 py-1.5 text-right text-[#F59E0B]">{r.mechanical_dnfs}</td>
-                    <td className="px-3 py-1.5 text-right">{(r.mechanical_dnf_rate * 100).toFixed(1)}%</td>
-                    <td className="px-3 py-1.5 text-right text-[#00D2BE]">{r.estimated_pu_stress_index}x</td>
-                  </tr>
-                ))}
+              <tbody className="divide-y divide-[#26262E]">
+                {reliability.slice(0, 12).map((r: any, idx: number) => {
+                  const stripe = getTeamColor(r.constructor_id);
+                  return (
+                    <tr key={`${r.season || "all"}-${r.constructor_id}-${idx}`} className="hover:bg-[#1A1A20]">
+                      <td
+                        className="px-3 py-1.5 font-semibold text-[#FAFAFA]"
+                        style={{ borderLeft: `3px solid ${stripe}` }}
+                      >
+                        {r.constructor_name}
+                      </td>
+                      <td className="px-3 py-1.5 text-right text-[#D4D4D8]">{r.car_starts}</td>
+                      <td className="px-3 py-1.5 text-right text-[#00D67D]">{(r.finish_rate * 100).toFixed(1)}%</td>
+                      <td className="px-3 py-1.5 text-right text-[#F5C518]">{r.mechanical_dnfs}</td>
+                      <td className="px-3 py-1.5 text-right text-[#D4D4D8]">{(r.mechanical_dnf_rate * 100).toFixed(1)}%</td>
+                      <td className="px-3 py-1.5 text-right text-[#E10600] font-semibold">{r.estimated_pu_stress_index}x</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

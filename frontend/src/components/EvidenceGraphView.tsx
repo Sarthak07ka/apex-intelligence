@@ -1,4 +1,5 @@
-import React from "react";
+import React, { useMemo, useState } from "react";
+import { InfoTooltip } from "../components/InfoTooltip";
 
 interface GraphNode {
   id: string;
@@ -14,98 +15,180 @@ interface GraphEdge {
 }
 
 const NODE_COLORS: Record<string, string> = {
-  RESEARCH_FINDING: "#00D2BE",
-  RACE: "#38BDF8",
-  ENCOUNTER: "#F59E0B",
-  OVERTAKE: "#10B981",
-  DRIVER: "#E2E8F0",
-  SOURCE_PROVENANCE: "#A855F7",
+  RESEARCH_FINDING: "#E10600",
+  RACE: "#2D9CDB",
+  ENCOUNTER: "#F5C518",
+  OVERTAKE: "#00D67D",
+  DRIVER: "#F4F4F5",
+  SOURCE_PROVENANCE: "#C084FC",
 };
 
+const TYPE_LABELS: Record<string, string> = {
+  RESEARCH_FINDING: "Finding",
+  RACE: "Race",
+  ENCOUNTER: "Encounter",
+  OVERTAKE: "Overtake",
+  DRIVER: "Driver",
+  SOURCE_PROVENANCE: "Source",
+};
+
+function formatMetaValue(val: unknown): string {
+  if (val == null) return "—";
+  if (typeof val === "number") return Number.isInteger(val) ? val.toLocaleString() : val.toFixed(3);
+  if (typeof val === "boolean") return val ? "Yes" : "No";
+  if (typeof val === "object") return JSON.stringify(val);
+  return String(val);
+}
+
 export const EvidenceGraphView: React.FC<{ nodes: GraphNode[]; edges: GraphEdge[] }> = ({ nodes, edges }) => {
-  if (!nodes || nodes.length === 0) return null;
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
 
-  const layers = ["RESEARCH_FINDING", "RACE", "ENCOUNTER", "OVERTAKE", "DRIVER", "SOURCE_PROVENANCE"];
-  const grouped: Record<string, GraphNode[]> = {};
-  for (const n of nodes) {
-    (grouped[n.type] ||= []).push(n);
-  }
-  const activeLayers = layers.filter((l) => (grouped[l] || []).length > 0);
-  const maxPerLayer = Math.max(1, ...activeLayers.map((l) => (grouped[l] || []).length));
-  const W = Math.max(760, maxPerLayer * 142 + 40);
-  const H = Math.max(240, activeLayers.length * 64 + 20);
-  const pos = new Map<string, { x: number; y: number }>();
+  const layout = useMemo(() => {
+    if (!nodes || nodes.length === 0) return null;
+    const layers = ["RESEARCH_FINDING", "RACE", "ENCOUNTER", "OVERTAKE", "DRIVER", "SOURCE_PROVENANCE"];
+    const grouped: Record<string, GraphNode[]> = {};
+    for (const n of nodes) {
+      (grouped[n.type] ||= []).push(n);
+    }
+    const activeLayers = layers.filter((l) => (grouped[l] || []).length > 0);
+    // Include any unexpected node types gracefully.
+    for (const t of Object.keys(grouped)) {
+      if (!activeLayers.includes(t)) activeLayers.push(t);
+    }
 
-  activeLayers.forEach((layer, li) => {
-    const arr = grouped[layer] || [];
-    const y = 34 + li * 62;
-    arr.forEach((node, ni) => {
-      const x = ((ni + 1) / (arr.length + 1)) * (W - 40) + 20;
-      pos.set(node.id, { x, y });
+    const nodeW = 166;
+    const nodeH = 44;
+    const colGap = 28;
+    const rowGap = 40;
+    const padX = 24;
+    const padY = 22;
+    const maxPerLayer = Math.max(1, ...activeLayers.map((l) => (grouped[l] || []).length));
+    const W = Math.max(760, maxPerLayer * (nodeW + colGap) - colGap + padX * 2);
+    const H = Math.max(240, activeLayers.length * (nodeH + rowGap) - rowGap + padY * 2);
+
+    const pos = new Map<string, { x: number; y: number }>();
+    activeLayers.forEach((layer, li) => {
+      const arr = grouped[layer] || [];
+      const y = padY + li * (nodeH + rowGap) + nodeH / 2;
+      const totalRowW = arr.length * nodeW + Math.max(0, arr.length - 1) * colGap;
+      const startX = (W - totalRowW) / 2;
+      arr.forEach((node, ni) => {
+        const x = startX + ni * (nodeW + colGap) + nodeW / 2;
+        pos.set(node.id, { x, y });
+      });
     });
-  });
+
+    return { W, H, nodeW, nodeH, pos };
+  }, [nodes]);
+
+  const connectedIds = useMemo(() => {
+    if (!hoveredId) return null;
+    const set = new Set<string>([hoveredId]);
+    for (const e of edges) {
+      if (e.source === hoveredId) set.add(e.target);
+      if (e.target === hoveredId) set.add(e.source);
+    }
+    return set;
+  }, [hoveredId, edges]);
+
+  if (!layout || !nodes || nodes.length === 0) return null;
+
+  const { W, H, nodeW, nodeH, pos } = layout;
 
   return (
-    <div className="apex-well p-2 overflow-x-auto">
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto min-w-[620px]">
-        {edges.map((e, i) => {
-          const s = pos.get(e.source);
-          const t = pos.get(e.target);
-          if (!s || !t) return null;
-          return (
-            <line
-              key={i}
-              x1={s.x}
-              y1={s.y}
-              x2={t.x}
-              y2={t.y}
-              stroke="#2C3746"
-              strokeWidth="1.2"
-            />
-          );
-        })}
+    <div className="apex-well bg-[#09090B] border-[#26262E] p-3 overflow-x-auto apex-scrollbar">
+      <div className="relative mx-auto" style={{ width: W, height: H }}>
+        {/* Edge SVG Layer */}
+        <svg
+          width={W}
+          height={H}
+          viewBox={`0 0 ${W} ${H}`}
+          className="absolute inset-0 pointer-events-none"
+        >
+          {edges.map((e, i) => {
+            const s = pos.get(e.source);
+            const t = pos.get(e.target);
+            if (!s || !t) return null;
+            const isHighlighted = hoveredId != null && (e.source === hoveredId || e.target === hoveredId);
+            const isDimmed = hoveredId != null && !isHighlighted;
+            const srcNode = nodes.find((n) => n.id === e.source);
+            const strokeColor = isHighlighted ? (NODE_COLORS[srcNode?.type || ""] || "#FAFAFA") : "#26262E";
+            const midY = (s.y + t.y) / 2;
+            const d = `M ${s.x} ${s.y + nodeH / 2} C ${s.x} ${midY}, ${t.x} ${midY}, ${t.x} ${t.y - nodeH / 2}`;
+            return (
+              <path
+                key={`${e.source}-${e.target}-${i}`}
+                d={d}
+                fill="none"
+                stroke={strokeColor}
+                strokeWidth={isHighlighted ? 2 : 1.2}
+                strokeOpacity={isDimmed ? 0.25 : isHighlighted ? 0.95 : 0.85}
+                style={{ transition: "stroke 180ms ease, stroke-opacity 180ms ease, stroke-width 180ms ease" }}
+              />
+            );
+          })}
+        </svg>
+
+        {/* Interactive Node Cards with InfoTooltip */}
         {nodes.map((n) => {
           const p = pos.get(n.id);
           if (!p) return null;
-          const col = NODE_COLORS[n.type] || "#94A3B8";
+          const col = NODE_COLORS[n.type] || "#A1A1AA";
           const safeLabel = String(n.label ?? "");
-          const shortLbl = safeLabel.length > 20 ? `${safeLabel.slice(0, 18)}…` : safeLabel;
+          const shortLbl = safeLabel.length > 21 ? `${safeLabel.slice(0, 19)}…` : safeLabel;
+          const isHovered = hoveredId === n.id;
+          const isDimmed = connectedIds != null && !connectedIds.has(n.id);
+          const metaEntries = Object.entries(n.meta || {}).filter(([, v]) => v !== undefined && v !== null && v !== "");
+          const tooltipBody = [
+            safeLabel,
+            ...(metaEntries.length > 0 ? metaEntries.map(([k, v]) => `${k.replace(/_/g, " ")}: ${formatMetaValue(v)}`) : []),
+          ].join(" · ");
+
           return (
-            <g key={n.id}>
-              <rect
-                x={p.x - 62}
-                y={p.y - 14}
-                width={124}
-                height={28}
-                rx={4}
-                fill="#0E1217"
-                stroke={col}
-                strokeWidth="1.2"
-              />
-              <text
-                x={p.x}
-                y={p.y - 2}
-                textAnchor="middle"
-                fontSize="8"
-                fontFamily="JetBrains Mono, monospace"
-                fill={col}
+            <div
+              key={n.id}
+              style={{
+                position: "absolute",
+                left: p.x - nodeW / 2,
+                top: p.y - nodeH / 2,
+                width: nodeW,
+                height: nodeH,
+                opacity: isDimmed ? 0.35 : 1,
+                transition: "opacity 180ms ease, transform 180ms ease",
+                transform: isHovered ? "translateY(-1px)" : "translateY(0)",
+              }}
+              onMouseEnter={() => setHoveredId(n.id)}
+              onMouseLeave={() => setHoveredId(null)}
+            >
+              <InfoTooltip
+                title={`${TYPE_LABELS[n.type] || n.type.replace(/_/g, " ")}`}
+                content={tooltipBody}
+                side="top"
               >
-                {n.type}
-              </text>
-              <text
-                x={p.x}
-                y={p.y + 9}
-                textAnchor="middle"
-                fontSize="9"
-                fontFamily="Inter, sans-serif"
-                fill="#EDF2F7"
-              >
-                {shortLbl}
-              </text>
-            </g>
+                <div
+                  className="w-full h-full rounded bg-[#141418] px-2.5 py-1.5 flex flex-col justify-center cursor-default overflow-hidden"
+                  style={{
+                    border: `1px solid ${isHovered ? col : "#26262E"}`,
+                    borderTop: `2px solid ${col}`,
+                    boxShadow: isHovered ? `0 0 0 1px ${col}40, 0 6px 18px rgba(0,0,0,0.45)` : "0 2px 6px rgba(0,0,0,0.3)",
+                    transition: "border-color 180ms ease, box-shadow 180ms ease",
+                  }}
+                >
+                  <div
+                    className="text-[8.5px] font-mono-num font-semibold uppercase tracking-wider leading-tight truncate"
+                    style={{ color: col }}
+                  >
+                    {TYPE_LABELS[n.type] || n.type.replace(/_/g, " ")}
+                  </div>
+                  <div className="text-[11px] font-medium text-[#FAFAFA] leading-tight truncate mt-0.5">
+                    {shortLbl}
+                  </div>
+                </div>
+              </InfoTooltip>
+            </div>
           );
         })}
-      </svg>
+      </div>
     </div>
   );
 };
