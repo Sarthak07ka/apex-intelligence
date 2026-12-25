@@ -196,6 +196,11 @@ export function deriveStreamStatus(liveState: any, wsStatus: WsStatus) {
     phase !== "UPCOMING" &&
     phase !== "NO_SESSION";
 
+  // Strictly pulse green only for actively streaming live sessions (never ENDED/REPLAY/IDLE).
+  if (!isLiveNow && dotClass === "lpw-live-dot--active") {
+    dotClass = "lpw-live-dot--idle";
+  }
+
   const modeBadge = isEmulated ? "REPLAY · EMULATOR" : isLiveNow ? "LIVE · OPENF1" : "OPENF1 · NOT LIVE";
   const healthLabel = paused && isEmulated ? `${connHealth} · PAUSED` : connHealth.replace(/_/g, " ");
   const reason: string | null =
@@ -1082,6 +1087,8 @@ export const LivePitWall: React.FC = () => {
                 highlightDrivers={highlightDrivers}
                 showSpeedHeat={false}
                 showNetwork={false}
+                carMotionMs={0}
+                tweenMs={900}
                 height={285}
               />
             </div>

@@ -37,7 +37,7 @@ SESSION_NAME = "Race"
 # constants and echoed in the API response so the UI cannot silently drift.
 REFERENCE_MIN_DURATION_S = 60.0
 REFERENCE_MAX_DURATION_S = 300.0
-REFERENCE_MIN_SPAN_M = 4000.0
+REFERENCE_MIN_SPAN_M = 2500.0  # Accommodates Monaco (~3.27 km) as well as longer circuits
 REFERENCE_MAX_TIME_GAP_S = 5.0
 ELIGIBLE_MIN_DURATION_S = 88.0
 ELIGIBLE_MAX_DURATION_S = 100.0
@@ -95,30 +95,46 @@ def _rounded(value: Optional[float], digits: int = 3) -> Optional[float]:
     return round(float(value), digits)
 
 
+def _query_duckdb_readonly(sql: str, params: Sequence[Any]) -> List[tuple[Any, ...]]:
+    """Query DuckDB without creating files or conflicting with DuckStore's open connection config."""
+    db_path = settings.duckdb_path
+    if not db_path.is_file():
+        return []
+    try:
+        from apex.api.deps import get_duck
+
+        store = get_duck()
+        if db_path.resolve() == store.db_path.resolve():
+            with store._lock, store._connect() as con:
+                return con.execute(sql, list(params)).fetchall()
+    except Exception:
+        pass
+    import duckdb
+
+    con = duckdb.connect(str(db_path), read_only=True)
+    try:
+        return con.execute(sql, list(params)).fetchall()
+    finally:
+        con.close()
+
+
 def _load_lap_metadata(season: int, round_number: int, session_code: str) -> Dict[tuple[str, int], Dict[str, Any]]:
     """Read-only DuckDB lookup for track status, pit flags, compound, tyre_life, and interval_s.
 
     Never creates a DuckDB file if one does not already exist under settings.apex_data_dir.
     """
-    db_path = settings.duckdb_path
-    if not db_path.is_file():
+    if not settings.duckdb_path.is_file():
         return {}
     try:
-        import duckdb
-
-        con = duckdb.connect(str(db_path), read_only=True)
-        try:
-            rows = con.execute(
-                """
-                SELECT driver_code, lap_number, track_status, is_pit_in_lap, is_pit_out_lap,
-                       compound, tyre_life, stint, interval_s
-                FROM laps
-                WHERE season=? AND round_number=? AND session_code=?
-                """,
-                [int(season), int(round_number), str(session_code)],
-            ).fetchall()
-        finally:
-            con.close()
+        rows = _query_duckdb_readonly(
+            """
+            SELECT driver_code, lap_number, track_status, is_pit_in_lap, is_pit_out_lap,
+                   compound, tyre_life, stint, interval_s
+            FROM laps
+            WHERE season=? AND round_number=? AND session_code=?
+            """,
+            [int(season), int(round_number), str(session_code)],
+        )
     except Exception:
         return {}
 
@@ -143,10 +159,38 @@ def _resolve_telemetry_path(season: int, round_number: int, session_code: str) -
     """Resolve only through settings.parquet_dir; never creates files or directories."""
     code = validate_session_code(session_code)
     telemetry_root = (settings.parquet_dir / "telemetry").resolve()
-    path = (telemetry_root / f"season={int(season)}" / f"round={int(round_number)}" / f"{code}.parquet").resolve()
-    if not path.is_relative_to(telemetry_root):
-        raise ValueError(f"Telemetry path escapes telemetry root for session_code={session_code!r}")
-    return path if path.is_file() else None
+    candidates = [
+        telemetry_root / f"season={int(season)}" / f"round={int(round_number):02d}" / f"{code}.parquet",
+        telemetry_root / f"season={int(season)}" / f"round={int(round_number)}" / f"{code}.parquet",
+    ]
+    for cand in candidates:
+        path = cand.resolve()
+        if not path.is_relative_to(telemetry_root):
+            raise ValueError(f"Telemetry path escapes telemetry root for session_code={session_code!r}")
+        if path.is_file():
+            return path
+    return None
+
+
+def _lookup_race_info(season: int, round_number: int) -> Dict[str, str]:
+    if int(season) == SEASON and int(round_number) == ROUND_NUMBER:
+        return {"event_name": EVENT_NAME, "circuit_name": CIRCUIT_NAME, "circuit_id": "silverstone"}
+    if settings.duckdb_path.is_file():
+        try:
+            rows = _query_duckdb_readonly(
+                "SELECT race_name, circuit_id, circuit_name FROM races WHERE season=? AND round_number=? LIMIT 1",
+                [int(season), int(round_number)],
+            )
+            if rows:
+                row = rows[0]
+                return {
+                    "event_name": f"{int(season)} {row[0]}",
+                    "circuit_id": str(row[1]),
+                    "circuit_name": str(row[2]),
+                }
+        except Exception:
+            pass
+    return {"event_name": f"{int(season)} Round {int(round_number)}", "circuit_id": "unknown", "circuit_name": f"Round {int(round_number)}"}
 
 
 def _display_path(path: Path) -> str:
@@ -243,13 +287,20 @@ def _load_telemetry_cached(path_str: str, mtime_ns: int, size_bytes: int) -> Dic
         reference_length_m = float(np.median([lap["span_m"] for lap in reference_source]))
 
     eligible_laps: List[Dict[str, Any]] = []
+    min_dur_s = ELIGIBLE_MIN_DURATION_S
+    max_dur_s = ELIGIBLE_MAX_DURATION_S
+    is_silverstone_2022 = (f"season={SEASON}" in path_str and f"round={ROUND_NUMBER}" in path_str)
     if reference_length_m is not None:
+        if not is_silverstone_2022 and reference_source:
+            med_dur = float(np.median([lap["duration_s"] for lap in reference_source]))
+            min_dur_s = max(50.0, med_dur * 0.90)
+            max_dur_s = min(160.0, med_dur * 1.15)
         low = ELIGIBLE_MIN_SPAN_FRACTION * reference_length_m
         high = ELIGIBLE_MAX_SPAN_FRACTION * reference_length_m
         for lap in laps:
             if (
                 low <= lap["span_m"] <= high
-                and ELIGIBLE_MIN_DURATION_S <= lap["duration_s"] <= ELIGIBLE_MAX_DURATION_S
+                and min_dur_s <= lap["duration_s"] <= max_dur_s
                 and lap["max_time_gap_s"] < ELIGIBLE_MAX_TIME_GAP_S
             ):
                 eligible_laps.append(lap)
@@ -258,6 +309,7 @@ def _load_telemetry_cached(path_str: str, mtime_ns: int, size_bytes: int) -> Dic
         "laps": laps,
         "invalid_laps": invalid_laps,
         "eligible_laps": eligible_laps,
+        "eligible_duration_window_s": [round(min_dur_s, 1), round(max_dur_s, 1)],
         "reference_length_m": reference_length_m,
         "reference_source_count": len(reference_source),
         "total_rows": int(len(frame)),
@@ -326,11 +378,13 @@ def _dataset_block(
     session_code: str,
     telemetry: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
+    race_info = _lookup_race_info(season, round_number)
     block: Dict[str, Any] = {
         "season": season,
         "round_number": round_number,
-        "event": EVENT_NAME if (season, round_number) == (SEASON, ROUND_NUMBER) else f"Round {round_number}",
-        "circuit": CIRCUIT_NAME if (season, round_number) == (SEASON, ROUND_NUMBER) else None,
+        "event": race_info["event_name"],
+        "circuit": race_info["circuit_name"],
+        "circuit_id": race_info["circuit_id"],
         "session_code": session_code,
         "session_name": SESSION_NAME if session_code == SESSION_CODE else session_code,
         "source_path": _display_path(path) if path is not None else None,
@@ -869,8 +923,36 @@ def build_counterfactual(
     }
 
 
+@router.get("/races")
+def list_counterfactual_races() -> Dict[str, Any]:
+    """List every season/round with a local race telemetry extract eligible for counterfactual analysis."""
+    telemetry_root = settings.parquet_dir / "telemetry"
+    races: List[Dict[str, Any]] = []
+    if telemetry_root.is_dir():
+        for pq in sorted(telemetry_root.glob("season=*/round=*/R.parquet")):
+            try:
+                season = int(pq.parent.parent.name.split("=", 1)[1])
+                rnd = int(pq.parent.name.split("=", 1)[1])
+            except (IndexError, ValueError):
+                continue
+            info = _lookup_race_info(season, rnd)
+            races.append(
+                {
+                    "season": season,
+                    "round_number": rnd,
+                    "session_code": "R",
+                    "event_name": info["event_name"],
+                    "circuit_id": info["circuit_id"],
+                    "circuit_name": info["circuit_name"],
+                }
+            )
+    return {"count": len(races), "races": races}
+
+
 @router.get("")
 def get_telemetry_counterfactual(
+    season: int = Query(SEASON, ge=1950, le=2100, description="Grand Prix season (defaults to 2022)."),
+    round_number: int = Query(ROUND_NUMBER, ge=1, le=30, description="Grand Prix round number (defaults to 10, Silverstone)."),
     driver: str = Query("LEC", min_length=3, max_length=3, pattern=r"^[A-Za-z]{3}$", description="Three-letter driver code; default is LEC."),
     baseline_lap: Optional[int] = Query(None, ge=1, le=100, description="Clean baseline lap; omit to use the driver's fastest eligible lap."),
     start_fraction: Optional[float] = Query(None, ge=0.0, le=1.0, allow_inf_nan=False, description="Start of the bounded window as a fraction of each lap's recorded distance span. Supply together with end_fraction."),
@@ -879,7 +961,7 @@ def get_telemetry_counterfactual(
     sector: Optional[str] = Query(None, pattern=r"^sector_[123]$", description="Legacy distance-third preset, used only when start_fraction/end_fraction are omitted. Default with no bounds is the bounded Turn 3 corner window."),
     match_tolerance_kmh: float = Query(DEFAULT_MATCH_TOLERANCE_KMH, ge=0.5, le=15.0, allow_inf_nan=False, description="Maximum absolute boundary-speed mismatch at both window ends."),
 ) -> Dict[str, Any]:
-    """Observed 2022 Silverstone window-transplant counterfactual with explicit uncertainty.
+    """Observed window-transplant counterfactual across any telemetry-backed Grand Prix with explicit uncertainty.
 
     Preferred request: start_fraction + end_fraction for the selected corner window
     (optionally corner_number for labeling).  Missing or insufficient evidence returns
@@ -894,6 +976,8 @@ def get_telemetry_counterfactual(
     sector_index = int(sector.split("_")[1]) if sector else None
     try:
         return build_counterfactual(
+            season=int(season),
+            round_number=int(round_number),
             driver=driver.upper(),
             baseline_lap=baseline_lap,
             start_fraction=start_fraction,

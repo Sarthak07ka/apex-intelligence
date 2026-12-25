@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Flag, Pause, Play, SkipBack, SkipForward, Timer, TrendingUp } from "lucide-react";
 import { apiGet } from "../api/client";
-import { CircuitMapCanvas } from "../components/CircuitMapCanvas";
+import { CircuitMapCanvas, type CircuitMapCanvasHandle } from "../components/CircuitMapCanvas";
 import { StatusBadge, TyrePill } from "../components/StatusBadge";
 import { useApex } from "../state/ApexContext";
 import {
@@ -112,13 +112,19 @@ export const RaceReplayStudio: React.FC = () => {
   const [momentFilter, setMomentFilter] = useState<MomentFilter>("all");
   const [activeMomentId, setActiveMomentId] = useState<string | null>(null);
   const frameIndexRef = useRef(frameIdx);
+  const frameFloatRef = useRef(frameIdx);
+  const lastCommitTsRef = useRef(0);
+  const mapRef = useRef<CircuitMapCanvasHandle | null>(null);
   const playbackAnchorRef = useRef<{ index: number; time: number }>({ index: 0, time: 0 });
   const windowCtrlRef = useRef<AbortController | null>(null);
   const replaySeqRef = useRef(0);
 
   const setFrameWithAnchor = (nextIdx: number) => {
     frameIndexRef.current = nextIdx;
-    playbackAnchorRef.current = { index: nextIdx, time: performance.now() };
+    frameFloatRef.current = nextIdx;
+    lastCommitTsRef.current = performance.now();
+    playbackAnchorRef.current = { index: nextIdx, time: lastCommitTsRef.current };
+    mapRef.current?.clearImperativePositions();
     setFrameIdx(nextIdx);
   };
 
@@ -268,27 +274,113 @@ export const RaceReplayStudio: React.FC = () => {
     });
   };
 
+  // Compute scale-invariant jump guard from circuit geometry span
+  const maxStepJump = useMemo(() => {
+    const geom: any[] = timeline?.circuit?.geometry || [];
+    if (geom.length < 2) return 2200;
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (let i = 0; i < geom.length; i++) {
+      const g = geom[i];
+      if (!g || !Number.isFinite(g.x) || !Number.isFinite(g.y)) continue;
+      if (g.x < minX) minX = g.x;
+      if (g.x > maxX) maxX = g.x;
+      if (g.y < minY) minY = g.y;
+      if (g.y > maxY) maxY = g.y;
+    }
+    const span = Math.max(maxX - minX, maxY - minY);
+    return Number.isFinite(span) && span > 0 ? span * 0.22 : 2200;
+  }, [timeline?.circuit]);
+
+  // Pre-index frame car positions for allocation-light 60fps linear interpolation
+  const frameCarMaps = useMemo(() => {
+    return frames.map((f: any) => {
+      const m = new Map<string, { x: number; y: number }>();
+      const list: any[] = f?.cars || [];
+      for (let i = 0; i < list.length; i++) {
+        const c = list[i];
+        if (c && c.d && c.x != null && c.y != null && Number.isFinite(c.x) && Number.isFinite(c.y)) {
+          m.set(c.d, { x: c.x, y: c.y });
+        }
+      }
+      return m;
+    });
+  }, [frames]);
+
+  // True 60fps imperative car interpolation; React timing-tower state throttled to ~5-6 Hz
   useEffect(() => {
     if (!playing || frames.length === 0) return;
-    playbackAnchorRef.current = { index: frameIndexRef.current, time: performance.now() };
+    const reducedMotion =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    const startTime = performance.now();
+    playbackAnchorRef.current = { index: frameFloatRef.current, time: startTime };
+    lastCommitTsRef.current = startTime;
+
+    const scratchPositions: Array<{ driver_code: string; x: number; y: number }> = [];
     let rafId = 0;
+    const lastIdx = frames.length - 1;
+    const uiThrottleMs = 180; // ~5.5 Hz React updates for tower / scrubber / timestamp
+
     const tick = (now: number) => {
       const anchor = playbackAnchorRef.current;
-      const elapsedFrames = Math.floor(((now - anchor.time) * speed) / 1000);
-      const nextIdx = Math.max(0, Math.min(frames.length - 1, anchor.index + elapsedFrames));
-      if (nextIdx !== frameIndexRef.current) {
-        frameIndexRef.current = nextIdx;
-        setFrameIdx(nextIdx);
+      const elapsedFrames = ((now - anchor.time) * speed) / 1000;
+      const nextFloat = Math.max(0, Math.min(lastIdx, anchor.index + elapsedFrames));
+      frameFloatRef.current = nextFloat;
+
+      const i0 = Math.floor(nextFloat);
+      const i1 = Math.min(lastIdx, i0 + 1);
+      const alpha = nextFloat - i0;
+
+      // Imperatively glide car <g> transforms at 60fps without triggering React renders
+      if (!reducedMotion && frameCarMaps.length > 1) {
+        const map0 = frameCarMaps[i0];
+        const map1 = frameCarMaps[i1];
+        scratchPositions.length = 0;
+        map0.forEach((p0, driverCode) => {
+          const p1 = map1.get(driverCode);
+          if (p1 && i0 !== i1) {
+            const dx = p1.x - p0.x;
+            const dy = p1.y - p0.y;
+            if (Math.hypot(dx, dy) <= maxStepJump) {
+              scratchPositions.push({
+                driver_code: driverCode,
+                x: p0.x + dx * alpha,
+                y: p0.y + dy * alpha,
+              });
+              return;
+            }
+          }
+          scratchPositions.push({ driver_code: driverCode, x: p0.x, y: p0.y });
+        });
+        mapRef.current?.setCarPositions(scratchPositions);
       }
-      if (nextIdx >= frames.length - 1) {
+
+      // Throttle React state commits to ~5.5 Hz (or immediately on final frame)
+      const finished = i0 >= lastIdx;
+      if (finished || (i0 !== frameIndexRef.current && now - lastCommitTsRef.current >= uiThrottleMs)) {
+        frameIndexRef.current = i0;
+        lastCommitTsRef.current = now;
+        setFrameIdx(i0);
+      }
+
+      if (finished) {
+        mapRef.current?.clearImperativePositions();
         setPlaying(false);
         return;
       }
       rafId = window.requestAnimationFrame(tick);
     };
+
     rafId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(rafId);
-  }, [playing, speed, frames.length]);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+    };
+  }, [playing, speed, frames.length, frameCarMaps, maxStepJump]);
 
   const moments = keyMoments?.moments || [];
   const filteredMoments = useMemo(() => filterMoments(moments, momentFilter), [moments, momentFilter]);
@@ -362,9 +454,21 @@ export const RaceReplayStudio: React.FC = () => {
           </button>
           <button
             type="button"
-            onClick={() => setPlaying((p) => !p)}
+            onClick={() => {
+              setPlaying((p) => {
+                if (p) {
+                  // Snap cleanly to rounded frame on pause so tower and map agree
+                  const snapped = Math.max(0, Math.min(Math.max(0, frames.length - 1), Math.round(frameFloatRef.current)));
+                  frameIndexRef.current = snapped;
+                  frameFloatRef.current = snapped;
+                  mapRef.current?.clearImperativePositions();
+                  setFrameIdx(snapped);
+                }
+                return !p;
+              });
+            }}
             disabled={frames.length === 0}
-            className="px-3 py-1.5 rounded bg-[#00D2BE]/15 border border-[#00D2BE]/40 text-[#00D2BE] text-xs font-mono-num font-semibold inline-flex items-center gap-1.5 disabled:opacity-40"
+            className="px-3 py-1.5 rounded bg-[#00D2BE]/15 border border-[#00D2BE]/40 text-[#00D2BE] text-xs font-mono-num font-semibold inline-flex items-center gap-1.5 disabled:opacity-40 transition-colors hover:bg-[#00D2BE]/22"
           >
             {playing ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
             {playing ? "PAUSE" : "PLAY"}
@@ -393,8 +497,14 @@ export const RaceReplayStudio: React.FC = () => {
             ))}
           </div>
 
-          <span className="font-mono-num text-xs text-[#94A3B8] ml-1">
-            t = {frameTime !== null ? `${frameTime.toFixed(1)}s` : "--"} {loading ? "(loading...)" : ""}
+          <span className="font-mono-num text-xs text-[#94A3B8] ml-1 inline-flex items-center gap-1.5">
+            <span>t = {frameTime !== null ? `${frameTime.toFixed(1)}s` : "--"}</span>
+            {playing && (
+              <span className="px-1.5 py-0.5 rounded border border-[#00D2BE]/30 bg-[#00D2BE]/10 text-[9px] text-[#00D2BE]">
+                60 FPS
+              </span>
+            )}
+            {loading ? "(loading...)" : ""}
           </span>
         </div>
       </div>
@@ -705,7 +815,9 @@ export const RaceReplayStudio: React.FC = () => {
         <div className="xl:col-span-7 space-y-4">
           <div className="apex-panel p-3">
             <CircuitMapCanvas
-              carMotionMs={playing ? Math.round(Math.min(220, 650 / speed)) : 0}
+              ref={mapRef}
+              carMotionMs={0}
+              tweenMs={0}
               circuit={timeline?.circuit || null}
               cars={mapCars}
               highlightDrivers={highlightDrivers}

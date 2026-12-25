@@ -1,23 +1,24 @@
 .lpw-root {
-  --lpw-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --lpw-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .lpw-panel-enter {
-  animation: lpw-fade-slide 180ms var(--lpw-ease) both;
+  animation: lpw-fade-slide 220ms var(--lpw-ease) both;
 }
 
 @keyframes lpw-fade-slide {
   from {
     opacity: 0;
-    transform: translateY(4px);
+    transform: translate3d(0, 5px, 0);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0);
   }
 }
 
 .lpw-live-dot {
+  position: relative;
   width: 7px;
   height: 7px;
   border-radius: 9999px;
@@ -26,7 +27,15 @@
 
 .lpw-live-dot--active {
   background-color: #10b981;
-  animation: lpw-calm-breath 2.8s ease-in-out infinite;
+}
+
+.lpw-live-dot--active::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background-color: #10b981;
+  animation: lpw-live-ping 2.2s var(--lpw-ease) infinite;
 }
 
 .lpw-live-dot--replay {
@@ -45,13 +54,15 @@
   background-color: #64748b;
 }
 
-@keyframes lpw-calm-breath {
-  0%,
-  100% {
-    opacity: 1;
+@keyframes lpw-live-ping {
+  0% {
+    transform: scale(1);
+    opacity: 0.72;
   }
-  50% {
-    opacity: 0.45;
+  75%,
+  100% {
+    transform: scale(2.5);
+    opacity: 0;
   }
 }
 
@@ -97,8 +108,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .lpw-panel-enter,
-  .lpw-live-dot--active {
+  .lpw-live-dot--active::after {
     animation: none !important;
+    opacity: 0 !important;
   }
 
   .lpw-row,

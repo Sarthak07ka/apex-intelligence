@@ -388,6 +388,7 @@ class FastF1Client:
                 if tel is None or tel.empty:
                     driver_errors[str(drv)] = "empty_telemetry"
                     continue
+                tel = tel.reset_index(drop=True)
 
                 # Map each telemetry timestamp to its lap number using lap start/end boundaries;
                 # leave pre-race and post-race samples as NA/None instead of clipping to lap 1 / last lap.

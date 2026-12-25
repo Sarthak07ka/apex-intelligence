@@ -107,7 +107,7 @@ export const CommandCentre: React.FC = () => {
             { label: "On-track overtakes", value: counts?.genuine_overtakes },
           ].map(({ label, value }) => (
             <div key={label}>
-              <strong>{(value ?? 0).toLocaleString()}</strong>
+              <strong className="font-mono-num tabular">{(value ?? 0).toLocaleString()}</strong>
               <span>{label}</span>
             </div>
           ))}
